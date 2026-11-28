@@ -45,8 +45,8 @@ Exemples de ce que la règle interdit, et de la forme à prendre :
 
 | Aujourd'hui | Cible |
 |---|---|
-| gf_core appelait `exports.gf_attack:CanJoin()` | fait (#131) : gf_attack enregistre son mode avec `exports.gf_core:RegisterMode('attack', { canJoin = … })` ; gf_core ne connaît que le contrat d'un mode |
-| gf_core exposait `UpdateRedzoneWeapons` | fait (#131) : `exports.gf_core:UpdateWeapons` remplace l'équipement d'un joueur, appelé par gf_redzone |
+| gf_core appelait `exports.gf_attack:CanJoin()` | fait (#133) : gf_attack enregistre son mode avec `exports.gf_core:RegisterMode('attack', { canJoinExport = 'CanJoin' })` ; gf_core ne connaît que le contrat d'un mode |
+| gf_core exposait `UpdateRedzoneWeapons` | fait (#133) : `exports.gf_core:UpdateWeapons` remplace l'équipement d'un joueur, appelé par gf_redzone |
 | gf_inventory lisait `weapons.meta` dans gf_weapons | fait (#130) : gf_inventory appelle `exports.gf_weapons:GetWeaponMeta` |
 | quatre ressources émettaient `gf_lobby:menuOverlay` | fait (#130) : gf_ui possède la pile des calques (`PushLayer(nom)` / `PopLayer(nom)`, événement local `gf_ui:layersChanged(nombre, sommet)`) ; gf_lobby s'y abonne et masque sa page tant qu'un calque est ouvert |
 
@@ -115,5 +115,5 @@ si le registre, le harnais et le démarrage sans erreur existent.
 | 1 | C21 Mesure du flux | aucun indicateur de régression |
 | 2 | C22 Calques NUI possédés par gf_ui | `gf_lobby:menuOverlay` implicite |
 | 2 | C24 Utilitaires communs, données d'armes exposées | limiteurs dupliqués, lecture de `weapons.meta` |
-| 3 | C23 gf_core sans connaissance des modes (fait #131) | cycles core ↔ attack, core ↔ redzone |
-| 3 | C16 Découpage de gf_lobby (en cours #131) | `gf_lobby/server.lua` découpé (`etat.lua`, `fichier.lua`, `escouade.lua`, `lancement.lua`) ; `client.lua` (1 172) reste |
+| 3 | C23 gf_core sans connaissance des modes (fait #133) | cycles core ↔ attack, core ↔ redzone |
+| 3 | C16 Découpage de gf_lobby (en cours #133) | `gf_lobby/server.lua` découpé (`etat.lua`, `fichier.lua`, `escouade.lua`, `lancement.lua`) ; `client.lua` (1 172) reste |

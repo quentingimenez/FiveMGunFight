@@ -384,7 +384,7 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   - 24 appels `Wait(0)` dans les ressources `gf_*`, à justifier un par un ;
   - `gf_lobby/server.lua` (1 527 lignes avant découpage), `gf_lobby/client.lua`
     (1 172), `gf_attack/server.lua` (775) et `gf_attack/rules.lua` (693)
-    dépassaient le seuil de la règle A6 (relevé du 28 novembre 2026). En #131,
+    dépassaient le seuil de la règle A6 (relevé du 28 novembre 2026). En #133,
     `gf_lobby/server.lua` est découpé en `etat.lua`, `fichier.lua`,
     `escouade.lua` et `lancement.lua` ; les autres restent au-dessus et le
     cliquet de C20 les empêche de grossir.
