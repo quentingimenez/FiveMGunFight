@@ -309,7 +309,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_GLOCK17GEN4SWITCH_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_GLOCK17GEN4SWITCH_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

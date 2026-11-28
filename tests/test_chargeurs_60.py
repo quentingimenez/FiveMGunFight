@@ -2,11 +2,13 @@
 """Vérifie les chargeurs ajoutés sans réduire les capacités d'origine."""
 from __future__ import annotations
 
+import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[1] / 'server-data/resources/[gunfight]/gf_weapons/data'
+CONFIG = Path(__file__).resolve().parents[1] / 'server-data/resources/[gunfight]/gf_core/config.lua'
 
 
 def read_meta(path: Path) -> ET.Element:
@@ -47,6 +49,12 @@ class ChargeursAjoutes(unittest.TestCase):
             for item in read_meta(path).iter('Item'):
                 if item.get('type') == 'CWeaponComponentClipInfo' and item.findtext('Name'):
                     components[item.findtext('Name', '').lower()] = item
+        categories = {}
+        for line in CONFIG.read_text(encoding='utf-8').splitlines():
+            name = re.search(r"name = '(WEAPON_[A-Z0-9_]+)'", line)
+            category = re.search(r"category = '((?:[^'\\]|\\.)*)'", line)
+            if name and category:
+                categories[name.group(1)] = category.group(1).replace("\\'", "'")
         checked = 0
         for weapon in DATA.glob('WEAPON_*'):
             path = weapon / 'weapons.meta'
@@ -69,8 +77,8 @@ class ChargeursAjoutes(unittest.TestCase):
                 generated = [e for e in entries if (e.findtext('Name') or '').startswith('GF_')
                              and (e.findtext('Name') or '').endswith('_CLIP_60')]
                 capacity = int(original.find('ClipSize').get('value', '0'))
-                if info.findtext('Group') in ('GROUP_SHOTGUN', 'GROUP_SNIPER'):
-                    self.assertFalse(generated, f'{weapon.name} conserve ses chargeurs d’origine')
+                if categories.get(weapon.name) != "Fusil d'assaut":
+                    self.assertFalse(generated, f'{weapon.name} : chargeur 60 réservé aux fusils d’assaut')
                 elif capacity >= 60:
                     self.assertFalse(generated, f'{weapon.name} possède déjà {capacity} balles')
                 else:

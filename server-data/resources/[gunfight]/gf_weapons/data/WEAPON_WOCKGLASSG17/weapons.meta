@@ -268,7 +268,6 @@
 									<Default value="true"/>
 									<Name>WOCKGLASSG17_MAG1</Name>
 								</Item>
-                <Item><Name>GF_WOCKGLASSG17_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

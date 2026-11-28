@@ -171,7 +171,7 @@ modifiées, démarrées avant nos ressources.
 | `gf_db` | migrations du schéma MariaDB au démarrage via `oxmysql`, sommes enregistrées dans `gf_schema_version` | `server.lua`, `migrations.lua`, `migrations/` |
 | `gf_journal` | journal brut des matchs (table `gf_match_events`) : morts, tueurs, résultats, écouté sur le bus `gf:*` ; relu par `scripts/recalculer_match.py` | `journal.lua` (module pur), `server.lua` ; dépend de `oxmysql` et `gf_db` |
 | `gf_thumbs` | photos des menus prises en jeu par un admin à son arrivée au lobby (familles armes, véhicules) | `config.lua` (partagé), `base64.lua`, `server.lua`, `client.lua`, `html/`, `thumbs/` |
-| `gf_weapons` | armes ajoutées : modèles 3D et fichiers `.meta` par arme, via `scripts/ajouter_arme.py` | `stream/`, `data/<ARME>/`, `client.lua` |
+| `gf_weapons` | armes ajoutées : modèles 3D et fichiers `.meta` par arme, via `scripts/ajouter_arme.py` (puis `scripts/coloris_armes.py` pour regrouper les coloris dans le casier et `/armes`) | `stream/`, `data/<ARME>/`, `client.lua` |
 | `gf_vehicles` | véhicules du serveur (`stream/`, `data/<modèle>/`, sons) et personnalisation admin (`/customveh`) | `config.lua`, `server.lua`, `client.lua`, `html/`, `custom/` |
 | `gf_core` | base commune : modes, apparition, armes (catalogue, armes possédées, choix validé côté serveur), morts, anti-tir entre coéquipiers, multi-kills | `config.lua` (partagé), `server.lua`, `client.lua` |
 | `gf_killcam` | killcam : tampon des dernières secondes par joueur, clip serveur envoyé à la victime sur `gf:playerKilled`, rejeu côté client | `config.lua`, `track.lua` (partagés), `record.lua`, `replay.lua`, `server.lua` |

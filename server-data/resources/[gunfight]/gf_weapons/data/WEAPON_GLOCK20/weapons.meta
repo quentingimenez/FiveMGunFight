@@ -263,7 +263,6 @@
 									<Default value="false"/>
 									<Name>COMPONENT_GLOCK20_CLIP_02</Name>
 								</Item>
-                <Item><Name>GF_GLOCK20_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 						<Item>

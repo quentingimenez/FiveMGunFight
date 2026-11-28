@@ -330,7 +330,6 @@
                   <Name>COMPONENT_NOELLAUNCHER_CLIP_01</Name>
                   <Default value="true" />
                 </Item>
-                <Item><Name>GF_NOELLAUNCHER_CLIP_60</Name><Default value="false" /></Item>
               </Components>
             </Item>
           </AttachPoints>

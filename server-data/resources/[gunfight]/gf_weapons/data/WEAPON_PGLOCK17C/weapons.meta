@@ -259,7 +259,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_PINKGLOCK17C_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_PGLOCK17C_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

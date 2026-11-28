@@ -172,7 +172,7 @@
       }
       grid.appendChild(card);
     });
-    panel.appendChild(grid);
+    panel.appendChild(window.GFCatalogue ? window.GFCatalogue.enhance(grid, weapons) : grid);
     return panel;
   }
 

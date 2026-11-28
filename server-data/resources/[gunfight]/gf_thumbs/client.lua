@@ -201,7 +201,9 @@ local function lightStudio(center, camPos, radius)
     DrawLightWithRange(back.x, back.y, back.z + radius * 2.0, 255, 255, 255, radius * 6.0, 1.5)
 end
 
-local function shoot(kind, id, version, automatic)
+-- plate : prend d'abord le décor seul (arme cachée) ; la page de capture isole
+-- ensuite l'arme par différence quand le fond vert du studio n'est pas affiché.
+local function shoot(kind, id, version, automatic, plate)
     local def = Config.Kinds[kind]
     local subject = Subjects[def.subject]
     local s = Config.Studio
@@ -249,7 +251,6 @@ local function shoot(kind, id, version, automatic)
     local m = 0.03
     local region = { x0 = math.max(0.0, x0 - m), y0 = math.max(0.0, y0 - m), x1 = math.min(1.0, x1 + m), y1 = math.min(1.0, y1 + m) }
 
-    local p = promise.new()
     local active = true
     CreateThread(function()
         while active do
@@ -261,12 +262,24 @@ local function shoot(kind, id, version, automatic)
             Wait(0)
         end
     end)
-    captureWaiter = p
-    SendNUIMessage({ type = 'capture', kind = kind, id = id, width = def.width, height = def.height, key = Config.KeyColor, region = region })
-    SetTimeout(10000, function()
-        if captureWaiter == p then captureWaiter = nil p:resolve({ error = 'délai dépassé' }) end
-    end)
-    local data = Citizen.Await(p)
+    local function nui(message)
+        local waiter = promise.new()
+        captureWaiter = waiter
+        SendNUIMessage(message)
+        SetTimeout(10000, function()
+            if captureWaiter == waiter then captureWaiter = nil waiter:resolve({ error = 'délai dépassé' }) end
+        end)
+        return Citizen.Await(waiter)
+    end
+    if plate then
+        SetEntityVisible(ent, false, false)
+        Wait(100)
+        nui({ type = 'plate' })
+        SetEntityVisible(ent, true, false)
+        Wait(300)
+    end
+    local data = nui({ type = 'capture', kind = kind, id = id, width = def.width, height = def.height,
+        key = Config.KeyColor, region = region, plate = plate == true })
     active = false
 
     DestroyCam(cam, false)
@@ -278,7 +291,8 @@ local function shoot(kind, id, version, automatic)
         TriggerLatentServerEvent('gf_thumbs:save', 200000, kind, id, data.url, automatic == true)
         return true
     end
-    print(('[gf_thumbs] %s/%s : capture échouée%s'):format(kind, id, data and data.error and (' (' .. data.error .. ')') or ''))
+    print(('[gf_thumbs] %s/%s : capture échouée%s [rayon %.2f m, caméra à %.2f m, fond %.1f m]'):format(kind, id,
+        data and data.error and (' (' .. data.error .. ')') or '', radius, #(camPos - center), boxSize))
     return false, true -- image refusée : une nouvelle prise peut réussir
 end
 
@@ -313,9 +327,9 @@ local function runBatch(jobs, why)
         -- Une image ratée (fond du studio absent, objet pas encore affiché) est
         -- refusée par la page de capture : on retente deux fois.
         local done = false
-        for _ = 1, 3 do
+        for attempt = 1, 3 do
             local retry
-            done, retry = shoot(job.kind, job.id, job.version, why == 'automatique')
+            done, retry = shoot(job.kind, job.id, job.version, why == 'automatique', attempt > 1)
             if done or not retry then break end
         end
         if done then

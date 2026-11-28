@@ -287,7 +287,6 @@
                 <Default value="false"/>
                 <Name>COMPONENT_RMG17CSTMSW_CLIP_09</Name>
             </Item>
-                <Item><Name>GF_RMG17CSTMSW_CLIP_60</Name><Default value="false" /></Item>
               </Components>
     </Item>
 </AttachPoints>

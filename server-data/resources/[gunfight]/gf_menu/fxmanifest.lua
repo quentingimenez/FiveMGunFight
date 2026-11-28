@@ -25,4 +25,6 @@ files {
     'html/js/nui.js',
     'html/js/nav.js',
     'html/js/app.js',
+    'html/js/catalogue.js',
+    'html/data/coloris.json',
 }

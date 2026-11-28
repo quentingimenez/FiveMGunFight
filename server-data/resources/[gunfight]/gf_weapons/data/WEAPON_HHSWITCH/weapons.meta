@@ -259,7 +259,6 @@
 									<Default value="true"/>
 									<Name>HHSWITCH_MAG1</Name>
 								</Item>
-                <Item><Name>GF_HHSWITCH_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

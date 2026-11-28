@@ -302,7 +302,6 @@
                   <Name>COMPONENT_REVOLVERVAMP_CLIP_01</Name>
                   <Default value="true" />
                 </Item>
-                <Item><Name>GF_REVOLVERVAMP_CLIP_60</Name><Default value="false" /></Item>
               </Components>
             </Item>
           </AttachPoints>
