@@ -48,7 +48,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C20 | Documentation tenue par les tests | moyenne | ✅ | — | A6, V1 |
 | C21 | Mesure du flux de correctifs | moyenne | ✅ | — | V8 |
 | C22 | Calques NUI possédés par gf_ui | moyenne | 🧪 | C17, C18 | A2, N2 |
-| C23 | gf_core sans connaissance des modes | moyenne | ⬜ | C17, C18, C19 | A1, A2 |
+| C23 | gf_core sans connaissance des modes | moyenne | 🧪 | C17, C18, C19 | A1, A2 |
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
@@ -382,10 +382,12 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Constat** :
   - `gf_attack` mesure ses délais avec `os.time()`, à la seconde près ;
   - 24 appels `Wait(0)` dans les ressources `gf_*`, à justifier un par un ;
-  - `gf_lobby/server.lua` (1 527 lignes), `gf_lobby/client.lua` (1 172),
-    `gf_attack/server.lua` (775) et `gf_attack/rules.lua` (693) dépassent le
-    seuil de la règle A6 (relevé du 28 novembre 2026 ; le cliquet de C20 les
-    empêche de grossir).
+  - `gf_lobby/server.lua` (1 527 lignes avant découpage), `gf_lobby/client.lua`
+    (1 172), `gf_attack/server.lua` (775) et `gf_attack/rules.lua` (693)
+    dépassaient le seuil de la règle A6 (relevé du 28 novembre 2026). En #131,
+    `gf_lobby/server.lua` est découpé en `etat.lua`, `fichier.lua`,
+    `escouade.lua` et `lancement.lua` ; les autres restent au-dessus et le
+    cliquet de C20 les empêche de grossir.
 - **Faire** : passer les délais à `GetGameTimer()` pendant C7 ; mesurer chaque
   `Wait(0)` avec `resmon` et allonger l'attente hors des moments qui en ont
   besoin ; découper ces fichiers quand on y travaille, dans une PR `refactor`.

@@ -14,13 +14,11 @@ Config.AdminAce = 'gunfight.admin'
 -- Point d'apparition du lobby (aéroport de Los Santos)
 Config.Lobby = { x = -1037.7, y = -2737.9, z = 20.2, heading = 330.0 }
 
--- Chaque mode de jeu est isolé dans son propre "monde" (routing bucket) :
--- les joueurs du lobby ne voient pas ceux de la redzone, etc.
--- resource = nom de la ressource qui gère ce mode
+-- Chaque mode de jeu est isolé dans son propre "monde" (routing bucket).
+-- gf_core ne connaît que le lobby : les autres modes s'enregistrent à
+-- l'exécution via gf_core:RegisterMode (voir modes.lua).
 Config.Modes = {
-    lobby   = { bucket = 0, label = 'Lobby' },
-    attack  = { bucket = 1, label = 'Attaque de zone', resource = 'gf_attack' },
-    redzone = { bucket = 2, label = 'Redzone',         resource = 'gf_redzone' },
+    lobby = { bucket = 0, label = 'Lobby' },
 }
 
 -- Distance max (mètres) entre tueur et victime pour qu'un kill soit accepté
@@ -166,25 +164,6 @@ Config.SelectionCount = 2
 -- dans Paramètres > Raccourcis clavier > FiveM).
 Config.WeaponSlots = 2
 Config.SelectionArmour = 100
-
--- Équipements fixes (Redzone). armour = gilet pare-balles (0 à 100). Noms des armes :
--- https://wiki.rage.mp/index.php?title=Weapons (colonne "Name")
-Config.Loadouts = {
-    attack = {
-        armour = 100,
-        weapons = {
-            { 'WEAPON_SPECIALCARBINE', 300 },
-            { 'WEAPON_APPISTOL', 72 },
-        },
-    },
-    redzone = {
-        armour = 100,
-        weapons = {
-            { 'WEAPON_SPECIALCARBINE', 400 },
-            { 'WEAPON_APPISTOL', 72 },
-        },
-    },
-}
 
 -- ---------------------------------------------------------------------------
 -- Validation des tirs (côté serveur, module pur shot_validation.lua)

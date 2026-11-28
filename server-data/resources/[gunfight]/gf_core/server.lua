@@ -13,8 +13,9 @@ local Validation = _G.Validation
 local RateLimit = _G.RateLimit
 local ShotValidation = _G.ShotValidation
 local GardeEtat = _G.GardeEtat
+local GfModeRegistre = _G.GfModeRegistre
 
-local Modes = {}        -- [src] = 'lobby' | 'attack' | 'redzone'
+local Modes = {}        -- [src] = 'lobby' | mode enregistré
 -- Vérités serveur pour les state bags : aucune décision ne lit Player(src).state.
 -- Règle d'ordre absolue : affecter la table AVANT le state:set correspondant,
 -- sinon le garde verrait un écart entre la valeur reçue et la valeur serveur.
@@ -169,7 +170,7 @@ local function freeze(src, on)
 end
 
 --- Fait apparaître un joueur.
---- opts = { x, y, z, heading, loadout = 'attack'|'redzone'|nil,
+--- opts = { x, y, z, heading, loadout = nom du mode enregistré|nil,
 ---          protected = bool, freeze = bool, spectator = bool,
 ---          vehicle = 'modele' (le joueur apparaît dans ce véhicule),
 ---          keepVehicle = bool (ne pas supprimer le véhicule précédent),
@@ -180,18 +181,9 @@ local function spawn(src, opts)
     if opts.spectator then
         Armes[src] = {}
     else
-        local noms = {}
-        local loadout = Config.Loadouts[opts.loadout]
-        if loadout and loadout.weapons then
-            for _, entree in ipairs(loadout.weapons) do
-                if entree[1] then noms[#noms + 1] = entree[1] end
-            end
-        end
-        if opts.weapons then
-            for _, entree in ipairs(opts.weapons) do
-                if entree.name then noms[#noms + 1] = entree.name end
-            end
-        end
+        -- Équipement du mode + armes fournies ; toujours transmis au client,
+        -- même vide, pour retirer les armes de l'apparition précédente.
+        local noms = GfModeRegistre.equiper(opts)
         Armes[src] = ShotValidation.ensembleArmes(noms)
     end
     ShotValidation.oublier(etatTirs, src)
@@ -233,7 +225,7 @@ end
 
 --- Change le mode d'un joueur. Retourne true si le changement a eu lieu.
 local function setMode(src, mode)
-    local def = Config.Modes[mode]
+    local def = GfModeRegistre.def(mode)
     if not def then return false end
     if def.resource and GetResourceState(def.resource) ~= 'started' then
         notify(src, ('Le mode %s est indisponible pour le moment.'):format(def.label))
@@ -451,14 +443,13 @@ local function giveWeapons(src, ids, armour)
     TriggerEvent('gf:armourGranted', src)
 end
 
--- Le changement en Redzone conserve la vie, le gilet et les armes inchangées.
-local function updateRedzoneWeapons(src, ids)
-    if Modes[src] ~= 'redzone' then return end
+-- Change les armes d'un joueur déjà apparu (liste d'ids envoyée par le mode).
+local function updateWeapons(src, ids)
     local liste = buildWeaponList(resolveSelection(src, ids), src)
     local noms = {}
     for _, entree in ipairs(liste) do noms[#noms + 1] = entree.name end
     Armes[src] = ShotValidation.ensembleArmes(noms)
-    TriggerClientEvent('gf_core:updateRedzoneWeapons', src, liste)
+    TriggerClientEvent('gf_core:updateWeapons', src, liste)
 end
 
 exports('GetOwnedWeapons', ownedWeapons)
@@ -480,17 +471,14 @@ exports('GetStarterWeapons', function() return Config.StarterWeapons end)
 exports('ResolveSelection', resolveSelection)
 exports('BuildWeaponList', buildWeaponList)
 exports('GiveWeapons', giveWeapons)
-exports('UpdateRedzoneWeapons', updateRedzoneWeapons)
+exports('UpdateWeapons', updateWeapons)
 exports('GetSelectionSettings', function()
     return { count = Config.SelectionCount, armour = Config.SelectionArmour }
 end)
 
 -- ---------------------------------------------------------------- Démarrage
 CreateThread(function()
-    -- Pas de piétons ni de voitures de la circulation dans les mondes de jeu
-    for _, def in pairs(Config.Modes) do
-        SetRoutingBucketPopulationEnabled(def.bucket, false)
-    end
+    GfModeRegistre.desactiverPopulation()
 end)
 
 -- Le client prévient quand il est prêt (fin du chargement)
@@ -750,15 +738,12 @@ AddEventHandler('weaponDamageEvent', function(sender, data)
         CancelEvent() return
     end
 
-    -- Règle propre au mode (ex. redzone : tirs uniquement dans la zone).
-    -- La ressource du mode peut exporter AllowDamage(sender, victim) -> false pour bloquer.
-    local res = Config.Modes[sMode] and Config.Modes[sMode].resource
-    if res and GetResourceState(res) == 'started' then
-        local ok, allowed = pcall(function() return exports[res]:AllowDamage(sender, victim) end)
-        if ok and allowed == false then
-            journaliserHit(sender, victim, data, false, 'regle-mode') -- refus : règle propre au mode
-            CancelEvent() return
-        end
+    -- Règle propre au mode (ex. limites de zone) : le mode enregistré fournit
+    -- allowDamage(sender, victim) -> false pour bloquer.
+    if GfModeRegistre.def(sMode)
+        and GfModeRegistre.allowDamage(sMode, sender, victim) == false then
+        journaliserHit(sender, victim, data, false, 'regle-mode') -- refus : règle propre au mode
+        CancelEvent() return
     end
 
     -- Explosions et chocs de véhicule : jamais de dégât entre joueurs, même
@@ -832,7 +817,8 @@ end, false)
 -- gf_lobby) ; la commande y ramène le joueur.
 RegisterCommand('attack', function(src)
     if src <= 0 then return end
-    if GetResourceState('gf_attack') ~= 'started' then
+    local def = GfModeRegistre.def('attack')
+    if not def or (def.resource and GetResourceState(def.resource) ~= 'started') then
         return notify(src, 'Le mode Attaque de zone est indisponible pour le moment.')
     end
     if getMode(src) ~= 'lobby' then setMode(src, 'lobby') end
@@ -881,12 +867,11 @@ RegisterCommand('setmode', function(src, args)
         return
     end
     local target, mode = tonumber(args[1]), args[2]
-    if not target or not GetPlayerName(target) or not Config.Modes[mode or ''] then
+    if not target or not GetPlayerName(target) or not GfModeRegistre.def(mode or '') then
         if src > 0 then notify(src, 'Utilisation : /setmode [id] [lobby|attack|redzone]') else print('setmode [id] [lobby|attack|redzone]') end
         return
     end
-    if mode == 'attack' and GetResourceState('gf_attack') == 'started'
-        and not exports.gf_attack:CanJoin() then
+    if not GfModeRegistre.canJoin(mode) then
         if src > 0 then notify(src, 'Le match est déjà en cours ou complet.')
         else print('Le match est déjà en cours ou complet.') end
         return

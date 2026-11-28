@@ -24,10 +24,10 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 RACINE = Path(__file__).resolve().parents[1]
 SCRIPTS = RACINE / "scripts"
@@ -35,6 +35,9 @@ PAGES_DEFAUT = ("gf_admin", "gf_maps", "gf_vehicles", "gf_menu")
 NOM_PAGES = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SEUIL_DEFAUT = 0.98
 DELAI_DEFAUT = 30.0
+# Le premier lancement du client monte les ressources avant de signaler sa
+# présence : 30 s ne suffisent pas, même sur un poste rapide.
+DELAI_CLIENT = 180.0
 DORMIR_OUVERTURE = 2.0
 ECART_CAPTURES = 5.5
 INTERVALLE_JOURNAL = 0.2
@@ -84,9 +87,11 @@ COMMANDE_LANCEMENT = [
     "-NoProfile",
     "-Command",
     (
-        "Start-Process -FilePath $env:GF_FIVEM_EXE "
+        "$exe = if ($env:GF_FIVEM_EXE) { $env:GF_FIVEM_EXE } "
+        "else { Join-Path $env:LOCALAPPDATA 'FiveM\\FiveM.exe' }; "
+        "Start-Process -FilePath $exe "
         "-ArgumentList '+connect','127.0.0.1:30120' "
-        "-WorkingDirectory (Split-Path -Parent $env:GF_FIVEM_EXE)"
+        "-WorkingDirectory (Split-Path -Parent $exe)"
     ),
 ]
 COMMANDE_FERMETURE = [
@@ -521,7 +526,6 @@ def executer(
         _commande(contexte, "stop gf_testbridge")
         _commande(contexte, "ensure gf_testbridge")
 
-        pret = False
         echeance = time.monotonic() + options["delai"]
         while True:
             lignes = contexte.lire_journal()[etat.debut_journal :]
@@ -531,7 +535,6 @@ def executer(
                     "configuration de développement avant de relancer le pilote."
                 )
             if any(LIGNE_PRET in ligne for ligne in lignes):
-                pret = True
                 break
             if time.monotonic() >= echeance:
                 raise PrerequisManquant(
@@ -549,12 +552,27 @@ def executer(
                 )
             contexte.lancer_client()
             etat.client_lance = True
+            # Start-Process ne dit pas si le client a survécu : FiveM peut
+            # refuser un lancement indirect (« This application should be
+            # launched directly from the shell or a web browser »).
+            demarre = False
+            for _ in range(10):
+                if contexte.client_actif():
+                    demarre = True
+                    break
+                contexte.dormir(1.0)
+            if not demarre:
+                raise PrerequisManquant(
+                    "Le client FiveM n'a pas démarré après le lancement. "
+                    "Lance-le à la main, connecte-le à 127.0.0.1:30120, puis "
+                    "relance le pilote."
+                )
 
         _attendre(
             LIGNE_CLIENT,
             contexte,
             etat,
-            options["delai"],
+            max(options["delai"], DELAI_CLIENT),
             "Le client n'a pas signalé sa présence : est-il connecté au serveur "
             "127.0.0.1:30120 ?",
         )

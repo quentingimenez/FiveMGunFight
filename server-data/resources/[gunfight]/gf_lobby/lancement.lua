@@ -1,0 +1,355 @@
+-- =============================================================================
+--  gf_lobby - LANCEMENT
+--  Lancement d'une escouade et des escouades retenues par le seuil de la file.
+-- =============================================================================
+
+local Etat = GfLobbyEtat
+local Fichier = GfLobbyFichier
+local Players = Etat.Players
+local Parties = Etat.Parties
+local Votes = Etat.Votes
+local Queue = Etat.Queue
+local findParty = Etat.findParty
+local findMode = Etat.findMode
+local isModeAvailable = Etat.isModeAvailable
+local notify = Etat.notify
+local sendState = Etat.sendState
+local broadcastParty = Etat.broadcastParty
+local log = Etat.log
+local mapChoices = Fichier.mapChoices
+local isEligible = Fichier.isEligible
+local joinQueue = Fichier.joinQueue
+local queueMin = Fichier.queueMin
+local queueMax = Fichier.queueMax
+local broadcastQueueState = Fichier.broadcastQueueState
+
+-- True pendant le lancement d'un match issu de la file : le thread ne reprend
+-- pas de nouvelle sélection tant que le SetTimeout n'est pas terminé.
+local launchPending = false
+
+-- Lancement effectif des escouades retenues au seuil. `picked` est une copie
+-- de la file au moment du seuil : les escouades disparues avant le SetTimeout
+-- sont ignorées sans bloquer le retour au lobby.
+local function launchQueuedSquads(picked, mode)
+    if launchPending then return end
+    launchPending = true
+
+    local total = 0
+    local affected = {}
+    for _, squad in ipairs(picked) do
+        total = total + #squad.members
+        affected[#affected + 1] = squad
+        local party = Parties[squad.partyId]
+        if party then
+            party.selectedMode = mode.id
+            party.launching = true
+        end
+        for _, member in ipairs(squad.members) do
+            TriggerClientEvent('gf_lobby:launching', member, {
+                mode = mode.id,
+                label = mode.label,
+            })
+        end
+    end
+
+    log(('lancement file %s : %d joueur(s), %d escouade(s), seuil=%d'):format(
+        mode.id, total, #affected, queueMin()
+    ))
+
+    SetTimeout(700, function()
+        if mode.id == 'attack' and GetResourceState('gf_attack') == 'started' then
+            local escouades = {}
+            for _, squad in ipairs(affected) do
+                if Parties[squad.partyId] then
+                    local membres = {}
+                    for _, member in ipairs(squad.members) do
+                        if isEligible(member) then
+                            membres[#membres + 1] = member
+                        end
+                    end
+                    escouades[#escouades + 1] = membres
+                end
+            end
+
+            -- Vote de carte : tous les membres éligibles des escouades lancées
+            -- participent, y compris ceux qui n'ont pas voté eux-mêmes.
+            local voters = {}
+            for _, membres in ipairs(escouades) do
+                for _, member in ipairs(membres) do
+                    voters[#voters + 1] = member
+                end
+            end
+            local choices = mapChoices()
+            local winner, counts = LobbyQueue.tally(Votes, voters, choices, function(n)
+                return math.random(n)
+            end)
+            if winner then
+                local name = '?'
+                for _, choice in ipairs(choices) do
+                    if choice.id == winner then name = choice.name break end
+                end
+                local okMap, applied = pcall(function()
+                    return exports.gf_attack:SetNextMap(winner)
+                end)
+                if not okMap or applied == false then
+                    log(('avertissement : carte %s (%d vote(s)) refusée par gf_attack, rotation actuelle conservée'):format(name, counts[winner] or 0))
+                else
+                    log(('carte choisie : %s (%d vote(s))'):format(name, counts[winner] or 0))
+                end
+                for _, member in ipairs(voters) do
+                    notify(member, ('Carte choisie : %s (%d vote(s)).'):format(name, counts[winner] or 0), 'info')
+                end
+            end
+
+            -- Les votes sont consommés par ce lancement, y compris pour les
+            -- membres qui n'étaient pas votants.
+            for _, squad in ipairs(affected) do
+                for _, member in ipairs(squad.members) do
+                    Votes[member] = nil
+                end
+            end
+
+            local ok, result = pcall(function()
+                return exports.gf_attack:RegisterSquads(escouades)
+            end)
+            if not ok or result == false then
+                log('avertissement : enregistrement des escouades auprès de gf_attack impossible, lancement poursuivi')
+            end
+        end
+
+        for _, squad in ipairs(affected) do
+            local current = Parties[squad.partyId]
+            if current then
+                local expected = #squad.members
+                local launched = 0
+                for _, member in ipairs(squad.members) do
+                    if isEligible(member) then
+                        local okMode, currentMode = pcall(function()
+                            return exports.gf_core:GetMode(member)
+                        end)
+                        local already = okMode and currentMode == mode.id
+                        local ok, result = false, false
+                        if not already then
+                            ok, result = pcall(function()
+                                return exports.gf_core:SetMode(member, mode.id)
+                            end)
+                        end
+                        if already or (ok and result ~= false) then
+                            launched = launched + 1
+                        end
+                    end
+                end
+
+                -- L'escouade reste inscrite : elle est de nouveau comptée au
+                -- retour au lobby. On libère seulement son drapeau de lancement.
+                current.launching = false
+                if launched < expected and GetPlayerName(current.leader) then
+                    if launched == 0 then
+                        notify(current.leader, 'Impossible de lancer la partie.', 'error')
+                    else
+                        notify(current.leader, ('Partie lancée pour %d/%d joueurs.'):format(launched, expected), 'error')
+                    end
+                end
+            end
+        end
+        launchPending = false
+        broadcastQueueState()
+    end)
+end
+
+local function launchParty(src, modeId)
+    local player = Players[src]
+    local party = findParty(src)
+    if not player or not party or party.leader ~= src then
+        notify(src, 'Seul le chef peut lancer la partie.', 'error')
+        return
+    end
+    if party.launching then
+        notify(src, 'La partie est déjà en cours de lancement.', 'info')
+        return
+    end
+
+    local mode = findMode(modeId)
+    if not mode or not isModeAvailable(mode) then
+        notify(src, 'Ce mode n’est pas disponible.', 'error')
+        return
+    end
+
+    local now = GetGameTimer()
+    if now - player.lastMode < Config.Party.modeCooldown * 1000 then
+        notify(src, 'Patiente avant de lancer la partie.', 'info')
+        return
+    end
+
+    -- Attaque de zone : inscription de l'escouade dans la file persistante.
+    if mode.id == 'attack' then
+        joinQueue(src, mode, party)
+        return
+    end
+
+    -- Autres modes (Redzone) : on retire d'abord l'escouade de la file.
+    if LobbyQueue.leave(Queue, party.id) then
+        for _, member in ipairs(party.members) do
+            Votes[member] = nil
+        end
+        broadcastQueueState()
+    end
+
+    -- Comportement d'escouade inchangé.
+    local members = {}
+    for _, member in ipairs(party.members) do members[#members + 1] = member end
+    if #members == 0 then
+        notify(src, 'Ton escouade est vide.', 'error')
+        return
+    end
+
+    for _, member in ipairs(members) do
+        local memberPlayer = Players[member]
+        if not memberPlayer or not memberPlayer.inLobby then
+            notify(src, "Tous les membres doivent être dans le lobby.", 'error')
+            return
+        end
+        if not memberPlayer.character then
+            notify(src, 'Tous les membres doivent avoir créé leur personnage.', 'error')
+            return
+        end
+    end
+
+    local requiredPlayers = mode.minPlayers or 1
+    if #members < requiredPlayers then
+        notify(src, ('Il faut au moins %d joueurs pour lancer %s.'):format(requiredPlayers, mode.label), 'error')
+        return
+    end
+
+    player.lastMode = now
+    party.selectedMode = mode.id
+    party.launching = true
+
+    for _, member in ipairs(members) do
+        TriggerClientEvent('gf_lobby:launching', member, {
+            mode = mode.id,
+            label = mode.label,
+        })
+    end
+
+    local partyId = party.id
+    log(('launchParty %s -> %s, %d membre(s), minPlayers=%d'):format(src, mode.id, #members, requiredPlayers))
+
+    local function resetLaunching()
+        local current = Parties[partyId]
+        if not current or not current.launching then return false end
+        current.launching = false
+        broadcastParty(partyId)
+        return true
+    end
+
+    SetTimeout(700, function()
+        local current = Parties[partyId]
+        if not current then return end
+        if not current.launching then return end
+
+        local launched = 0
+        for _, member in ipairs(members) do
+            local memberPlayer = Players[member]
+            if memberPlayer and memberPlayer.inLobby and memberPlayer.partyId == partyId then
+                local okMode, currentMode = pcall(function()
+                    return exports.gf_core:GetMode(member)
+                end)
+                local already = okMode and currentMode == mode.id
+                local ok, result = false, false
+                if not already then
+                    ok, result = pcall(function()
+                        return exports.gf_core:SetMode(member, mode.id)
+                    end)
+                end
+                if already or (ok and result ~= false) then
+                    launched = launched + 1
+                    -- gf_core:modeChanged ferme déjà l'UI côté client ; ne pas
+                    -- envoyer de close explicite ici (le state doit rester
+                    -- cohérent jusqu'à la replication de gf_core).
+                end
+            end
+        end
+
+        log(('launchParty %s : %d/%d lancé(s)'):format(src, launched, #members))
+        if launched == #members then
+            -- L'escouade est conservée : libérer le drapeau et rafraîchir l'UI.
+            current.launching = false
+            broadcastParty(partyId)
+            return
+        end
+        if launched < #members then
+            -- Échec total ou partiel : restore launching et state AVANT toute
+            -- notification pour que le chef voit un bouton JOUER utilisable.
+            resetLaunching()
+            for _, member in ipairs(members) do
+                local memberPlayer = Players[member]
+                if memberPlayer and memberPlayer.inLobby then
+                    sendState(member)
+                end
+            end
+            local leader = current.leader
+            if GetPlayerName(leader) then
+                if launched == 0 then
+                    notify(leader, 'Impossible de lancer la partie.', 'error')
+                else
+                    notify(leader, ('Partie lancée pour %d/%d joueurs.'):format(launched, #members), 'error')
+                end
+            end
+        end
+    end)
+end
+-- Vérification périodique du seuil : les escouades inscrites restent dans la
+-- file après le lancement et sont de nouveau prêtes au retour au lobby.
+CreateThread(function()
+    while true do
+        Wait(500)
+        if not launchPending then
+            local blocked = false
+            if GetResourceState('gf_attack') == 'started' then
+                local ok, canJoin = pcall(function() return exports.gf_attack:CanJoin() end)
+                blocked = ok and canJoin == false
+            end
+            if not blocked then
+                local mode = findMode('attack')
+                if mode and isModeAvailable(mode) then
+                    local ready = LobbyQueue.ready(Queue, Parties, isEligible)
+                    local picked = LobbyQueue.pick(ready, queueMin(), queueMax())
+                    if picked then launchQueuedSquads(picked, mode) end
+                end
+            end
+        end
+    end
+end)
+
+-- Lancement forcé par un administrateur (/startround) : fait entrer toute la
+-- file d'attente du lobby, sans seuil, dans la limite des places demandées.
+-- Renvoie le nombre de joueurs lancés, 0 si rien n'est prêt ou si la limite
+-- est invalide, -1 si un lancement est déjà en cours ou si le mode est absent.
+exports('ForceLaunchQueue', function(maxPlayers)
+    if launchPending then return -1 end
+    local mode = findMode('attack')
+    if not mode or not isModeAvailable(mode) then return -1 end
+
+    local limite = tonumber(maxPlayers)
+    limite = limite and math.floor(limite) or nil
+    if not limite or limite < 1 then return 0 end
+
+    local ready = LobbyQueue.ready(Queue, Parties, isEligible)
+    local picked = LobbyQueue.pick(ready, 1, math.min(queueMax(), limite))
+    if not picked then return 0 end
+
+    launchQueuedSquads(picked, mode)
+
+    local total = 0
+    for _, squad in ipairs(picked) do
+        total = total + #squad.members
+    end
+    log(('lancement forcé par un admin : %d joueur(s), %d escouade(s)'):format(total, #picked))
+    return total
+end)
+
+GfLobbyLancement = {
+    launchQueuedSquads = launchQueuedSquads,
+    launchParty = launchParty,
+}

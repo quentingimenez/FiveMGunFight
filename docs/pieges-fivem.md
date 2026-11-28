@@ -123,6 +123,12 @@ essai**.
 - **Lancer le client par l'explorateur** :
   `Start-Process explorer.exe 'fivem://connect/127.0.0.1:30120'`. Un
   lancement direct de `FiveM.exe` depuis un autre programme peut être refusé.
+- **Lancé depuis WSL, FiveM refuse de démarrer** : `powershell.exe
+  -Command "Start-Process ..."` lancé par WSL meurt avec « This application
+  should be launched directly from the shell or a web browser ». Le même
+  `Start-Process` lancé depuis PowerShell Windows fonctionne. Pour
+  `scripts/verifier_nui.py` sous WSL, ouvrir le client à la main d'abord ; le
+  pilote le détecte et ne le relance pas.
 - **Refermer le client qu'on a lancé soi-même** (AGENTS.md § 5) : un agent qui
   a ouvert FiveM sans que l'utilisateur le demande le ferme en fin de tâche
   (`Get-Process -Name 'FiveM*' | Stop-Process -Force`).
@@ -152,3 +158,17 @@ essai**.
   à l'export. Un DDS non compressé A8R8G8B8 avec ses mipmaps convient.
 - **Un composant `CWeaponComponentSuppressorInfo` tire depuis son os
   `Gun_SuMuzzle`** : le placer au bout du modèle, devant le trou de sortie.
+
+## 7. Exports entre ressources
+
+- **Une fonction ne traverse pas un export.** Une table d'appel passée à
+  `exports.gf_core:RegisterMode(...)` conserve ses chaînes, ses nombres et ses
+  tables, mais ses fonctions arrivent de l'autre côté avec un autre type :
+  `type(def.canJoin) ~= 'function'`, et le registre refuse le contrat
+  (`RegisterMode refusé : attack par gf_attack (canJoin invalide)`, vu au
+  démarrage après C23). Le contrat nomme donc l'export à appeler
+  (`canJoinExport = 'CanJoin'`) et gf_core appelle
+  `exports[def.resource][def.canJoinExport](...)`, sans connaître la ressource
+  ni la fonction.
+- **Même règle pour les callbacks de dégâts** : `allowDamageExport` remplace la
+  fonction `allowDamage` du contrat.

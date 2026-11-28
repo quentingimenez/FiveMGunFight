@@ -97,6 +97,15 @@ local function insideZone(src, margin)
     return distToZone(src) <= (margin or 0.0)
 end
 
+-- Règle de dégâts du mode (tirs uniquement dans la zone, hors véhicule).
+-- Exposée à gf_core via le registre des modes (mode.lua).
+local function allowDamage(sender, victim)
+    if S.phase ~= 'live' then return false end
+    local ped = GetPlayerPed(sender)
+    if ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0 then return false end
+    return insideZone(sender, 3.0) and insideZone(victim, 3.0)
+end
+
 local function canChangeWeapons(src)
     if not S.players[src] or not S.map or GetPlayerPed(src) == 0 then return false end
     -- La marge est identique à celle qui autorise les dégâts entre joueurs.
@@ -111,18 +120,11 @@ AddEventHandler('gf_inventory:selectionChanged', function(src)
         core:Notify(src, 'Équipement enregistré : il sera appliqué à ta prochaine apparition.')
         return
     end
-    core:UpdateRedzoneWeapons(src, core:ResolveSelection(src, core:GetEquippedWeapons(src)))
+    exports.gf_core:UpdateWeapons(src, core:ResolveSelection(src, core:GetEquippedWeapons(src)))
 end)
 
 -- Appelé par gf_core pour chaque tir : on ne peut toucher / être touché que dans la zone
-exports('AllowDamage', function(sender, victim)
-    if S.phase ~= 'live' then return false end
-    -- Le véhicule ne sert qu'à rejoindre la zone : aucun dégât venant d'un
-    -- joueur au volant (écrasement, percussion, tir depuis le véhicule).
-    local ped = GetPlayerPed(sender)
-    if ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0 then return false end
-    return insideZone(sender, 3.0) and insideZone(victim, 3.0)
-end)
+exports('AllowDamage', allowDamage)
 
 -- ---------------------------------------------------------------- Apparition
 local function spawnPlayer(src)

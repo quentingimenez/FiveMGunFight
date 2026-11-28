@@ -21,6 +21,16 @@ Config.Vehicle = 'gstbisxl3'   -- véhicule des points véhicule (Bison XL Hellf
 Config.KillZoneMargin = 15.0   -- tolérance (m) au bord de la zone pour compter un kill
 Config.HealOnKill = true       -- le tueur récupère sa vie et son gilet
 
+-- Équipement fixe de la redzone (déplacé de gf_core, déclaré au registre des
+-- modes par mode.lua). armour = gilet pare-balles (0 à 100).
+Config.Loadout = {
+    armour = 100,
+    weapons = {
+        { 'WEAPON_SPECIALCARBINE', 400 },
+        { 'WEAPON_APPISTOL', 72 },
+    },
+}
+
 -- Annonce à tout le monde quand quelqu'un atteint ces séries de kills
 Config.StreakAnnounces = { 5, 10, 15, 20 }
 

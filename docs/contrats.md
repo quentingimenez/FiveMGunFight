@@ -44,6 +44,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - StartTestRound
 - Exports consommés
   - gf_admin:LogAction
+  - gf_core:RegisterMode
   - gf_lobby:ForceLaunchQueue
   - gf_maps:GetActiveMaps
 - Événements émis
@@ -85,7 +86,6 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_admin
   - gf_lobby
 - Dette
-  - cycle:gf_core
   - cycle:gf_lobby
 
 ## gf_audit
@@ -138,15 +138,15 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - IsProtected
   - Notify
   - OwnsWeapon
+  - RegisterMode
   - ResolveSelection
   - SetMode
   - SetProtected
   - SetTeam
   - Spawn
-  - UpdateRedzoneWeapons
+  - UpdateWeapons
 - Exports consommés
   - gf_admin:LogAction
-  - gf_attack:CanJoin
   - gf_vehicles:ApplyCustom
 - Événements émis
   - gf:anomalie
@@ -177,12 +177,10 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_ui
 - Dépendances optionnelles
   - gf_admin
-  - gf_attack
   - gf_inventory
   - gf_vehicles
 - Dette
   - cycle:gf_admin
-  - cycle:gf_attack
 
 ## gf_db
 
@@ -403,6 +401,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_admin:LogAction
   - gf_core:DeleteModeVehicle
   - gf_core:GiveModeVehicle
+  - gf_core:RegisterMode
+  - gf_core:UpdateWeapons
   - gf_killcam:RemainingMs
   - gf_maps:GetActiveMaps
 - Événements émis

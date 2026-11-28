@@ -33,11 +33,17 @@ globals = {
   "GFLobbyAppearance",
   "GFLobbyAppearanceSchema",
   "GFLobbyBackdrop",
+  -- Modules de chargement de gf_lobby server (découpage de server.lua).
+  "GfLobbyEscouade",
+  "GfLobbyEtat",
+  "GfLobbyFichier",
+  "GfLobbyLancement",
   "GFMapsCamera",
   "GFMenuState",
   -- Modules partagés de la passerelle de test NUI (gf_testbridge).
   "GfTestbridge",
   "GfTestbridgeGuard",
+  "GfModes",
   "GardeEtat",
   -- Globale fournie par le runtime FiveM (W112 sur les champs mutés).
   "GlobalState",

@@ -62,7 +62,7 @@ sha court du commit **réellement construit**, et suit donc l'image déployée.
 | Calcul | `.github/workflows/docker.yml` | étape « Calculer le sha du build » dans les jobs `image` et `smoke` : `cut -c1-7` de `github.sha` |
 | Construction | `Dockerfile` | `ARG BUILD_SHA=dev` puis `ENV GF_BUILD_SHA=${BUILD_SHA}` |
 | Publication | `docker/entrypoint.sh` | nettoie la valeur et écrit `set gf_build_sha "<sha>"` dans `server-data/secrets.cfg` (repli `dev`) |
-| Lecture | `gf_lobby/server.lua` | `GetConvar('gf_build_sha')` → `state.build` |
+| Lecture | `gf_lobby/etat.lua` | `GetConvar('gf_build_sha')` → `state.build` |
 | Affichage | `gf_lobby/html/js/app.js` | `applyBuild(next.build)` met le badge à jour |
 
 Le passage par la convar est volontaire : la convar est posée par l'image qui
@@ -74,7 +74,7 @@ derniers sont complétés depuis l'image au démarrage (`GF_SEED_DATA`, `cp -Rn`
 n'est écrasé). Monter tout `server-data`
 depuis un volume (cas rencontré sur Unraid) masque les ressources de l'image :
 le code servi devient une copie figée, la convar écrite par l'entrypoint est
-ignorée par un ancien `gf_lobby/server.lua`, et le badge ment. La valeur n'est
+ignorée par l'ancien code de `gf_lobby`, et le badge ment. La valeur n'est
 lue que par le code de l'image. Hors CI (build local, FXServer lancé à la main)
 la valeur est `dev`. Voir [`runbooks/deploiement-unraid.md`](runbooks/deploiement-unraid.md).
 

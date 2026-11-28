@@ -21,16 +21,16 @@
     "IsProtected",
     "Notify",
     "OwnsWeapon",
+    "RegisterMode",
     "ResolveSelection",
     "SetMode",
     "SetProtected",
     "SetTeam",
     "Spawn",
-    "UpdateRedzoneWeapons"
+    "UpdateWeapons"
   ],
   "consomme": [
     "gf_admin:LogAction",
-    "gf_attack:CanJoin",
     "gf_vehicles:ApplyCustom"
   ],
   "emet": [
@@ -68,13 +68,11 @@
     ],
     "optionnelles": [
       "gf_admin",
-      "gf_attack",
       "gf_inventory",
       "gf_vehicles"
     ]
   },
   "dette": [
-    "cycle:gf_admin",
-    "cycle:gf_attack"
+    "cycle:gf_admin"
   ]
 }

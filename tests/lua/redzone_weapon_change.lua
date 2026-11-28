@@ -33,23 +33,23 @@ assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/client.lua', 
 events['gf_core:giveWeapons']({ { name = 'A', ammo = 30 }, { name = 'B', ammo = 20, components = { 'SIGHT' } } }, 70)
 weapons.B = 4
 local before = componentCalls
-events['gf_core:updateRedzoneWeapons']({ { name = 'C', ammo = 40 }, { name = 'B', ammo = 20, components = { 'SIGHT' } } })
+events['gf_core:updateWeapons']({ { name = 'C', ammo = 40 }, { name = 'B', ammo = 20, components = { 'SIGHT' } } })
 assert(not weapons.A and weapons.C == 40 and weapons.B == 4, 'remplacement et munitions conservées')
 assert(componentCalls == before, 'ne pas retirer les accessoires inchangés')
 assert(current == 'C' and armour == 70, 'arme active et gilet')
 current = 'B'
-events['gf_core:updateRedzoneWeapons']({ { name = 'B', ammo = 20, components = { 'SIGHT' } }, { name = 'C', ammo = 40 } })
+events['gf_core:updateWeapons']({ { name = 'B', ammo = 20, components = { 'SIGHT' } }, { name = 'C', ammo = 40 } })
 assert(current == 'B' and weapons.B == 4 and armour == 70, 'échange des emplacements')
 before = componentCalls
-events['gf_core:updateRedzoneWeapons']({
+events['gf_core:updateWeapons']({
     { name = 'B', ammo = 20, removeComponents = { 'SIGHT' }, components = {} },
     { name = 'C', ammo = 40 },
 })
 assert(componentCalls == before + 1 and weapons.B == 4 and armour == 70, 'modification ciblée des accessoires')
 mode.gf_mode = 'attack'
-events['gf_core:updateRedzoneWeapons']({ { name = 'D', ammo = 10 } })
-assert(not weapons.D and weapons.B == 4, 'aucun changement en attaque')
+events['gf_core:updateWeapons']({ { name = 'D', ammo = 10 } })
+assert(weapons.D == 10 and not weapons.B, 'changement appliqué aussi en attaque (event générique)')
 mode.gf_mode, dead = 'redzone', true
-events['gf_core:updateRedzoneWeapons']({ { name = 'D', ammo = 10 } })
-assert(not weapons.D, 'aucun changement pendant la mort')
+events['gf_core:updateWeapons']({ { name = 'E', ammo = 10 } })
+assert(not weapons.E, 'aucun changement pendant la mort')
 print('Changement Redzone : armes, munitions, gilet et modes vérifiés')

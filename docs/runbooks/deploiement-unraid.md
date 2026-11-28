@@ -25,12 +25,12 @@ embarquées dans l'image, y compris `gf_lobby/server.lua`, sont remplacées par 
 fichiers figés de l'appdata. Le `Force Update` ne remplace donc que l'image,
 jamais le code réellement servi. Au démarrage, `docker/entrypoint.sh` écrit bien
 `set gf_build_sha "<sha>"` dans `server-data/secrets.cfg`, mais l'ancien
-`gf_lobby/server.lua` du dossier monté ne lit pas cette convar : il affiche une
+`gf_lobby/etat.lua` du dossier monté ne lit pas cette convar : il affiche une
 valeur codée à la main, ici `BUILD b8b4a5c · HOTFIX`, alors que ce texte n'existe
 pas dans le commit `b8b4a5c`. Le badge devient menteur. La chaîne fiable reste
 la convar : CI (`BUILD_SHA` = 7 premiers caractères de `github.sha`) →
 `Dockerfile` (`ENV GF_BUILD_SHA`) → `entrypoint.sh` (`secrets.cfg`) →
-`gf_lobby/server.lua` (`GetConvar('gf_build_sha')`) → NUI (`applyBuild`). Elle ne
+`gf_lobby/etat.lua` (`GetConvar('gf_build_sha')`) → NUI (`applyBuild`). Elle ne
 fonctionne que si le code qui lit la convar vient de l'image.
 
 ## Prérequis

@@ -1,0 +1,113 @@
+-- =============================================================================
+--  gf_core - REGISTRE DES MODES (module pur, aucune native FiveM, aucune horloge)
+--
+--  Les ressources de mode s'enregistrent auprès de gf_core via l'export
+--  RegisterMode. gf_core n'a ainsi jamais à nommer gf_attack ni gf_redzone.
+--  Un nom déjà enregistré est remplacé : le redémarrage d'une ressource de mode
+--  réenregistre son contrat sans laisser l'ancienne définition.
+-- =============================================================================
+
+local GfModes = {}
+
+local function estNombreEntier(value)
+    return type(value) == 'number' and value >= 1 and value == math.floor(value)
+        and value ~= math.huge and value ~= -math.huge and value == value
+end
+
+local function validateLoadout(loadout)
+    if type(loadout) ~= 'table' then return false end
+    if type(loadout.armour) ~= 'number' or loadout.armour ~= loadout.armour
+        or loadout.armour == math.huge or loadout.armour == -math.huge then return false end
+    if type(loadout.weapons) ~= 'table' or #loadout.weapons == 0 then return false end
+    for _, weapon in ipairs(loadout.weapons) do
+        if type(weapon) ~= 'table' or type(weapon[1]) ~= 'string' or weapon[1] == ''
+            or not estNombreEntier(weapon[2]) then return false end
+    end
+    return true
+end
+
+function GfModes.new()
+    return { defs = {}, owners = {} }
+end
+
+function GfModes.register(registry, name, def, owner)
+    if type(registry) ~= 'table' then return false, 'registre invalide' end
+    if type(name) ~= 'string' or not name:match('^[%a][%w_]*$') then
+        return false, 'nom de mode invalide'
+    end
+    if type(def) ~= 'table' then return false, 'définition invalide' end
+    if type(def.label) ~= 'string' or def.label == '' then return false, 'label invalide' end
+    if not estNombreEntier(def.bucket) then return false, 'bucket invalide' end
+    -- Une fonction ne traverse pas la frontière entre ressources : le contrat
+    -- nomme l'export à appeler chez le propriétaire du mode.
+    if def.canJoinExport ~= nil and (type(def.canJoinExport) ~= 'string'
+        or not def.canJoinExport:match('^[%a_][%w_]*$')) then
+        return false, 'canJoinExport invalide'
+    end
+    if def.allowDamageExport ~= nil and (type(def.allowDamageExport) ~= 'string'
+        or not def.allowDamageExport:match('^[%a_][%w_]*$')) then
+        return false, 'allowDamageExport invalide'
+    end
+    if def.loadout ~= nil and not validateLoadout(def.loadout) then
+        return false, 'loadout invalide'
+    end
+
+    registry.defs[name] = def
+    registry.owners[name] = owner or '?'
+    return true
+end
+
+function GfModes.get(registry, name)
+    if type(registry) ~= 'table' then return nil end
+    return registry.defs[name]
+end
+
+function GfModes.unregisterOwner(registry, owner)
+    if type(registry) ~= 'table' then return 0 end
+    local count = 0
+    for name, registeredOwner in pairs(registry.owners) do
+        if registeredOwner == owner then
+            registry.defs[name] = nil
+            registry.owners[name] = nil
+            count = count + 1
+        end
+    end
+    return count
+end
+
+-- `invoquer(def)` appelle l'export nommé dans le contrat, chez le propriétaire.
+-- Le module reste pur : il ne connaît ni `exports` ni le nom des ressources.
+function GfModes.canJoin(registry, name, invoquer)
+    local def = GfModes.get(registry, name)
+    if not def or not def.canJoinExport then return true end
+    if type(invoquer) ~= 'function' then return true end
+    local ok, result = pcall(invoquer, def)
+    if not ok then return false end
+    return result
+end
+
+function GfModes.allowDamage(registry, name, sender, victim, invoquer)
+    local def = GfModes.get(registry, name)
+    if not def or not def.allowDamageExport then return true end
+    if type(invoquer) ~= 'function' then return true end
+    local ok, result = pcall(invoquer, def, sender, victim)
+    -- Erreur de callback : ne jamais bloquer les dégâts (comportement du pcall
+    -- côté core avant l'extraction du registre).
+    if not ok then return true end
+    return result
+end
+
+function GfModes.all(registry)
+    local list = {}
+    if type(registry) ~= 'table' then return list end
+    for name, def in pairs(registry.defs) do
+        local entry = {}
+        for key, value in pairs(def) do entry[key] = value end
+        entry.name = name
+        list[#list + 1] = entry
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
+end
+
+_G.GfModes = GfModes

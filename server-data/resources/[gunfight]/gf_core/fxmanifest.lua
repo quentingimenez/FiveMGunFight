@@ -13,6 +13,10 @@ server_script 'shot_validation.lua'
 -- Le garde des state bags doit être chargé avant server.lua : le handler de
 -- changement d'état y est enregistré et s'appuie sur les tables du serveur.
 server_script 'state_guard.lua'
+-- Le registre des modes est pur (aucune native) ; server_modes.lua l'instancie
+-- et reçoit les enregistrements. Les deux précèdent server.lua.
+server_script 'modes.lua'
+server_script 'server_modes.lua'
 server_script 'server.lua'
 client_scripts { 'crash_marker.lua', 'client.lua' }
 
