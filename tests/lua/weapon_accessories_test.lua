@@ -36,7 +36,8 @@ assert(not env.WeaponAccessories.validate(catalog, { unknown = 'COMPONENT_AT_SCO
 local custom = env.WeaponAccessories.catalog('WEAPON_GHOSTFAIR')
 assert(custom.sight and custom.suppressor, 'composants du pack')
 assert(env.WeaponAccessories.validate(custom, { suppressor = 'COMPONENT_AT_GHOSTFAIR_SUPP' }))
-assert(env.WeaponAccessories.validate(custom, { clip = 'GF_GHOSTFAIR_CLIP_60' }), 'chargeur 60 Honey Badger')
+-- Chargeur 60 réservé aux fusils d'assaut : refusé sur une mitraillette.
+assert(not env.WeaponAccessories.validate(custom, { clip = 'GF_GHOSTFAIR_CLIP_60' }), 'pas de chargeur 60 sur le Honey Badger')
 local scar = env.WeaponAccessories.catalog('WEAPON_SCARH')
 assert(scar.clip and #scar.clip.options == 2, 'chargeurs du SCAR-H')
 assert(scar.sight and #scar.sight.options >= 2, 'viseurs du SCAR-H')
@@ -48,9 +49,9 @@ assert(env.WeaponAccessories.validate(scar, { clip = 'GF_SCARH_CLIP_60' }), 'cha
 local oldScarClip = env.WeaponAccessories.validate(scar, { clip = 'SCARH_BETAMAG' })
 assert(oldScarClip and oldScarClip.clip == 'GF_SCARH_CLIP_60', 'ancien chargeur SCAR-H adapté')
 local angel = env.WeaponAccessories.catalog('WEAPON_ANGEL9VVSPINK')
-assert(env.WeaponAccessories.validate(angel, { clip = 'GF_ANGEL9VVSPINK_CLIP_60' }), 'chargeur 60 Angel Pink')
+assert(not env.WeaponAccessories.validate(angel, { clip = 'GF_ANGEL9VVSPINK_CLIP_60' }), 'pas de chargeur 60 sur l Angel Pink')
 local rrc3 = env.WeaponAccessories.catalog('WEAPON_RRC3_ACHROMIC')
-assert(env.WeaponAccessories.validate(rrc3, { clip = 'GF_RRC3_ACHROMIC_CLIP_60' }), 'chargeur 60 RRC3')
+assert(not env.WeaponAccessories.validate(rrc3, { clip = 'GF_RRC3_ACHROMIC_CLIP_60' }), 'pas de chargeur 60 sur le RRC3')
 assert(rrc3.suppressor.applyDefault and rrc3.sight.applyDefault and rrc3.grip.applyDefault,
     'accessoires RRC3 installés par défaut et amovibles')
 assert(env.WeaponAccessories.validate(rrc3, { suppressor = '', sight = '', grip = '' }), 'RRC3 sans accessoires')

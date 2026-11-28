@@ -277,7 +277,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_PINKGLOCK19_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_PG19_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

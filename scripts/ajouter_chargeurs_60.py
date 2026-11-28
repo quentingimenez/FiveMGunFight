@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Ajoute un chargeur 60 aux armes personnalisées ayant un chargeur initial plus petit.
 
-Le composant reprend le modèle et les propriétés du chargeur initial. Les
-fusils à pompe, les snipers et les capacités initiales >= 60 sont conservés.
+Le composant reprend le modèle et les propriétés du chargeur initial. Seuls
+les fusils d'assaut (catégorie de Config.Weapons dans gf_core) en reçoivent un ;
+les capacités initiales >= 60 sont conservées.
 Lancer depuis le dépôt : py scripts/ajouter_chargeurs_60.py [--essai]
 """
 from __future__ import annotations
@@ -16,12 +17,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RESOURCE = ROOT / 'server-data/resources/[gunfight]/gf_weapons'
+CONFIG = ROOT / 'server-data/resources/[gunfight]/gf_core/config.lua'
+CATEGORIE = "Fusil d'assaut"
 
 
 def xml(path: Path) -> ET.Element:
     # Certains packs ont une déclaration d'encodage GTA non conforme à XML.
     text = path.read_text(encoding='utf-8').replace('UTF - 8', 'UTF-8')
     return ET.fromstring(text)
+
+
+def categories_armes() -> dict[str, str]:
+    """Catégorie de chaque arme du catalogue (Config.Weapons de gf_core)."""
+    categories = {}
+    for line in CONFIG.read_text(encoding='utf-8').splitlines():
+        name = re.search(r"name = '(WEAPON_[A-Z0-9_]+)'", line)
+        category = re.search(r"category = '((?:[^'\\]|\\.)*)'", line)
+        if name and category:
+            categories[name.group(1)] = category.group(1).replace("\\'", "'")
+    return categories
 
 
 def main() -> int:
@@ -39,6 +53,7 @@ def main() -> int:
                         raise ValueError(f'Composant ambigu : {name}')
                     components[name] = item
 
+    categories = categories_armes()
     manifest_path = RESOURCE / 'fxmanifest.lua'
     manifest = manifest_path.read_text(encoding='utf-8')
     planned: list[tuple[Path, str, Path, str, str]] = []
@@ -50,7 +65,7 @@ def main() -> int:
         info = xml(path).find('.//Item[@type="CWeaponInfo"]')
         if info is None:
             raise ValueError(f'Arme introuvable : {path}')
-        if info.findtext('Group') in ('GROUP_SHOTGUN', 'GROUP_SNIPER'):
+        if categories.get(weapon.name) != CATEGORIE:
             continue
         points = info.findall('./AttachPoints/Item')
         clips = [pt for pt in points if (pt.findtext('AttachBone') or '').lower() in ('wapclip', 'aapclip')]

@@ -208,6 +208,36 @@ function reply(data) {
     }).catch(() => {});
 }
 
+// Décor seul (arme cachée), pris juste avant la photo quand le fond vert manque.
+let plate = null;
+function takePlate() {
+    try {
+        if (!gl) setup();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            try {
+                grabFrame();
+                plate = grabFrame();
+                reply({ plate: true });
+            } catch (e) {
+                reply({ error: String(e && e.message || e) });
+            }
+        }));
+    } catch (e) {
+        reply({ error: String(e && e.message || e) });
+    }
+}
+
+// Opacité d'après l'écart avec le décor seul : ce qui a changé est l'arme.
+function diffMask(img, raw, background) {
+    const p = img.px;
+    for (let i = 0; i < p.length; i += 4) {
+        const d = Math.max(Math.abs(raw[i] - background[i]), Math.abs(raw[i + 1] - background[i + 1]),
+            Math.abs(raw[i + 2] - background[i + 2]));
+        p[i] = raw[i]; p[i + 1] = raw[i + 1]; p[i + 2] = raw[i + 2];
+        p[i + 3] = d > 45 ? 255 : d > 20 ? Math.round(255 * (d - 20) / 25) : 0;
+    }
+}
+
 function capture(req) {
     try {
         if (!gl) setup();
@@ -216,8 +246,15 @@ function capture(req) {
             try {
                 grabFrame();
                 const img = grabFrame();
+                const raw = img.px.slice();
                 keyOut(img);
-                if (!studioVisible(img)) return reply({ error: 'fond du studio absent (décor visible)' });
+                if (!studioVisible(img)) {
+                    // Fond vert absent : l'arme est isolée par différence avec le décor seul.
+                    if (!req.plate || !plate || plate.px.length !== raw.length) {
+                        return reply({ error: 'fond du studio absent (décor visible)' });
+                    }
+                    diffMask(img, raw, plate.px);
+                }
                 const box = bounds(img, req.region);
                 if (!box) return reply({ error: 'objet introuvable sur l\'image' });
                 brighten(img, box);
@@ -234,6 +271,7 @@ function capture(req) {
 window.addEventListener('message', e => {
     const msg = e.data || {};
     if (msg.type === 'capture') capture(msg);
+    if (msg.type === 'plate') takePlate();
     if (msg.type === 'progress') {
         const box = document.getElementById('progress');
         box.textContent = msg.text || '';

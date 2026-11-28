@@ -255,7 +255,6 @@
 									<Default value="true"/>
 									<Name>WIREG18_MAG1</Name>
 								</Item>
-                <Item><Name>GF_WIREG18_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

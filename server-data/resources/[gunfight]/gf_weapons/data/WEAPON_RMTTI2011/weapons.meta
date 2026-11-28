@@ -270,7 +270,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_RMTTI2011_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_RMTTI2011_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

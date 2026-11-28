@@ -256,7 +256,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_CX9_SMG_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_CX9_SMG_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

@@ -260,7 +260,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_WATERSMG_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_WATERSMG_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 						<Item>

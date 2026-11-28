@@ -255,7 +255,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_RKVVS_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_RKVVS_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

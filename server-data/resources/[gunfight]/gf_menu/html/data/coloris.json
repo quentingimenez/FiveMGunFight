@@ -1,0 +1,670 @@
+{
+  "WEAPON_AKFEMVVSBLUE": {
+    "couleur": "#73b4d1",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_AKFEMVVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_AKFEMVVSORANGE": {
+    "couleur": "#efb384",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_AKFEMVVSPINK": {
+    "couleur": "#de7acf",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_AKFEMVVSPURPLE": {
+    "couleur": "#9b51e0",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_AKFEMVVSYELLOW": {
+    "couleur": "#ddda7a",
+    "famille": "AKFEMVVS"
+  },
+  "WEAPON_ANGEL9VVSBLUE": {
+    "couleur": "#71afcd",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ANGEL9VVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ANGEL9VVSORANGE": {
+    "couleur": "#dea17a",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ANGEL9VVSPINK": {
+    "couleur": "#d374c7",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ANGEL9VVSPURPLE": {
+    "couleur": "#9b51e0",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ANGEL9VVSYELLOW": {
+    "couleur": "#c9c66f",
+    "famille": "ANGEL9VVS"
+  },
+  "WEAPON_ARPFEMVVSBLUE": {
+    "couleur": "#699dbf",
+    "famille": "ARPFEMVVS"
+  },
+  "WEAPON_ARPFEMVVSGREEN": {
+    "couleur": "#69bf9f",
+    "famille": "ARPFEMVVS"
+  },
+  "WEAPON_ARPFEMVVSPINK": {
+    "couleur": "#bf6991",
+    "famille": "ARPFEMVVS"
+  },
+  "WEAPON_ARPFEMVVSPURPLE": {
+    "couleur": "#8d69bf",
+    "famille": "ARPFEMVVS"
+  },
+  "WEAPON_ARPFEMVVSRED": {
+    "couleur": "#bf7563",
+    "famille": "ARPFEMVVS"
+  },
+  "WEAPON_AUGVVSBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSBLUE": {
+    "couleur": "#388ef2",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSBLUE2": {
+    "couleur": "#37e5ec",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSGOLD": {
+    "couleur": "#eae926",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSORANGE": {
+    "couleur": "#f2b51d",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSPLAT": {
+    "couleur": "#c9ced6",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSPURPLE": {
+    "couleur": "#ae32f6",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSRED": {
+    "couleur": "#f52b30",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_AUGVVSROSE": {
+    "couleur": "#f4a6c0",
+    "famille": "AUGVVS"
+  },
+  "WEAPON_BFSHOTTYBLUE": {
+    "couleur": "#6da6c7",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BFSHOTTYGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BFSHOTTYORANGE": {
+    "couleur": "#e2ad7c",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BFSHOTTYPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BFSHOTTYPURPLE": {
+    "couleur": "#9b51e0",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BFSHOTTYYELLOW": {
+    "couleur": "#bfbd69",
+    "famille": "BFSHOTTY"
+  },
+  "WEAPON_BLACKARP": {
+    "couleur": "#2b2b2b",
+    "famille": "ARP"
+  },
+  "WEAPON_BLACKFLAGAR": {
+    "couleur": "#2b2b2b",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_BLACKKAYSLIMESWITCH": {
+    "couleur": "#2b2b2b",
+    "famille": "KAYSLIMESWITCH"
+  },
+  "WEAPON_BLACKMICRODRACO": {
+    "couleur": "#2b2b2b",
+    "famille": "MICRODRACO"
+  },
+  "WEAPON_BLUE2ARP": {
+    "couleur": "#5fb3bf",
+    "famille": "ARP"
+  },
+  "WEAPON_BLUEARP": {
+    "couleur": "#629abf",
+    "famille": "ARP"
+  },
+  "WEAPON_BLUEFLAGAR": {
+    "couleur": "#3d5bf1",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_BLUEKAYSLIMESWITCH": {
+    "couleur": "#6183bf",
+    "famille": "KAYSLIMESWITCH"
+  },
+  "WEAPON_CUTIEVVSBLUE": {
+    "couleur": "#88b9f8",
+    "famille": "CUTIEVVS"
+  },
+  "WEAPON_CUTIEVVSORANGE": {
+    "couleur": "#f3ae86",
+    "famille": "CUTIEVVS"
+  },
+  "WEAPON_CUTIEVVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "CUTIEVVS"
+  },
+  "WEAPON_DEAGLEDRUM": {
+    "couleur": "#e4e011",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMBLUE": {
+    "couleur": "#2a79f0",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMBLUE2": {
+    "couleur": "#27dde9",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMORANGE": {
+    "couleur": "#e5a11b",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMPLAT": {
+    "couleur": "#c9ced6",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMPURPLE": {
+    "couleur": "#9a2bed",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMRED": {
+    "couleur": "#ed292f",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DEAGLEDRUMROSE": {
+    "couleur": "#dd7980",
+    "famille": "DEAGLEDRUM"
+  },
+  "WEAPON_DRACOVVSBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSBLUE": {
+    "couleur": "#2f8efa",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSBLUE2": {
+    "couleur": "#2ceff6",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSGOLD": {
+    "couleur": "#eae82b",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSORANGE": {
+    "couleur": "#f3b624",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSPLAT": {
+    "couleur": "#c9ced6",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSPURPLE": {
+    "couleur": "#af34fa",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSRED": {
+    "couleur": "#f93036",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_DRACOVVSROSE": {
+    "couleur": "#e67e83",
+    "famille": "DRACOVVS"
+  },
+  "WEAPON_G18BLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "G18"
+  },
+  "WEAPON_G18BLUE": {
+    "couleur": "#6c99d8",
+    "famille": "G18"
+  },
+  "WEAPON_G18BLUE2": {
+    "couleur": "#62c7d4",
+    "famille": "G18"
+  },
+  "WEAPON_G18GREEN": {
+    "couleur": "#2ecc71",
+    "famille": "G18"
+  },
+  "WEAPON_G18ORANGE": {
+    "couleur": "#cfa55a",
+    "famille": "G18"
+  },
+  "WEAPON_G18PINK": {
+    "couleur": "#ff5fb2",
+    "famille": "G18"
+  },
+  "WEAPON_G18PURPLE": {
+    "couleur": "#a35fe1",
+    "famille": "G18"
+  },
+  "WEAPON_G18RED": {
+    "couleur": "#d45e69",
+    "famille": "G18"
+  },
+  "WEAPON_G26VVSBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSBLUE": {
+    "couleur": "#568fc4",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSBLUE2": {
+    "couleur": "#5fd0d6",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSORANGE": {
+    "couleur": "#f4c727",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSPURPLE": {
+    "couleur": "#c655ec",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSRED": {
+    "couleur": "#f55562",
+    "famille": "G26VVS"
+  },
+  "WEAPON_G26VVSYELLOW": {
+    "couleur": "#efee52",
+    "famille": "G26VVS"
+  },
+  "WEAPON_GKITFEM17BLUE": {
+    "couleur": "#6ca6c4",
+    "famille": "GKITFEM17"
+  },
+  "WEAPON_GKITFEM17GREEN": {
+    "couleur": "#2ecc71",
+    "famille": "GKITFEM17"
+  },
+  "WEAPON_GKITFEM17PINK": {
+    "couleur": "#bf69b6",
+    "famille": "GKITFEM17"
+  },
+  "WEAPON_GKITFEM17PURPLE": {
+    "couleur": "#9b51e0",
+    "famille": "GKITFEM17"
+  },
+  "WEAPON_GKITFEM17YELLOW": {
+    "couleur": "#bebf69",
+    "famille": "GKITFEM17"
+  },
+  "WEAPON_GLOCK17BLUESWITCH": {
+    "couleur": "#140df6",
+    "famille": "GLOCK17SWITCH"
+  },
+  "WEAPON_GLOCK17GREYSWITCH": {
+    "couleur": "#8a8f98",
+    "famille": "GLOCK17SWITCH"
+  },
+  "WEAPON_GLOCK17REDSWITCH": {
+    "couleur": "#f3033b",
+    "famille": "GLOCK17SWITCH"
+  },
+  "WEAPON_GREENARP": {
+    "couleur": "#2ecc71",
+    "famille": "ARP"
+  },
+  "WEAPON_GREENFLAGAR": {
+    "couleur": "#2ecc71",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_HK33VVS": {
+    "couleur": "#f4f216",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSBLUE": {
+    "couleur": "#2f97fa",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSBLUE2": {
+    "couleur": "#2df4f8",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSORANGE": {
+    "couleur": "#f6cf20",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSPURPLE": {
+    "couleur": "#bc36fa",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_HK33VVSRED": {
+    "couleur": "#f93338",
+    "famille": "HK33VVS"
+  },
+  "WEAPON_LIMEGREENKAYSLIMESWITCH": {
+    "couleur": "#7ed321",
+    "famille": "KAYSLIMESWITCH"
+  },
+  "WEAPON_MICRODRACO": {
+    "couleur": "#dbdc03",
+    "famille": "MICRODRACO"
+  },
+  "WEAPON_MP5VVS": {
+    "couleur": "#f5f213",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSBLUE": {
+    "couleur": "#2892f9",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSBLUE2": {
+    "couleur": "#29f2f7",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSPURPLE": {
+    "couleur": "#bb32fa",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MP5VVSRED": {
+    "couleur": "#f92f34",
+    "famille": "MP5VVS"
+  },
+  "WEAPON_MTZFEMBLUE": {
+    "couleur": "#6eb0d2",
+    "famille": "MTZFEM"
+  },
+  "WEAPON_MTZFEMGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "MTZFEM"
+  },
+  "WEAPON_MTZFEMORANGE": {
+    "couleur": "#f1ac84",
+    "famille": "MTZFEM"
+  },
+  "WEAPON_MTZFEMPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "MTZFEM"
+  },
+  "WEAPON_MTZFEMPURPLE": {
+    "couleur": "#b37fe6",
+    "famille": "MTZFEM"
+  },
+  "WEAPON_ORANGEARP": {
+    "couleur": "#e8c61e",
+    "famille": "ARP"
+  },
+  "WEAPON_ORANGEFLAGAR": {
+    "couleur": "#f3a312",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_PBLACKVAL": {
+    "couleur": "#2b2b2b",
+    "famille": "PVAL"
+  },
+  "WEAPON_PINKARP": {
+    "couleur": "#ff5fb2",
+    "famille": "ARP"
+  },
+  "WEAPON_PINKFLAGAR": {
+    "couleur": "#ff5fb2",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_PURPLEARP": {
+    "couleur": "#b62ce1",
+    "famille": "ARP"
+  },
+  "WEAPON_PURPLEFLAGAR": {
+    "couleur": "#bc32f4",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_PURPLEKAYSLIMESWITCH": {
+    "couleur": "#9b51e0",
+    "famille": "KAYSLIMESWITCH"
+  },
+  "WEAPON_PVAL": {
+    "couleur": "#b131bf",
+    "famille": "PVAL"
+  },
+  "WEAPON_QUEENBEE16BLUE": {
+    "couleur": "#65a1bf",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16GREEN": {
+    "couleur": "#2ecc71",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16HONEY": {
+    "couleur": "#bfad48",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16PINK": {
+    "couleur": "#ff5fb2",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16PURPLE": {
+    "couleur": "#a242bf",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16WHITE": {
+    "couleur": "#ececec",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_QUEENBEE16YELLOW": {
+    "couleur": "#bfbe31",
+    "famille": "QUEENBEE16"
+  },
+  "WEAPON_REDARP": {
+    "couleur": "#e3272c",
+    "famille": "ARP"
+  },
+  "WEAPON_REDFLAGAR": {
+    "couleur": "#f22f4a",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_REDKAYSLIMESWITCH": {
+    "couleur": "#e53935",
+    "famille": "KAYSLIMESWITCH"
+  },
+  "WEAPON_SKELETONARP": {
+    "couleur": "#f5f320",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPBLUE": {
+    "couleur": "#4da0f4",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPBLUE2": {
+    "couleur": "#45ebf1",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPORANGE": {
+    "couleur": "#f2c93b",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPPURPLE": {
+    "couleur": "#bc50f6",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SKELETONARPRED": {
+    "couleur": "#f4474d",
+    "famille": "SKELETONARP"
+  },
+  "WEAPON_SWITCHBLACK": {
+    "couleur": "#2b2b2b",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHBLUE": {
+    "couleur": "#6993bf",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHBLUE2": {
+    "couleur": "#69aabf",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHCARTEL": {
+    "couleur": "#b08d57",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHDRAGON": {
+    "couleur": "#bf5061",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHORANGE": {
+    "couleur": "#f2bb28",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHPURPLE": {
+    "couleur": "#ba4af4",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHRED": {
+    "couleur": "#f6454e",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHWHITE": {
+    "couleur": "#ececec",
+    "famille": "SWITCH"
+  },
+  "WEAPON_SWITCHYELLOW": {
+    "couleur": "#ebe942",
+    "famille": "SWITCH"
+  },
+  "WEAPON_VVSMPXQBLUE": {
+    "couleur": "#4b9bbf",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQGREEN": {
+    "couleur": "#2ecc71",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQORANGE": {
+    "couleur": "#d08f73",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQPINK": {
+    "couleur": "#ff5fb2",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQPURPLE": {
+    "couleur": "#9b51e0",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQROSE": {
+    "couleur": "#bf697e",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_VVSMPXQYELLOW": {
+    "couleur": "#bfbc69",
+    "famille": "VVSMPXQ"
+  },
+  "WEAPON_WHITEFLAGAR": {
+    "couleur": "#ececec",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_YELLOWARP": {
+    "couleur": "#e1e224",
+    "famille": "ARP"
+  },
+  "WEAPON_YELLOWFLAGAR": {
+    "couleur": "#e8e814",
+    "famille": "FLAGAR"
+  },
+  "WEAPON_YELLOWKAYSLIMESWITCH": {
+    "couleur": "#f5d90a",
+    "famille": "KAYSLIMESWITCH"
+  }
+}

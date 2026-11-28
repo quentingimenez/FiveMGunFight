@@ -141,6 +141,7 @@ ligne('nextmap', {}, 'nextmap')
 ligne('editor', {}, 'editor')
 ligne('maps', {}, 'maps')
 ligne('customveh', {}, 'customveh')
+ligne('armes', {}, 'armes')
 
 -- ---------------------------------------------------------------------------
 -- A2. Nouvelles commandes : lignes exactes (liste blanche).
@@ -285,6 +286,7 @@ check(injectionPropre, 'injection : aucune ligne ne contient ; \\r ou \\n')
 check(opensUi('editor') == true, 'opensUi(editor) vrai')
 check(opensUi('maps') == true, 'opensUi(maps) vrai')
 check(opensUi('customveh') == true, 'opensUi(customveh) vrai')
+check(opensUi('armes') == true, 'opensUi(armes) vrai')
 check(opensUi('spectate') == true, 'opensUi(spectate) vrai')
 check(opensUi('screen') == true, 'opensUi(screen) vrai')
 check(opensUi('setmode') == false, 'opensUi(setmode) faux')

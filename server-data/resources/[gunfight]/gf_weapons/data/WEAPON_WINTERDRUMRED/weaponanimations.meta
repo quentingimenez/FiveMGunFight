@@ -41,7 +41,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash/>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -90,7 +90,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash>weapons@rifle@</FromStrafeTransitionUpperBodyClipSetHash>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -140,7 +140,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash/>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -191,7 +191,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash>weapons@rifle@</FromStrafeTransitionUpperBodyClipSetHash>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -253,7 +253,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash>weapons@rifle@</FromStrafeTransitionUpperBodyClipSetHash>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -315,7 +315,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash>weapons@rifle@</FromStrafeTransitionUpperBodyClipSetHash>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>
@@ -377,7 +377,7 @@
 					<FromStrafeTransitionUpperBodyClipSetHash>weapons@rifle@</FromStrafeTransitionUpperBodyClipSetHash>
 					<SwapWeaponFilterHash/>
 					<SwapWeaponInLowCoverFilterHash/>
-					<AnimFireRateModifier value="3.000000"/>
+					<AnimFireRateModifier value="1.000000"/>
 					<AnimBlindFireRateModifier value="1.000000"/>
 					<AnimWantingToShootFireRateModifier value="-1.000000"/>
 					<UseFromStrafeUpperBodyAimNetwork value="true"/>

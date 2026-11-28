@@ -260,7 +260,6 @@
 									<Default value="true"/>
 									<Name>w_sb_velvvs_mag1</Name>
 								</Item>
-                <Item><Name>GF_VELVVS_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>

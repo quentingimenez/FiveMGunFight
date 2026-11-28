@@ -279,7 +279,6 @@
                 <Default value="false"/>
                 <Name>COMPONENT_RMPSADAGGER_CLIP_09</Name>
             </Item>
-                <Item><Name>GF_RMPSADAGGER_CLIP_60</Name><Default value="false" /></Item>
               </Components>
     </Item>
 </AttachPoints>

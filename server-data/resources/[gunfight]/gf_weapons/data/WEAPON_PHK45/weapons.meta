@@ -262,7 +262,6 @@
 									<Default value="true"/>
 									<Name>COMPONENT_PINKHK45_CLIP_01</Name>
 								</Item>
-                <Item><Name>GF_PHK45_CLIP_60</Name><Default value="false" /></Item>
               </Components>
 						</Item>
 					</AttachPoints>
