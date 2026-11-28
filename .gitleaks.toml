@@ -22,8 +22,8 @@ paths = ['''^(?:docs/.*|tests/.*|\.env\.example)$''']
 regexes = ['''change_moi''']
 
 [[allowlists]]
-description = "Noms d'armes GTA (clés WEAPON_*) dans les fichiers .meta des armes, pris pour des clés d'API par generic-api-key ; jamais un secret"
+description = "Noms d'armes GTA (clés WEAPON_*, casse indifférente) dans les fichiers .meta des armes, pris pour des clés d'API par generic-api-key ; jamais un secret"
 condition = "AND"
 regexTarget = "secret"
 paths = ['''(?:^|/)server-data/resources/\[gunfight\]/gf_weapons/data/.*\.meta$''']
-regexes = ['''^WEAPON_[A-Z0-9_]+$''']
+regexes = ['''(?i)^WEAPON_[A-Z0-9_]+$''']
