@@ -200,6 +200,13 @@ class ManifestesFiveM(unittest.TestCase):
                 if chemin.startswith("@"):
                     continue
                 with self.subTest(manifeste=str(manifeste.relative_to(RACINE)), chemin=chemin):
+                    # Un motif ('data/**/*.meta') doit désigner au moins un fichier.
+                    if "*" in chemin:
+                        self.assertTrue(
+                            any(p.is_file() for p in manifeste.parent.glob(chemin)),
+                            f"aucun fichier ne correspond au motif : {chemin}",
+                        )
+                        continue
                     self.assertTrue(
                         (manifeste.parent / chemin).is_file(),
                         f"fichier déclaré introuvable : {chemin}",

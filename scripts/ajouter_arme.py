@@ -25,6 +25,7 @@ Les dossiers « Replace » (remplacement d'armes du jeu) sont ignorés.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import re
@@ -160,7 +161,9 @@ def main() -> int:
     manifeste = MANIFESTE.read_text(encoding="utf-8")
     debut = manifeste.index("files {")
     fin = manifeste.index("}", debut)
-    nouvelles = [c for c in sorted(declarer) if f"'{c}'" not in manifeste[debut:fin]]
+    declares = re.findall(r"'([^']+)'", manifeste[debut:fin])
+    # Un motif (ex. 'data/**/*.meta') couvre déjà les fichiers qu'il désigne.
+    nouvelles = [c for c in sorted(declarer) if not any(fnmatch.fnmatchcase(c, d) for d in declares)]
     manifeste = manifeste[:fin] + "".join(f"    '{c}',{NL}" for c in nouvelles) + manifeste[fin:]
 
     # Index des armes ajoutées (lu par gf_weapons/client.lua pour les noms)

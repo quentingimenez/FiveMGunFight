@@ -22,7 +22,7 @@ Config.Kinds = {
     weapons = {
         provider = { resource = 'gf_core', export = 'GetWeaponThumbList' },
         subject = 'weapon',
-        width = 512, height = 256,
+        width = 320, height = 160, -- affichée sur 80 px de haut dans les menus
         auto = true,
     },
 }

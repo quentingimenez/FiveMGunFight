@@ -404,15 +404,6 @@
                 </Item>
               </Components>
             </Item>
-            <Item>
-              <AttachBone>gun_root</AttachBone>
-              <Components>
-                <Item>
-                  <Name>COMPONENT_SCARH_VARMOD_LOWRIDER</Name>
-                  <Default value="false" />
-                </Item>
-              </Components>
-            </Item>
 			<Item>
               <AttachBone>gun_gripr</AttachBone>
               <Components>

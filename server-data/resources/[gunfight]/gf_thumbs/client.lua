@@ -193,6 +193,14 @@ local function frame(cam, ent, view)
     return center, radius, camPos
 end
 
+-- Éclairage du studio : une lumière principale côté caméra, une seconde au-dessus
+-- et en arrière de l'objet pour détacher les armes sombres du fond.
+local function lightStudio(center, camPos, radius)
+    DrawLightWithRange(camPos.x, camPos.y, camPos.z + 1.0, 255, 255, 255, radius * 6.0, 3.0)
+    local back = center + (center - camPos) * 0.6
+    DrawLightWithRange(back.x, back.y, back.z + radius * 2.0, 255, 255, 255, radius * 6.0, 1.5)
+end
+
 local function shoot(kind, id, version, automatic)
     local def = Config.Kinds[kind]
     local subject = Subjects[def.subject]
@@ -216,10 +224,10 @@ local function shoot(kind, id, version, automatic)
 
     -- quelques images pour laisser le modèle et les textures (HD) se charger
     local boxSize = math.max(8.0, radius * 6.0)
-    local untilT = GetGameTimer() + 900
+    local untilT = GetGameTimer() + 1500 -- textures HD : 900 ms ne suffisaient pas toujours
     while GetGameTimer() < untilT do
         drawBox(center, boxSize)
-        DrawLightWithRange(camPos.x, camPos.y, camPos.z + 1.0, 255, 255, 255, radius * 6.0, 1.2)
+        lightStudio(center, camPos, radius)
         HideHudAndRadarThisFrame()
         Wait(0)
     end
@@ -246,7 +254,7 @@ local function shoot(kind, id, version, automatic)
     CreateThread(function()
         while active do
             drawBox(center, boxSize)
-            DrawLightWithRange(camPos.x, camPos.y, camPos.z + 1.0, 255, 255, 255, radius * 6.0, 1.2)
+            lightStudio(center, camPos, radius)
             HideHudAndRadarThisFrame()
             HideHudComponentThisFrame(14) -- réticule
             DisableAllControlActions(0)
@@ -271,7 +279,7 @@ local function shoot(kind, id, version, automatic)
         return true
     end
     print(('[gf_thumbs] %s/%s : capture échouée%s'):format(kind, id, data and data.error and (' (' .. data.error .. ')') or ''))
-    return false
+    return false, true -- image refusée : une nouvelle prise peut réussir
 end
 
 -- Liste des identifiants d'une famille, fournie par la ressource concernée
@@ -302,7 +310,15 @@ local function runBatch(jobs, why)
         if why == 'automatique' and LocalPlayer.state.gf_mode ~= 'lobby' then break end
         SendNUIMessage({ type = 'progress', text = ('Préparation des photos des menus… %d/%d'):format(i, #jobs) })
         print(('[gf_thumbs] Photo %d/%d : %s/%s (%s)'):format(i, #jobs, job.kind, job.id, why))
-        if shoot(job.kind, job.id, job.version, why == 'automatique') then
+        -- Une image ratée (fond du studio absent, objet pas encore affiché) est
+        -- refusée par la page de capture : on retente deux fois.
+        local done = false
+        for _ = 1, 3 do
+            local retry
+            done, retry = shoot(job.kind, job.id, job.version, why == 'automatique')
+            if done or not retry then break end
+        end
+        if done then
             ok = ok + 1
             crashMarker:clear(('%s/%s'):format(job.kind, job.id)) -- refait avec succès : plus « cassé »
         end
@@ -403,4 +419,20 @@ CreateThread(function()
     if not Config.AutoCapture then return end
     while LocalPlayer.state.gf_mode ~= 'lobby' or not NetworkIsPlayerActive(PlayerId()) do Wait(1000) end
     planAutoCapture()
+end)
+
+-- Préchargement des photos d'armes en arrière-plan : le casier et le catalogue
+-- admin affichent toutes leurs photos d'un coup, après les avoir toutes reçues.
+-- Sans préchargement, la première ouverture attendait tout le téléchargement.
+CreateThread(function()
+    while not NetworkIsPlayerActive(PlayerId()) do Wait(1000) end
+    for _ = 1, 10 do
+        Wait(5000)
+        local ids = {}
+        for _, item in ipairs(listOf('weapons')) do ids[#ids + 1] = item.id end
+        if #ids > 0 then
+            get('weapons', ids)
+            return
+        end
+    end
 end)

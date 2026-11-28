@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import fnmatch
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -52,12 +53,21 @@ def main() -> int:
         if info.findtext('Group') in ('GROUP_SHOTGUN', 'GROUP_SNIPER'):
             continue
         points = info.findall('./AttachPoints/Item')
-        clip = next((pt for pt in points if (pt.findtext('AttachBone') or '').lower() in ('wapclip', 'aapclip')), None)
-        if clip is None:
+        clips = [pt for pt in points if (pt.findtext('AttachBone') or '').lower() in ('wapclip', 'aapclip')]
+
+        def defaults(point: ET.Element) -> list[ET.Element]:
+            return [entry for entry in point.findall('./Components/Item') if entry.find('Default') is not None
+                    and entry.find('Default').get('value') == 'true']
+
+        # Certains packs déclarent un point d'attache par chargeur : on garde
+        # celui qui porte l'unique chargeur installé par défaut.
+        with_default = [pt for pt in clips if defaults(pt)]
+        if len(with_default) != 1:
             continue
+        clip = with_default[0]
+        position = clips.index(clip)
         entries = clip.findall('./Components/Item')
-        active = [entry for entry in entries if entry.find('Default') is not None
-                  and entry.find('Default').get('value') == 'true']
+        active = defaults(clip)
         if len(active) != 1:
             continue
         original = components.get((active[0].findtext('Name') or '').lower())
@@ -68,8 +78,9 @@ def main() -> int:
         identifier = 'GF_' + weapon.name.removeprefix('WEAPON_') + '_CLIP_60'
         if any((entry.findtext('Name') or '').lower() == identifier.lower() for entry in entries):
             continue
-        match = re.search(r'(<Item>\s*<AttachBone>\s*(?:WAPClip|AAPClip)\s*</AttachBone>\s*'
-                          r'<Components>)(.*?)(</Components>\s*</Item>)', text, re.I | re.S)
+        matches = list(re.finditer(r'(<Item>\s*<AttachBone>\s*(?:WAPClip|AAPClip)\s*</AttachBone>\s*'
+                                   r'<Components>)(.*?)(</Components>\s*</Item>)', text, re.I | re.S))
+        match = matches[position] if len(matches) == len(clips) else None
         if not match:
             raise ValueError(f'Point de chargeur introuvable : {path}')
         added = f'\n                <Item><Name>{identifier}</Name><Default value="false" /></Item>\n              '
@@ -93,7 +104,10 @@ def main() -> int:
             print(path.parent.name)
         return 0
     end = manifest.index('}', manifest.index('files {'))
-    additions = ''.join(f"    '{item[4]}',\n" for item in planned if f"'{item[4]}'" not in manifest)
+    declared = re.findall(r"'([^']+)'", manifest[manifest.index('files {'):end])
+    # Un motif (ex. 'data/**/*.meta') couvre déjà les fichiers qu'il désigne.
+    additions = ''.join(f"    '{item[4]}',\n" for item in planned
+                        if not any(fnmatch.fnmatchcase(item[4], pattern) for pattern in declared))
     for path, text, destination, component_text, _ in planned:
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(component_text, encoding='utf-8', newline='\n')
