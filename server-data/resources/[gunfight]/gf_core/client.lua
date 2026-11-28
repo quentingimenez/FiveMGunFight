@@ -107,7 +107,7 @@ local function giveVehicle(model, x, y, z, heading)
 end
 
 -- Donne un véhicule de mode au joueur (l'ancien est supprimé) et l'installe dedans.
--- Utilisé par gf_redzone (points véhicule). Retourne le véhicule créé.
+-- Utilisé par les modes (points véhicule). Retourne le véhicule créé.
 exports('GiveModeVehicle', function(model, x, y, z, heading)
     if modeVehicle and DoesEntityExist(modeVehicle) then
         SetEntityAsMissionEntity(modeVehicle, true, true)
@@ -161,22 +161,6 @@ local function componentSignature(weapon)
     return table.concat(values, '|')
 end
 
-local function applyLoadout(ped, name)
-    RemoveAllPedWeapons(ped, true)
-    SetPedArmour(ped, 0)
-    slots = {}
-    componentsApplied = {}
-    local lo = name and Config.Loadouts[name]
-    if not lo then return end
-    for _, w in ipairs(lo.weapons) do
-        GiveWeaponToPed(ped, joaat(w[1]), w[2], false, false)
-        SetPedInfiniteAmmo(ped, true, joaat(w[1]))
-        slots[#slots + 1] = joaat(w[1])
-    end
-    if slots[1] then SetCurrentPedWeapon(ped, slots[1], true) end
-    SetPedArmour(ped, lo.armour or 0)
-end
-
 -- Armes au choix : list = { { name, ammo, components = {}, tint }, ... }
 local function applyWeapons(ped, list, armour)
     RemoveAllPedWeapons(ped, true)
@@ -228,12 +212,6 @@ end
 local WEAPON_INFO = {}
 for _, w in pairs(Config.Weapons) do
     WEAPON_INFO[joaat(w.name)] = { name = w.name, label = w.label }
-end
-for _, lo in pairs(Config.Loadouts or {}) do
-    for _, w in ipairs(lo.weapons or {}) do
-        local hash = joaat(w[1])
-        WEAPON_INFO[hash] = WEAPON_INFO[hash] or { name = w[1], label = w[1]:gsub('^WEAPON_', '') }
-    end
 end
 
 CreateThread(function()
@@ -357,11 +335,9 @@ RegisterNetEvent('gf_core:spawn', function(o)
 
             setSpectator(o.spectator and true or false)
             if not o.spectator then
-                if o.weapons then
-                    applyWeapons(ped, o.weapons, o.armour) -- armes au choix
-                else
-                    applyLoadout(ped, o.loadout)           -- équipement fixe
-                end
+                -- o.weapons vide = apparition sans arme : le lobby doit retirer
+                -- celles de la manche précédente.
+                applyWeapons(ped, o.weapons or {}, o.armour)
             end
             setProtected((o.protected or o.spectator) and true or false)
             FreezeEntityPosition(ped, (o.freeze or o.spectator) and true or false)
@@ -373,7 +349,7 @@ RegisterNetEvent('gf_core:spawn', function(o)
                 if o.freeze then setFrozen(true) end
             end
 
-            -- Événement local pour les modes (ex. gf_redzone suit le véhicule)
+            -- Événement local pour les modes (ex. suivi du véhicule)
             TriggerEvent('gf_core:spawned', { vehicle = modeVehicle, spectator = o.spectator and true or false })
         end)
 
@@ -411,9 +387,9 @@ RegisterNetEvent('gf_core:giveWeapons', function(list, armour)
     applyWeapons(PlayerPedId(), list, armour)
 end)
 
-RegisterNetEvent('gf_core:updateRedzoneWeapons', function(list)
+RegisterNetEvent('gf_core:updateWeapons', function(list)
     local ped = PlayerPedId()
-    if LocalPlayer.state.gf_mode ~= 'redzone' or IsEntityDead(ped) then return end
+    if IsEntityDead(ped) then return end
     if type(list) ~= 'table' then return end
     local selected, oldSlot = GetSelectedPedWeapon(ped), nil
     local wanted, nextSlots = {}, {}

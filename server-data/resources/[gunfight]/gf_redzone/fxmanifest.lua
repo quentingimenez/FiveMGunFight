@@ -8,6 +8,7 @@ version '1.0.0'
 
 shared_script 'config.lua'
 server_script 'server.lua'
+server_script 'mode.lua'
 client_script 'client.lua'
 
 dependencies {

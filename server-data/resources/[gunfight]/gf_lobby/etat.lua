@@ -1,0 +1,371 @@
+-- =============================================================================
+--  gf_lobby - ETAT ET HELPERS
+--  Tables partagees, personnages, modes et construction de l'etat NUI.
+--  Module de chargement : les autres fichiers de la ressource lisent ses champs.
+-- =============================================================================
+
+GfLobbyEtat = {}
+local M = GfLobbyEtat
+
+local RESOURCE = GetCurrentResourceName()
+local ADMIN_ACE = 'gunfight.admin'
+
+local Players = {}   -- [src] = { identifier, character, partyId, inLobby, ... }
+local Parties = {}   -- [id]  = { id, leader, members = {src...}, selectedMode, launching }
+local Invites = {}   -- [src] = { partyId, from, expiresAt }
+local Store = {}     -- [identifier] = character
+
+-- File de recherche par escouade, fournie par queue.lua (chargé avant ce fichier).
+-- Les inscriptions survivent au lancement d'un match et sont visibles de tous.
+local Queue = LobbyQueue.new()
+
+-- Votes de carte : [src] = id du choix voté. Les votes des joueurs qui quittent
+-- la file ou l'escouade sont purgés pour ne jamais départager un match obsolète.
+local Votes = {}
+
+local function log(message)
+    print(('[gf_lobby] %s'):format(tostring(message)))
+end
+-- Version du build déployé : la convar gf_build_sha est posée par
+-- docker/entrypoint.sh depuis l'argument BUILD_SHA de l'image Docker (sha court
+-- du commit construit). Hors conteneur, elle est absente et on affiche « dev ».
+-- La valeur est filtrée : elle finit dans l'interface du lobby.
+local function buildSha()
+    local sha = tostring(GetConvar('gf_build_sha', '') or ''):gsub('%s+', '')
+    if not sha:match('^[%w._-]+$') then return 'dev' end
+    return sha
+end
+
+local function playerName(src)
+    return GetPlayerName(src) or ('Joueur %d'):format(src)
+end
+local function findIdentifier(src)
+    local identifiers = GetPlayerIdentifiers(src) or {}
+    for _, identifier in ipairs(identifiers) do
+        if identifier:sub(1, 8) == 'license:' then
+            return identifier, true
+        end
+    end
+    for _, identifier in ipairs(identifiers) do
+        if identifier:sub(1, 6) == 'fivem:'
+            or identifier:sub(1, 8) == 'discord:'
+            or identifier:sub(1, 6) == 'steam:' then
+            return identifier, true
+        end
+    end
+    return ('session:%d'):format(src), false
+end
+
+local function normalizeName(value)
+    if type(value) ~= 'string' then return '' end
+    local name = value:gsub('%c', ' ')
+    name = name:gsub('%s+', ' ')
+    name = name:gsub('^%s+', ''):gsub('%s+$', '')
+    return name
+end
+
+local function nameLength(name)
+    local length = utf8.len(name)
+    return length
+end
+
+local function normalizeCharacter(raw)
+    if type(raw) ~= 'table' then return nil end
+
+    local name = normalizeName(raw.name)
+    local length = nameLength(name)
+    if not length or length < Config.Character.nameMin or length > Config.Character.nameMax then
+        return nil
+    end
+
+    local gender = raw.gender
+    if gender ~= 'male' and gender ~= 'female' then return nil end
+
+    local seed = tonumber(raw.seed)
+    if not seed or seed ~= seed or seed == math.huge or seed == -math.huge then return nil end
+    seed = math.floor(seed)
+    if seed < 1 or seed > 2147483647 then return nil end
+
+    local skin = tonumber(raw.skin)
+    if not skin or skin ~= skin then return nil end
+    skin = math.floor(skin)
+    if skin < 0 then skin = 0 end
+    if skin > Config.Character.skins - 1 then skin = Config.Character.skins - 1 end
+
+    local createdAt = tonumber(raw.createdAt) or os.time()
+    local character = {
+        name = name,
+        gender = gender,
+        seed = seed,
+        skin = skin,
+        createdAt = math.floor(createdAt),
+    }
+    -- Personnage v1 sans apparence : le schéma produit les valeurs par défaut
+    -- du seed. La forme normalisée est ensuite sauvegardée à l'arrêt.
+    if type(GFLobbyAppearanceSchema) == 'table'
+        and type(GFLobbyAppearanceSchema.normalize) == 'function' then
+        character.appearance = GFLobbyAppearanceSchema.normalize(
+            raw.appearance, gender, seed, skin
+        )
+    end
+    return character
+end
+local function loadCharacters()
+    local raw = LoadResourceFile(RESOURCE, Config.CharacterStorage)
+    if not raw or raw == '' then
+        log('Aucun personnage enregistré.')
+        return
+    end
+
+    local ok, decoded = pcall(json.decode, raw)
+    if not ok or type(decoded) ~= 'table' then
+        log('Fichier de personnages illisible, aucun personnage chargé.')
+        return
+    end
+
+    local characters = decoded.characters or decoded
+    if type(characters) ~= 'table' then
+        log('Fichier de personnages invalide, aucun personnage chargé.')
+        return
+    end
+
+    local count = 0
+    for identifier, rawCharacter in pairs(characters) do
+        if type(identifier) == 'string' then
+            local character = normalizeCharacter(rawCharacter)
+            if character then
+                Store[identifier] = character
+                count = count + 1
+            end
+        end
+    end
+    log(('%d personnage(s) chargé(s).'):format(count))
+end
+
+local function saveCharacters()
+    local payload = json.encode({ version = 1, characters = Store })
+    local ok = SaveResourceFile(RESOURCE, Config.CharacterStorage, payload, -1)
+    if not ok then
+        log('Échec de sauvegarde de ' .. Config.CharacterStorage)
+    end
+end
+local function notify(src, message, level)
+    if not src or not message then return end
+    TriggerClientEvent('gf_lobby:notice', src, {
+        message = message,
+        level = level or 'info',
+    })
+end
+
+local function ensurePlayer(src)
+    local player = Players[src]
+    if player then return player end
+
+    local identifier, persistent = findIdentifier(src)
+    player = {
+        identifier = identifier,
+        persistent = persistent,
+        character = Store[identifier],
+        partyId = nil,
+        inLobby = false,
+        lastInvite = 0,
+        lastMode = 0,
+        lastPlayers = 0,
+        lastState = 0,
+        lastCreate = 0,
+        lastAppearance = 0,
+        lastVote = 0,
+    }
+    Players[src] = player
+    return player
+end
+
+local function displayNameOf(src)
+    local player = Players[src]
+    if player and player.character and player.character.name then
+        return player.character.name
+    end
+    return playerName(src)
+end
+
+local function findParty(src)
+    local player = Players[src]
+    if not player or not player.partyId then return nil end
+    local party = Parties[player.partyId]
+    if not party then
+        player.partyId = nil
+        return nil
+    end
+    for _, member in ipairs(party.members) do
+        if member == src then return party end
+    end
+    player.partyId = nil
+    return nil
+end
+local function isModeAvailable(mode)
+    if not mode or mode.placeholder then return false end
+    if mode.resource and GetResourceState(mode.resource) ~= 'started' then return false end
+    return true
+end
+
+local function findMode(modeId)
+    if type(modeId) ~= 'string' then return nil end
+    for _, mode in ipairs(Config.Modes) do
+        if mode.id == modeId then return mode end
+    end
+    return nil
+end
+
+local function defaultModeId()
+    local preferred = findMode(Config.DefaultMode)
+    if isModeAvailable(preferred) then return preferred.id end
+    for _, mode in ipairs(Config.Modes) do
+        if isModeAvailable(mode) then return mode.id end
+    end
+    return Config.DefaultMode
+end
+
+local function countModePlayers(mode)
+    if not isModeAvailable(mode) then return 0 end
+    local ok, list = pcall(function()
+        return exports.gf_core:GetPlayersInMode(mode.id)
+    end)
+    if ok and type(list) == 'table' then return #list end
+    return 0
+end
+
+local function modesForState()
+    local modes = {}
+    for _, mode in ipairs(Config.Modes) do
+        modes[#modes + 1] = {
+            id = mode.id,
+            label = mode.label,
+            short = mode.short,
+            description = mode.description,
+            icon = mode.icon,
+            players = countModePlayers(mode),
+            minPlayers = mode.minPlayers or 1,
+            available = isModeAvailable(mode),
+            placeholder = mode.placeholder == true,
+        }
+    end
+    return modes
+end
+
+local function setBucket(src, partyId)
+    local player = Players[src]
+    if not player or not player.inLobby then return end
+    pcall(SetPlayerRoutingBucket, src, Config.BucketBase + partyId)
+end
+local function buildState(src)
+    local player = Players[src]
+    if not player then return nil end
+
+    local party = findParty(src)
+    local members = {}
+    local memberIds = party and party.members or { src }
+    for _, member in ipairs(memberIds) do
+        local memberPlayer = Players[member]
+        if memberPlayer and memberPlayer.inLobby then
+            members[#members + 1] = {
+                id = member,
+                name = playerName(member),
+                displayName = displayNameOf(member),
+                slot = #members + 1,
+                isLeader = not party or member == party.leader,
+                isSelf = member == src,
+                inLobby = true,
+                character = memberPlayer.character,
+            }
+        end
+    end
+
+    return {
+        serverName = Config.ServerName,
+        build = buildSha(),
+        online = #GetPlayers(),
+        -- Le client bloque la sélection et le lancement pendant ce délai : il
+        -- doit connaître le cooldown du serveur pour ne pas se le faire refuser.
+        modeCooldownMs = (Config.Party.modeCooldown or 1) * 1000,
+        limits = {
+            partyMax = Config.Party.maxSize,
+            nameMin = Config.Character.nameMin,
+            nameMax = Config.Character.nameMax,
+            skins = Config.Character.skins,
+            maxTattoos = Config.Character.maxTattoos or 24,
+            maxTattoosPerZone = Config.Character.maxTattoosPerZone or 4,
+        },
+        me = {
+            id = src,
+            name = playerName(src),
+            character = player.character,
+            isLeader = not party or party.leader == src,
+            inLobby = player.inLobby,
+        },
+        party = party and {
+            id = party.id,
+            leaderId = party.leader,
+            leaderName = displayNameOf(party.leader),
+            maxSize = Config.Party.maxSize,
+            size = #members,
+            selectedMode = party.selectedMode,
+            launching = party.launching == true,
+            members = members,
+        } or {
+            id = 0,
+            leaderId = src,
+            leaderName = displayNameOf(src),
+            maxSize = Config.Party.maxSize,
+            size = #members,
+            selectedMode = defaultModeId(),
+            launching = false,
+            members = members,
+        },
+        modes = modesForState(),
+        queue = M.queueState and M.queueState(src) or nil,
+    }
+end
+
+local function sendState(src)
+    local state = buildState(src)
+    if state then
+        TriggerClientEvent('gf_lobby:state', src, state)
+    end
+end
+
+local function broadcastParty(partyId)
+    local party = Parties[partyId]
+    if not party then return end
+    for _, member in ipairs(party.members) do
+        if Players[member] and Players[member].inLobby then
+            sendState(member)
+        end
+    end
+end
+
+M.RESOURCE = RESOURCE
+M.ADMIN_ACE = ADMIN_ACE
+M.Players = Players
+M.Parties = Parties
+M.Invites = Invites
+M.Store = Store
+M.Queue = Queue
+M.Votes = Votes
+M.log = log
+M.notify = notify
+M.ensurePlayer = ensurePlayer
+M.displayNameOf = displayNameOf
+M.findParty = findParty
+M.findIdentifier = findIdentifier
+M.normalizeCharacter = normalizeCharacter
+M.loadCharacters = loadCharacters
+M.saveCharacters = saveCharacters
+M.isModeAvailable = isModeAvailable
+M.findMode = findMode
+M.defaultModeId = defaultModeId
+M.modesForState = modesForState
+M.setBucket = setBucket
+M.buildState = buildState
+M.sendState = sendState
+M.broadcastParty = broadcastParty
+M.queueState = nil

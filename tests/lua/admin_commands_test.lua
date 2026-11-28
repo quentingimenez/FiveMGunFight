@@ -252,6 +252,8 @@ local function newHarness(admin)
     loadFiles(newEnv('gf_core'), {
         'gf_core/config.lua', 'gf_core/validation.lua', 'gf_core/rate_limit.lua',
         'gf_core/shot_validation.lua', 'gf_core/state_guard.lua',
+        'gf_core/modes.lua',
+        'gf_core/server_modes.lua',
         'gf_core/server.lua',
     })
 

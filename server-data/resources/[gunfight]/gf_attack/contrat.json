@@ -9,6 +9,7 @@
   ],
   "consomme": [
     "gf_admin:LogAction",
+    "gf_core:RegisterMode",
     "gf_lobby:ForceLaunchQueue",
     "gf_maps:GetActiveMaps"
   ],
@@ -61,7 +62,6 @@
     ]
   },
   "dette": [
-    "cycle:gf_core",
     "cycle:gf_lobby"
   ]
 }

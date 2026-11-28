@@ -384,7 +384,7 @@ class VersionDuBuild(unittest.TestCase):
     """
 
     NUI = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "html"
-    SERVEUR = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "server.lua"
+    SERVEUR = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "etat.lua"
     WORKFLOW = RACINE / ".github" / "workflows" / "docker.yml"
     CALCUL = (
         "echo \"BUILD_SHA=$(printf '%s' '${{ github.sha }}' | cut -c1-7)\""

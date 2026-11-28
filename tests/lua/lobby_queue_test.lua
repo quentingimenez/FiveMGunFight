@@ -375,7 +375,15 @@ local function newServer()
 
     setmetatable(env, { __index = _G })
 
-    for _, file in ipairs({ 'config.lua', 'queue.lua', 'server.lua' }) do
+    for _, file in ipairs({
+        'config.lua',
+        'queue.lua',
+        'etat.lua',
+        'fichier.lua',
+        'escouade.lua',
+        'lancement.lua',
+        'server.lua',
+    }) do
         local chunk = assert(loadfile(RESOURCE .. file, 't', env))
         chunk()
     end

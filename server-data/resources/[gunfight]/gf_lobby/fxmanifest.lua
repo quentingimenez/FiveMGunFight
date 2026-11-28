@@ -18,6 +18,10 @@ client_scripts {
 
 server_scripts {
   'queue.lua',
+  'etat.lua',
+  'fichier.lua',
+  'escouade.lua',
+  'lancement.lua',
   'server.lua',
 }
 
