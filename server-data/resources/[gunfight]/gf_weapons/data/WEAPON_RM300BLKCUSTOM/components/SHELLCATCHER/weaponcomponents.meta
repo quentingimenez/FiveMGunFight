@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<CWeaponComponentInfoBlob>
+    <Infos>
+        <Item type="CWeaponComponentShellcatcherInfo">
+            <Name>COMPONENT_AT_SHELLCATCHER5</Name>
+            <Model>w_at_300blkcatcher</Model>
+            <LocName>WCT_SHELLCATCHER</LocName>
+            <LocDesc>WCD_AT_SHELLCATCHER</LocDesc>
+            <AttachBone>AAPCatcher</AttachBone>
+            <WeaponAttachBone>WAPCatcher</WeaponAttachBone>
+            <AccuracyModifier>
+                <AccuracyModifier value="1.15"/>
+            </AccuracyModifier>
+            <DamageModifier type="NULL"/>
+            <bShownOnWheel value="true"/>
+            <CreateObject value="true"/>
+            <HudDamage value="0"/>
+            <HudSpeed value="0"/>
+            <HudCapacity value="0"/>
+            <HudRange value="0"/>
+            <HudAccuracy value="10"/>
+            <RecoilReduction value="0.75"/>
+            <FlashReduction value="0.5"/>
+            <RecoilShakeAmplitudeModifier value="0.65"/>
+            <ShellFx/>
+            <ShellFxFP/>
+            <FlashFX value="WFX_MuzzleFlash"/>
+            <ShouldSilence value="false"/>
+            <ShellCatchEffect value="true"/>
+            <ShellCatchRadius value="0.3"/> 
+            <ShellCatchPositionX value="0.0"/>
+            <ShellCatchPositionY value="0.0"/>
+            <ShellCatchPositionZ value="0.0"/>
+            <ShellCatchDirection value="0.0"/> 
+        </Item>
+    </Infos>
+    <InfoBlobName/>
+</CWeaponComponentInfoBlob>

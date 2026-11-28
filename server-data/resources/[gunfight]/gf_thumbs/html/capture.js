@@ -105,18 +105,80 @@ function bounds(img, region) {
     const r = region || { x0: 0, y0: 0, x1: 1, y1: 1 };
     const rx0 = Math.max(0, Math.floor(r.x0 * w)), rx1 = Math.min(w - 1, Math.ceil(r.x1 * w));
     const ry0 = Math.max(0, Math.floor(r.y0 * h)), ry1 = Math.min(h - 1, Math.ceil(r.y1 * h));
-    let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let y = ry0; y <= ry1; y++) {
-        for (let x = rx0; x <= rx1; x++) {
-            if (px[(y * w + x) * 4 + 3] > 20) {
-                if (x < x0) x0 = x;
-                if (x > x1) x1 = x;
-                if (y < y0) y0 = y;
-                if (y > y1) y1 = y;
+    const count = (x0, x1, y0, y1, vertical) => {
+        const n = new Uint32Array(vertical ? h : w);
+        for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+                if (px[(y * w + x) * 4 + 3] > 20) n[vertical ? y : x]++;
             }
         }
+        return n;
+    };
+    const xs = span(count(rx0, rx1, ry0, ry1, false), rx0, rx1);
+    if (!xs) return null;
+    const ys = span(count(xs[0], xs[1], ry0, ry1, true), ry0, ry1);
+    if (!ys) return null;
+    return { x: xs[0], y: ys[0], w: xs[1] - xs[0] + 1, h: ys[1] - ys[0] + 1 };
+}
+
+// Le fond vert doit occuper tout le pourtour de l'écran. Sinon, le décor du jeu
+// (ciel, montagnes) passerait dans la photo : elle est refusée et reprise.
+function studioVisible(img) {
+    const { w, h, px } = img;
+    let seen = 0, total = 0;
+    const check = (x, y) => { total++; if (px[(y * w + x) * 4 + 3] > 20) seen++; };
+    for (let x = 0; x < w; x += 2) { check(x, 0); check(x, h - 1); }
+    for (let y = 0; y < h; y += 2) { check(0, y); check(w - 1, y); }
+    return seen <= total * 0.02;
+}
+
+// Plus grande bande « pleine » d'un profil (pixels visibles par colonne ou par
+// ligne). Un rayon laser, son point sur le fond ou un pixel isolé n'ont que
+// quelques pixels d'épaisseur : ils sont écartés, et l'objet remplit l'image.
+function span(n, a, b) {
+    let peak = 0;
+    for (let i = a; i <= b; i++) peak = Math.max(peak, n[i]);
+    if (peak === 0) return null;
+    const solid = Math.max(4, peak * 0.025);
+    const gap = Math.max(4, Math.round((b - a + 1) * 0.02));
+    let best = null, bestMass = 0, start = -1, end = -1, mass = 0;
+    for (let i = a; i <= b; i++) {
+        const full = n[i] >= solid;
+        if (full) {
+            if (start < 0 || i - end > gap) {
+                if (start >= 0 && mass > bestMass) { best = [start, end]; bestMass = mass; }
+                start = i; mass = 0;
+            }
+            end = i; mass += n[i];
+        }
     }
-    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    if (start >= 0 && mass > bestMass) best = [start, end];
+    return best;
+}
+
+// Éclaircit un objet trop sombre (arme noire) : correction gamma calculée pour
+// amener sa luminosité moyenne vers une valeur lisible, sans brûler les reflets.
+function brighten(img, box) {
+    const { w, px } = img;
+    let sum = 0, n = 0;
+    for (let y = box.y; y < box.y + box.h; y++) {
+        for (let x = box.x; x < box.x + box.w; x++) {
+            const i = (y * w + x) * 4;
+            if (px[i + 3] > 200) { sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; n++; }
+        }
+    }
+    const mean = n ? sum / n / 255 : 0;
+    const target = 0.42;
+    if (mean <= 0.01 || mean >= target) return;
+    const exponent = Math.max(0.45, Math.log(target) / Math.log(mean));
+    const lut = new Uint8Array(256);
+    for (let v = 0; v < 256; v++) lut[v] = Math.round(255 * Math.pow(v / 255, exponent));
+    for (let y = box.y; y < box.y + box.h; y++) {
+        for (let x = box.x; x < box.x + box.w; x++) {
+            const i = (y * w + x) * 4;
+            px[i] = lut[px[i]]; px[i + 1] = lut[px[i + 1]]; px[i + 2] = lut[px[i + 2]];
+        }
+    }
 }
 
 // Objet centré dans une image width x height, marge de 2 %
@@ -155,8 +217,10 @@ function capture(req) {
                 grabFrame();
                 const img = grabFrame();
                 keyOut(img);
+                if (!studioVisible(img)) return reply({ error: 'fond du studio absent (décor visible)' });
                 const box = bounds(img, req.region);
                 if (!box) return reply({ error: 'objet introuvable sur l\'image' });
+                brighten(img, box);
                 reply({ url: compose(img, box, req.width || 512, req.height || 288) });
             } catch (e) {
                 reply({ error: String(e && e.message || e) });

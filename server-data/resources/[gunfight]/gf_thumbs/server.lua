@@ -106,8 +106,9 @@ RegisterNetEvent('gf_thumbs:request', function(reqId, kind, ids)
         if count > 100 then break end
         if validId(id) then result[id] = dataURL(kind, id) end
     end
-    -- Envoi « latent » : étalé dans le temps pour ne pas saturer la connexion
-    TriggerLatentClientEvent('gf_thumbs:data', src, 512 * 1024, reqId, kind, result)
+    -- Envoi « latent » : étalé dans le temps pour ne pas saturer la connexion.
+    -- 2 Mo/s : le catalogue d'armes pèse plusieurs dizaines de Mo en base64.
+    TriggerLatentClientEvent('gf_thumbs:data', src, 2 * 1024 * 1024, reqId, kind, result)
 end)
 
 AddEventHandler('playerDropped', function()

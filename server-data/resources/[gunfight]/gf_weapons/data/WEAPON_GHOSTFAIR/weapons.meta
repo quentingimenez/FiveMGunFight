@@ -254,15 +254,6 @@
 							<Components>
 								<Item>
 									<Default value="true"/>
-									<Name>COMPONENT_AT_SCOPE_MACRO</Name>
-								</Item>
-							</Components>
-						</Item>
-						<Item>
-							<AttachBone>WAPScop</AttachBone>
-							<Components>
-								<Item>
-									<Default value="true"/>
 									<Name>COMPONENT_AT_SCOPE_GHOSTFAIR</Name>
 								</Item>
 							</Components>
