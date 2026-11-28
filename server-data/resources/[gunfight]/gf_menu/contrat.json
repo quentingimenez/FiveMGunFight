@@ -28,7 +28,9 @@
   ],
   "state_bags": {
     "ecrit": [],
-    "lit": []
+    "lit": [
+      "gf_mode"
+    ]
   },
   "dependances": {
     "dures": [
