@@ -128,3 +128,19 @@ essai**.
   défaut dans `%TEMP%\gf-captures` et refuse une sortie dans le dépôt.
 - **Le clavier n'est pas injectable** (voir [`debug-test.md`](debug-test.md)
   § 6) : un agent peut cliquer la NUI, pas conduire ni tirer.
+
+## 6. Modèles d'armes faits dans Blender (Sollumz)
+
+- **Le verre GTA (`glass_spec.sps`) voile ce qui est derrière lui** : reflets
+  et effet de bord blanchissent les couleurs sombres vues à travers, même avec
+  une texture à 10 % d'opacité. Un décor placé sous du verre (silencieux
+  « boule à neige » du Winter Drum Rouge) passe en `emissive.sps`
+  (`emissiveMultiplier` ≈ 2,5) pour garder ses couleurs, et le verre reçoit une
+  carte de reflets faible.
+- **L'aperçu Eevee d'un matériau Sollumz en verre est opaque** : il faut forcer
+  la transparence du matériau dans le script de rendu pour juger le résultat ;
+  le jeu, lui, lit l'alpha de la texture.
+- **Une texture intégrée doit être un fichier DDS** : Sollumz refuse un PNG
+  à l'export. Un DDS non compressé A8R8G8B8 avec ses mipmaps convient.
+- **Un composant `CWeaponComponentSuppressorInfo` tire depuis son os
+  `Gun_SuMuzzle`** : le placer au bout du modèle, devant le trou de sortie.

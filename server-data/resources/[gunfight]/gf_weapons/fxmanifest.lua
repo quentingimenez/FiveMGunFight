@@ -391,6 +391,12 @@ files {
     'data/WEAPON_WOLFRIFLE/weaponcomponents.meta',
     'data/WEAPON_WOLFRIFLE/weapons.meta',
     'data/WEAPON_RRC3_ACHROMIC/components/GF_CLIP60/weaponcomponents.meta',
+    'data/WEAPON_WINTERDRUMRED/components/COMPONENT_WINTERDRUMRED_SUPP/weaponcomponents.meta',
+    'data/WEAPON_WINTERDRUMRED/components/COMPONENT_winterdrumred_CLIP_01/weaponcomponents.meta',
+    'data/WEAPON_WINTERDRUMRED/pedpersonality.meta',
+    'data/WEAPON_WINTERDRUMRED/weaponanimations.meta',
+    'data/WEAPON_WINTERDRUMRED/weaponarchetypes.meta',
+    'data/WEAPON_WINTERDRUMRED/weapons.meta',
 }
 
 data_file 'WEAPONCOMPONENTSINFO_FILE' 'data/**/weaponcomponents.meta'
