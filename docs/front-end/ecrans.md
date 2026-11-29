@@ -185,8 +185,11 @@ quitter le serveur. Structure décrite dans [`menu-pause.md`](../menu-pause.md).
 | destructif | texte `--gf-danger` (« QUITTER LE SERVEUR ») |
 
 **Écart.** Existe (`gf_menu/html/index.html`, `.rail-item`, `.stage-panel`).
-À réaligner : violet → vert, rayon 18 → 0, `backdrop-filter` retiré, barre
-haute recomposée, badges `BIENTÔT` en ambre, bandeau de partie ajouté.
+Réaligné dans la deuxième PR de migration (jetons `--gf-*`, filet de rail de
+4 px, barre haute `PAUSE` + `GUNFIGHT · MENU`, item courant en drapeau, badges
+`BIENTÔT` ambre, filigrane de scène vide). Reste hors périmètre : le bandeau de
+partie (`REDZONE TEST`, chrono, `KILLS`/`MORTS`) que l'état NUI ne fournit pas
+encore, et la largeur exacte de la carte de profil.
 
 ---
 
@@ -218,9 +221,12 @@ haute recomposée, badges `BIENTÔT` en ambre, bandeau de partie ajouté.
   serveur refuse les composants incompatibles).
 
 **Écart.** Existe (`gf_menu`, section `CASIER` : `.weapon-grid`, `.weapon-card`,
-`.weapon-photo`, `.weapon-actions`, `.accessory-*`). Manquent : la colonne
-`TON LOADOUT` et les boutons d'emplacement par carte. À réaligner : rayons,
-violet → vert, typographie.
+`.weapon-photo`, `.weapon-actions`, `.accessory-*`). Réaligné dans la deuxième
+PR de migration (liseré d'accent, cartes à angles vifs, jetons de couleur,
+polices embarquées, barre de recherche et filtres sur les jetons). Reste hors
+périmètre : la colonne `TON LOADOUT` et les catégories en colonne à gauche — la
+grille garde une barre de filtres et l'emplacement s'y choisit directement ; le
+badge `EMPTY 1/2` n'a pas d'équivalent côté données.
 
 ---
 
@@ -250,8 +256,11 @@ violet → vert, typographie.
 - La couleur du skin ne déborde jamais du cadre de sa carte.
 
 **Écart.** Existe (`gf_menu`, panneau `ADMINISTRATION > ARMES`, libellés
-`ARMES ADMIN`, `OBTENUE` / `OBTENIR`). À réaligner : grille 6 colonnes,
-libellé `+ AJOUTER`, compteur d'obtention, liseré ambre, rayons.
+`ARMES ADMIN`, `OBTENUE` / `+ AJOUTER`). Réaligné dans la deuxième PR de
+migration : liseré et surtitre ambre (`.stage-panel.is-admin`), cartes à angles
+vifs, libellé `+ AJOUTER`, polices embarquées. Reste hors périmètre : la grille à
+6 colonnes, la grille séparée des armes de base et le compteur `7 / 10 OBTENUES`
+— le panneau affiche le catalogue complet, une carte par famille de coloris.
 
 ---
 
