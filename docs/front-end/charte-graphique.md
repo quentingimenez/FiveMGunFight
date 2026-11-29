@@ -178,11 +178,6 @@ une fois par page :
 ```css
 @font-face {
   font-family: "Saira Condensed";
-  src: url("../fonts/saira-condensed-800-italic.woff2") format("woff2");
-  font-weight: 800; font-style: italic; font-display: swap;
-}
-@font-face {
-  font-family: "Saira Condensed";
   src: url("../fonts/saira-condensed-400.woff2") format("woff2");
   font-weight: 400; font-style: normal; font-display: swap;
 }
@@ -190,6 +185,11 @@ une fois par page :
   font-family: "Saira Condensed";
   src: url("../fonts/saira-condensed-500.woff2") format("woff2");
   font-weight: 500; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Saira Condensed";
+  src: url("../fonts/saira-condensed-800.woff2") format("woff2");
+  font-weight: 800; font-style: normal; font-display: swap;
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -203,10 +203,20 @@ une fois par page :
 }
 ```
 
-Cinq fichiers suffisent (environ 70 Ko en woff2, sous-ensemble latin). Le
-fichier `OFL.txt` de chaque famille accompagne les polices dans le dossier :
-la licence l'exige. Aucun `@import`, aucun `https://fonts.…` : la règle
+Cinq fichiers suffisent, 97 928 octets en woff2 (sous-ensemble latin, ~96 Ko).
+Le fichier de licence de chaque famille accompagne les polices dans le dossier
+(`OFL-saira-condensed.txt`, `OFL-jetbrains-mono.txt`) : la licence l'exige.
+Aucun `@import`, aucun `https://fonts.…` : la règle
 [N3](../regles-de-code.md) interdit toute dépendance externe dans une page NUI.
+
+**L'oblique est synthétique.** Saira Condensed n'a pas de fonte italique chez
+son éditeur (aucun fichier `*italic*` publié). Les titres demandent
+`font-style: italic` sur la graisse 800 et le moteur de rendu penche lui-même
+les glyphes : l'inclinaison est régulière, la graisse intacte, et aucune
+sixième fonte n'est nécessaire. Conséquence à connaître : à très grande taille
+(au-delà de 60 px), l'inclinaison synthétique perd un peu de finesse sur les
+terminaux. Si une fonte italique dessinée apparaît un jour, elle s'ajoute en
+`@font-face` et remplace la synthèse sans autre changement.
 
 ### Si le fichier source de la police apparaît
 

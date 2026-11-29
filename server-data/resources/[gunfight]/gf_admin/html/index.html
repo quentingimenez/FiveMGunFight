@@ -17,7 +17,10 @@
       <header class="admin-header">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">GF</span>
-          <h1 id="admin-title" class="brand-name">ADMINISTRATION</h1>
+          <div class="brand-titles">
+            <h1 id="admin-title" class="brand-name">ADMINISTRATION</h1>
+            <p class="brand-sub">GUNFIGHT · ACCÈS STAFF</p>
+          </div>
         </div>
         <div class="header-actions">
           <span id="player-count" class="online-chip">JOUEURS : 0</span>
@@ -74,11 +77,11 @@
                 <div class="detail-section">
                   <p class="section-label">ACTIONS</p>
                   <div id="player-actions" class="button-row" role="group" aria-label="Actions sur le joueur">
-                    <button id="btn-goto" class="btn" type="button">ALLER VERS</button>
-                    <button id="btn-bring" class="btn" type="button">AMENER</button>
+                    <button id="btn-goto" class="btn" type="button">TP SUR LUI</button>
+                    <button id="btn-bring" class="btn" type="button">RAMENER</button>
                     <button id="btn-heal" class="btn" type="button">SOIGNER</button>
-                    <button id="btn-freeze" class="btn" type="button">Geler / dégeler</button>
-                    <button id="btn-spectate" class="btn" type="button">REGARDER</button>
+                    <button id="btn-freeze" class="btn" type="button">FREEZE</button>
+                    <button id="btn-spectate" class="btn" type="button">SPECTATE</button>
                     <span class="screen-control">
                       <button id="btn-screen" class="btn" type="button">VOIR SON ÉCRAN</button>
                       <span class="screen-quality-group">
@@ -95,7 +98,7 @@
                         <span class="screen-quality-help">Ultra = 1280 px, 15 i/s, environ 1 Mo/s chez le joueur regardé.</span>
                       </span>
                     </span>
-                    <button id="btn-kick" class="btn btn-danger" type="button">EXPULSER</button>
+                    <button id="btn-kick" class="btn btn-danger" type="button">KICK</button>
                   </div>
                   <p class="action-desc">Téléportation possible seulement si les deux joueurs sont dans le même mode.</p>
                   <p class="action-desc">La caméra suit le joueur ; il n'est pas prévenu.</p>
@@ -115,7 +118,7 @@
                   <div id="weapon-grid" class="weapon-grid"></div>
                   <p id="weapons-empty" class="empty-state hidden">Aucune arme disponible.</p>
                   <div class="give-row">
-                    <button id="btn-give" class="btn btn-primary" type="button" disabled>DONNER</button>
+                    <button id="btn-give" class="btn btn-primary" type="button" disabled>DONNER ARME</button>
                   </div>
                 </div>
               </div>
