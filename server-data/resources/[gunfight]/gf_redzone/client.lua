@@ -69,6 +69,11 @@ local function distToZone(pos)
     return #(vector2(pos.x, pos.y) - vector2(c.x, c.y)) - map.radius
 end
 
+-- Hauteur des textes : au-dessus de la vie et du kevlar de gf_ui (bas de l'écran,
+-- au centre, de 85 à 95 % de la hauteur), qu'ils recouvraient à 0.84 et 0.9.
+local TEXTE_CONSIGNE_Y = 0.73 -- « Rejoins la REDZONE »
+local TEXTE_ACTION_Y = 0.77   -- « Appuie sur E / F » (affichable en même temps)
+
 local function drawText(text, y, r, g, b)
     SetTextFont(4)
     SetTextScale(0.55, 0.55)
@@ -131,7 +136,7 @@ CreateThread(function()
                         DrawMarker(36, g.x, g.y, g.z + 1.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                             1.2, 1.2, 1.2, 70, 150, 255, 220, true, true, 2, false, nil, nil, false)
                         if d <= GARAGE_RADIUS + 0.5 then
-                            drawText('Appuie sur ~b~E~w~ pour prendre ton véhicule', 0.9, 255, 255, 255)
+                            drawText('Appuie sur ~b~E~w~ pour prendre ton véhicule', TEXTE_ACTION_Y, 255, 255, 255)
                             if IsControlJustPressed(0, 38) then takeVehicle(g) end
                         end
                     end
@@ -154,7 +159,7 @@ CreateThread(function()
                         -- on garde un peu d'élan pour que ce soit fluide
                         if speed > 3.0 then SetEntityVelocity(ped, vel.x * 0.3, vel.y * 0.3, 0.0) end
                     elseif outside then
-                        drawText('Appuie sur ~r~F~w~ pour sortir du véhicule', 0.9, 255, 255, 255)
+                        drawText('Appuie sur ~r~F~w~ pour sortir du véhicule', TEXTE_ACTION_Y, 255, 255, 255)
                     end
                 elseif not IsEntityDead(ped) then
                     -- le joueur est sorti autrement (accident...) : on retire la voiture
@@ -201,7 +206,7 @@ CreateThread(function()
                 DisableControlAction(0, 142, true)
                 DisableControlAction(0, 257, true)
                 if not IsPedInAnyVehicle(ped, false) and not IsEntityDead(ped) then
-                    drawText('Rejoins la ~r~REDZONE~w~ pour combattre', 0.84, 255, 255, 255)
+                    drawText('Rejoins la ~r~REDZONE~w~ pour combattre', TEXTE_CONSIGNE_Y, 255, 255, 255)
                 end
             end
             Wait(0)
