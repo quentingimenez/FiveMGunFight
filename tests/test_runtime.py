@@ -315,10 +315,40 @@ class UtilisateurNonRoot(unittest.TestCase):
         texte = lire(DOCKERFILE)
         index_user = texte.rindex("USER 10001:10001")
         for apres in (
-            "COPY --chown=10001:10001 server-data/ /opt/fivem/defaults/",
+            "cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_maps/data'",
             "chown 10001:10001 /opt/fivem /opt/fivem/txData",
         ):
             self.assertLess(texte.index(apres), index_user, f"{apres} doit précéder USER")
+
+    def test_reference_limitee_aux_donnees_amorcees(self) -> None:
+        """La référence de l'image ne recopie pas tout server-data (4 Go)."""
+        texte = lire(DOCKERFILE)
+        copies = [
+            ligne
+            for ligne in texte.splitlines()
+            if ligne.startswith("COPY") and " server-data/ " in ligne
+        ]
+        self.assertEqual(
+            copies,
+            ["COPY --chown=10001:10001 server-data/ /opt/fivem/server-data/"],
+            "server-data ne doit être copié qu'une fois : la seconde copie complète "
+            "doublait la couche de 4 Go de l'image",
+        )
+        for relatif in ("gf_maps/data", "gf_thumbs/thumbs", "gf_vehicles/custom"):
+            with self.subTest(relatif=relatif):
+                self.assertIn(
+                    f"/opt/fivem/server-data/resources/[gunfight]/{relatif}",
+                    texte,
+                    f"{relatif} absent de la copie de référence",
+                )
+        self.assertIn("/opt/fivem/defaults/resources/[gunfight]", texte)
+        self.assertLess(
+            texte.index(
+                "COPY --chown=10001:10001 server-data/ /opt/fivem/server-data/"
+            ),
+            texte.index("/opt/fivem/defaults/resources/[gunfight]"),
+            "la copie de référence doit suivre la copie complète de server-data",
+        )
 
     def test_dossiers_inscriptibles_par_fivem(self) -> None:
         texte = lire(DOCKERFILE)
