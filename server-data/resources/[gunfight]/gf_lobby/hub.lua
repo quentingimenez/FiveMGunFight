@@ -9,6 +9,16 @@
 
 local lockerOuvert = false -- la page attend le casier (onglet Armes affiché)
 
+-- Familles de coloris du menu Échap (gf_menu/html/data/coloris.json, déclaré
+-- dans ses files) : lues ici, car la page ne peut pas les charger elle-même.
+local coloris = nil
+local function lireColoris()
+    if coloris then return coloris end
+    local ok, data = pcall(function() return json.decode(LoadResourceFile('gf_menu', 'html/data/coloris.json') or '') end)
+    coloris = ok and type(data) == 'table' and data or {}
+    return coloris
+end
+
 local function repondre(cb, donnees)
     if type(cb) == 'function' then cb(donnees or { ok = true }) end
 end
@@ -45,7 +55,7 @@ RegisterNetEvent('gf_inventory:locker', function(data)
             local ok, resultat = pcall(function() return exports.gf_thumbs:Get('weapons', noms) end)
             if ok and type(resultat) == 'table' then photos = resultat end
         end
-        if lockerOuvert then SendNUIMessage({ type = 'hubLocker', data = { locker = data, photos = photos } }) end
+        if lockerOuvert then SendNUIMessage({ type = 'hubLocker', data = { locker = data, photos = photos, coloris = lireColoris() } }) end
     end)
 end)
 

@@ -55,5 +55,13 @@ verifier('manquants : complète chaque famille possédée, sans doublon', functi
     assert(#GFInventaireColoris.manquants(catalogue, familles, { special = true }) == 0, 'rien à ajouter')
 end)
 
+verifier('memeFamille : deux coloris d une même arme, pas la même arme ni une autre', function()
+    assert(GFInventaireColoris.memeFamille(catalogue, familles, 'augblue', 'auggold'))
+    assert(not GFInventaireColoris.memeFamille(catalogue, familles, 'augblue', 'augblue'), 'même arme')
+    assert(not GFInventaireColoris.memeFamille(catalogue, familles, 'augblue', 'g18red'), 'autre famille')
+    assert(not GFInventaireColoris.memeFamille(catalogue, familles, 'special', 'augblue'), 'sans famille')
+    assert(not GFInventaireColoris.memeFamille(catalogue, familles, nil, 'augblue'), 'emplacement vide')
+end)
+
 print(('Coloris de l inventaire : %d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))
 if echecs > 0 then os.exit(1) end

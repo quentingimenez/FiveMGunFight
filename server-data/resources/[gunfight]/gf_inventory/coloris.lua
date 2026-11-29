@@ -34,6 +34,17 @@ function GFInventaireColoris.autres(catalogue, familles, weaponId)
     return ids
 end
 
+--- Vrai si a et b sont deux coloris différents d'une même arme (même famille).
+function GFInventaireColoris.memeFamille(catalogue, familles, a, b)
+    if type(a) ~= 'string' or type(b) ~= 'string' or a == b then return false end
+    local fa, fb
+    for _, weapon in ipairs(catalogue) do
+        if weapon.id == a then fa = familles[weapon.name] end
+        if weapon.id == b then fb = familles[weapon.name] end
+    end
+    return fa ~= nil and fa == fb
+end
+
 --- Coloris à ajouter pour que chaque arme possédée ait toute sa famille.
 --- possedees = { [id] = true } ; renvoie une liste d'identifiants sans doublon.
 function GFInventaireColoris.manquants(catalogue, familles, possedees)

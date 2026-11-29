@@ -1,6 +1,6 @@
 /* Écrans des onglets du lobby, dans une grande fenêtre au-dessus du lobby :
    - INVENTAIRE : ARMES (casier de gf_inventory : emplacements, recherche,
-     catégories, coloris de gf_menu/html/data/coloris.json), VOITURES, PERSONNAGE ;
+     catégories, coloris groupés : choix de la couleur puis de l'emplacement), VOITURES, PERSONNAGE ;
    - LEADERBOARD : victoires en attaque de zone ;
    - AMIS et PARAMÈTRES : icônes en haut à droite.
    Données par hub.lua (callbacks hub*, messages hub*). ES5 strict, après app.js. */
@@ -28,12 +28,6 @@
   var chosen = {};
   var filter = { text: '', category: '' };
   var searchTimer = null;
-
-  // Familles de coloris partagées avec le menu Échap (scripts/coloris_armes.py).
-  fetch('https://cfx-nui-gf_menu/html/data/coloris.json')
-    .then(function (r) { return r.json(); })
-    .then(function (json) { if (json && typeof json === 'object') coloris = json; })
-    .catch(function () {});
 
   function norm(text) {
     return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -183,10 +177,15 @@
     var actions = el('div', 'hub-card-actions');
     [1, 2].forEach(function (slot) {
       var on = slots[slot] === weapon.id;
-      var b = button('btn small' + (on ? ' primary' : ' ghost'), on ? 'ÉQUIPÉE ' + slot : 'EMPLACEMENT ' + slot, function () {
+      var other = slot === 1 ? 2 : 1;
+      // Une seule couleur d'une même arme à la fois (refusé aussi par gf_inventory).
+      var taken = !on && group.members.some(function (w) { return w !== weapon && w.id === slots[other]; });
+      var label = on ? 'ÉQUIPÉE ' + slot : taken ? 'DÉJÀ EN ' + other : 'EMPLACEMENT ' + slot;
+      var b = button('btn small' + (on ? ' primary' : ' ghost'), label, function () {
         Lobby.send('hubEquip', { slot: slot, id: weapon.id });
       });
-      b.disabled = on;
+      b.disabled = on || taken;
+      if (taken) b.title = 'Cette arme est déjà équipée dans une autre couleur en emplacement ' + other + '.';
       actions.appendChild(b);
     });
     card.appendChild(actions);
@@ -255,6 +254,8 @@
 
   Lobby.on('hubLocker', function (payload) {
     locker = payload && payload.locker || null;
+    // Familles de coloris du menu Échap (scripts/coloris_armes.py), lues par hub.lua.
+    if (payload && payload.coloris && typeof payload.coloris === 'object') coloris = payload.coloris;
     if (payload && payload.photos) {
       Object.keys(payload.photos).forEach(function (k) { photos[k] = payload.photos[k]; });
     }

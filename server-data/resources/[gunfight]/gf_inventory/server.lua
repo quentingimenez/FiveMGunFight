@@ -191,7 +191,15 @@ RegisterNetEvent('gf_inventory:equip', function(slot, weaponId)
         end
         local slots = core:ResolveSelection(src, entry.slots)
         local other = slot == 1 and 2 or 1
-        if slots[other] == weaponId then slots[other] = slots[slot] end
+        if slots[other] == weaponId then
+            slots[other] = slots[slot]
+        elseif next(famillesColoris()) ~= nil
+            and GFInventaireColoris.memeFamille(core:GetWeaponCatalog(), famillesColoris(), slots[other], weaponId) then
+            -- Une seule couleur d'une même arme à la fois : l'autre emplacement l'a déjà.
+            core:Notify(src, ('Cette arme est déjà équipée dans une autre couleur en emplacement %d.'):format(other))
+            TriggerClientEvent('gf_inventory:locker', src, lockerData(src, entry))
+            return
+        end
         slots[slot] = weaponId
         MySQL.prepare.await('INSERT INTO gf_player_loadout (identifier, slot1, slot2) VALUES (?, ?, ?) '
             .. 'ON DUPLICATE KEY UPDATE slot1 = VALUES(slot1), slot2 = VALUES(slot2)',
