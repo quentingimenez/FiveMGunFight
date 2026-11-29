@@ -158,7 +158,9 @@ CreateThread(function()
                         exports.gf_core:DeleteModeVehicle()
                         -- on garde un peu d'élan pour que ce soit fluide
                         if speed > 3.0 then SetEntityVelocity(ped, vel.x * 0.3, vel.y * 0.3, 0.0) end
-                    elseif outside then
+                    else
+                        -- Toujours affiché, dans la zone aussi : le joueur doit savoir
+                        -- comment descendre (la sortie normale du véhicule est bloquée).
                         drawText('Appuie sur ~r~F~w~ pour sortir du véhicule', TEXTE_ACTION_Y, 255, 255, 255)
                     end
                 elseif not IsEntityDead(ped) then
