@@ -117,10 +117,21 @@ jobs:
             type=sha,format=long,prefix=ci-
 
       # Seule l'étape « base » du Dockerfile (paquets Debian, FXServer) est
-      # exportée dans le cache GitHub : elle ne change qu'avec le digest Debian
-      # ou la version FXServer, et ce passage ne prend alors que quelques
-      # secondes. Les couches de server-data changent à chaque commit : les
-      # exporter coûtait jusqu'à 12 minutes par run sans jamais servir.
+      # exportée dans le cache GitHub : ce passage ne prend que quelques
+      # secondes quand il est recyclé. Les couches de server-data changent à
+      # chaque commit : les exporter coûtait jusqu'à 12 minutes par run sans
+      # jamais servir.
+      #
+      # La clé du cache porte le jour : la couche `apt-get upgrade` de la base
+      # est ainsi reconstruite chaque jour, et une correction de sécurité
+      # publiée par Debian arrive au plus tard le lendemain. Sans elle, le cache
+      # servait indéfiniment l'ancienne couche : le 29 novembre 2026, le scan
+      # Trivy a échoué sur CVE-2026-85091 (zlib1g, corrigée en `deb12u1`) alors
+      # que `main` venait de passer avec la même base.
+      - name: Clé quotidienne du cache de la base
+        id: cache-base
+        run: echo "scope=base-$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
       - name: Mettre en cache la base de l'image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -131,8 +142,8 @@ jobs:
             FX_URL=${{ env.FX_URL }}
             FX_SHA256=${{ env.FX_SHA256 }}
           provenance: false
-          cache-from: type=gha,scope=base
-          cache-to: type=gha,mode=max,scope=base
+          cache-from: type=gha,scope=${{ steps.cache-base.outputs.scope }}
+          cache-to: type=gha,mode=max,scope=${{ steps.cache-base.outputs.scope }}
 
       # Sur PR, l'image est chargée localement pour Trivy et le smoke. Le
       # docker exporter de Buildx ne sait pas exporter d'attestations avec
@@ -151,7 +162,7 @@ jobs:
             FX_SHA256=${{ env.FX_SHA256 }}
           provenance: ${{ github.event_name == 'pull_request' && 'false' || 'mode=max' }}
           sbom: ${{ github.event_name != 'pull_request' }}
-          cache-from: type=gha,scope=base
+          cache-from: type=gha,scope=${{ steps.cache-base.outputs.scope }}
 
       # Le scan porte sur l'image réellement construite par ce run : chargée
       # localement sur une pull request, publiée sur GHCR sinon (l'étiquette
