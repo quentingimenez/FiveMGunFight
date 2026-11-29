@@ -1,17 +1,16 @@
-/* Bouton RETOUR AU MENU du groupe PARTIE : visible seulement en partie.
+/* Bouton RETOUR AU MENU (groupe SERVEUR, en rouge au-dessus de QUITTER) :
+   visible seulement en partie.
    Bouton CASIER : masqué en partie (accessoires et aperçu réservés au lobby ;
    client.lua refuse aussi le casier et l'aperçu en partie).
-   Écoute l'état envoyé au menu (state.me.mode) avant app.js, qui reconstruit
-   ensuite la navigation clavier en ignorant les boutons masqués. Le clic
-   ouvre dans app.js une confirmation OUI / NON (callback backToLobby). */
+   Le mode arrive avec l'ouverture (message `open`, lu sur le state bag local)
+   pour que le bouton s'affiche en même temps que les autres, puis avec chaque
+   état du serveur (state.me.mode). Ce script s'exécute avant app.js, qui
+   reconstruit ensuite la navigation clavier en ignorant les boutons masqués.
+   Le clic ouvre dans app.js une confirmation OUI / NON (callback backToLobby). */
 (function () {
   'use strict';
 
-  window.addEventListener('message', function (event) {
-    var message = event && event.data;
-    if (!message || message.type !== 'state') return;
-    var me = message.data && message.data.me;
-    var mode = me && typeof me.mode === 'string' ? me.mode : '';
+  function appliquer(mode) {
     var inMatch = mode !== '' && mode !== 'lobby';
     var button = document.getElementById('rail-item-lobby');
     if (button) button.classList.toggle('hidden', !inMatch);
@@ -23,5 +22,18 @@
       var rules = document.querySelector('.rail-item[data-key="rules"]');
       if (rules) rules.click();
     }
+  }
+
+  window.addEventListener('message', function (event) {
+    var message = event && event.data;
+    if (!message) return;
+    var data = message.data;
+    if (message.type === 'open') {
+      if (data && typeof data.mode === 'string') appliquer(data.mode);
+      return;
+    }
+    if (message.type !== 'state') return;
+    var me = data && data.me;
+    appliquer(me && typeof me.mode === 'string' ? me.mode : '');
   });
 })();
