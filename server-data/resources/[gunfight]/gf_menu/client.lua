@@ -168,7 +168,10 @@ local function ouvrirMenu()
 
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(false)
-    SendNUIMessage({ type = 'open', data = {} })
+    -- Mode courant envoyé avec l'ouverture : le bouton RETOUR AU MENU s'affiche
+    -- dans la même image que les autres, sans attendre l'état du serveur.
+    local mode = type(LocalPlayer) == 'table' and type(LocalPlayer.state) == 'table' and LocalPlayer.state.gf_mode or nil
+    SendNUIMessage({ type = 'open', data = { mode = type(mode) == 'string' and mode or '' } })
     TriggerServerEvent('gf_menu:requestState')
     if etatEnAttente then
         SendNUIMessage({ type = 'state', data = etatEnAttente })
