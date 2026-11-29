@@ -81,8 +81,16 @@ RUN sed -i 's/\r$//' /entrypoint.sh && chmod 0755 /entrypoint.sh
 
 # Copie par défaut des scripts du serveur (utile sur un VPS sans montage)
 COPY --chown=10001:10001 server-data/ /opt/fivem/server-data/
-# Copie de référence : sert à amorcer maps.json dans un volume vide (production)
-COPY --chown=10001:10001 server-data/ /opt/fivem/defaults/
+# Copie de référence : amorce les volumes vides en production pour ce que
+# l'entrypoint relit (maps.json, photos des menus, personnalisations de
+# véhicules). Copier tout server-data une seconde fois doublait la couche de
+# 4 Go de l'image, pour une quinzaine de Mo utiles.
+RUN set -eux; \
+    d='/opt/fivem/defaults/resources/[gunfight]'; \
+    mkdir -p "$d/gf_maps" "$d/gf_thumbs" "$d/gf_vehicles"; \
+    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_maps/data' "$d/gf_maps/"; \
+    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs' "$d/gf_thumbs/"; \
+    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom' "$d/gf_vehicles/"
 
 # Droits de l'utilisateur fivem, donnés à la copie (--chown) et dans l'étape
 # base pour FXServer ; un chown -R ici réécrirait tout server-data dans une

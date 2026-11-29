@@ -17,7 +17,9 @@ Le serveur est un empilement de trois choses :
 
 1. une **image Docker** qui contient FXServer (téléchargé depuis Cfx.re), un
    script de démarrage et un **`server-data/` par défaut** (copié dans
-   `/opt/fivem/defaults/` et `/opt/fivem/server-data/`) ;
+   `/opt/fivem/server-data/`, et seuls les dossiers amorcés par l'entrypoint —
+   maps, photos des menus, personnalisations de véhicules — dans
+   `/opt/fivem/defaults/`) ;
 2. le dossier **`server-data/`** : monté depuis le dépôt en développement pour
    modifier `server.cfg` et les ressources Lua sans reconstruire l'image ; en
    production, c'est celui de l'image, et seules les maps sont un volume ;
@@ -105,7 +107,7 @@ et que le fichier manque, il copie le modèle de l'image depuis
 
 | Fichier | Rôle |
 |---|---|
-| `Dockerfile` | Debian `bookworm-slim` épinglé par digest, télécharge FXServer épinglé par `.fxserver-version` (la CI passe `FX_URL` et `FX_SHA256` ; le mode `FX_CHANNEL` reste un repli local), vérifie l'empreinte, copie `server-data/` dans `/opt/fivem/server-data/` **et** dans `/opt/fivem/defaults/`, expose 30120/TCP-UDP et 40120/TCP, puis s'exécute en utilisateur non-root `fivem` (uid 10001) |
+| `Dockerfile` | Debian `bookworm-slim` épinglé par digest, télécharge FXServer épinglé par `.fxserver-version` (la CI passe `FX_URL` et `FX_SHA256` ; le mode `FX_CHANNEL` reste un repli local), vérifie l'empreinte, copie `server-data/` dans `/opt/fivem/server-data/` et seulement les dossiers amorcés par l'entrypoint (maps, photos des menus, personnalisations de véhicules) dans `/opt/fivem/defaults/`, expose 30120/TCP-UDP et 40120/TCP, puis s'exécute en utilisateur non-root `fivem` (uid 10001) |
 | `docker-compose.yml` | `name: gunfight` fige le préfixe des volumes du dev quel que soit le nom du dossier ; deux services : `fxserver` (sans `build` ni `image`, sans `env_file` : les secrets sont montés dans `/run/secrets`, `cap_drop: ALL`, `no-new-privileges`, volume `txdata`, healthcheck HTTP sur `30120/dynamic.json`, plafond mémoire `${FXSERVER_MEMORY_LIMIT:-4g}`) et `mariadb:11.4` épinglée par digest (volume `dbdata`, secrets `_FILE`, `docker/mariadb.cnf`, montage `docker/db/init/` (scripts exécutés seulement sur volume vide ; le schéma vient des migrations de `gf_db`), réseau interne `backend`, plafond mémoire `${MARIADB_MEMORY_LIMIT:-2g}`) ; le serveur attend que la base soit `healthy` |
 | `docker-compose.dev.yml` | ajoute `build: .`, le bind mount `./server-data` et conserve l'utilisateur root pour que le montage Windows reste inscriptible |
 | `docker-compose.prod.yml` | utilise `${IMAGE_REF}` par digest, monte les quatre secrets, active l'amorçage des maps et renomme les volumes en `gunfight-prod-*` |
