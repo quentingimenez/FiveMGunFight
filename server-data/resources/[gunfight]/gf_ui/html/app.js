@@ -305,21 +305,11 @@ function renderLoadout() {
         slots.appendChild(slot);
     }
 
-    const grid = $('.lo-grid');
-    const scrollTop = grid.scrollTop;
-    grid.replaceChildren();
-    LO.weapons.forEach(weapon => {
-        const index = LO.selected.indexOf(weapon.id);
-        const card = el('button', 'lo-card' + (index >= 0 ? ' on' : ''));
-        card.type = 'button';
-        card.setAttribute('aria-pressed', index >= 0 ? 'true' : 'false');
-        if (index >= 0) card.appendChild(el('span', 'n', index + 1));
-        card.appendChild(weaponIcon(weapon.name));
-        card.appendChild(el('span', 'lo-card-name', weapon.label));
-        card.onclick = () => toggleWeapon(weapon.id);
-        grid.appendChild(card);
+    // Coloris réunis et catégories : loadout.js
+    LoadoutGrid.render({
+        grid: $('.lo-grid'), bar: $('.lo-cats'), selected: LO.selected, el, weaponIcon,
+        onPick: id => (id ? toggleWeapon(id) : renderLoadout()),
     });
-    grid.scrollTop = scrollTop;
 
     const ok = $('.lo-ok');
     ok.disabled = LO.selected.length !== LO.count;
@@ -329,7 +319,9 @@ function renderLoadout() {
 
 function toggleWeapon(id) {
     const idx = LO.selected.indexOf(id);
+    const twin = LO.selected.findIndex(other => LoadoutGrid.sameFamily(other, id));
     if (idx >= 0) LO.selected.splice(idx, 1);
+    else if (twin >= 0) LO.selected[twin] = id; // autre couleur de la même arme
     else if (LO.selected.length < LO.count) LO.selected.push(id);
     else LO.selected[LO.count - 1] = id; // remplace la dernière arme choisie
     LO.done = false;
@@ -346,6 +338,7 @@ function tickLoadout() {
 
 function openLoadout(d) {
     LO.weapons = d.weapons || [];
+    LoadoutGrid.setData(LO.weapons, d.coloris);
     LO.selected = (d.selected || []).filter(id => weaponById(id)).slice(0, d.count || 2);
     LO.count = d.count || 2;
     LO.done = false;

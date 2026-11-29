@@ -118,7 +118,18 @@ local function releaseLoadoutFocus()
     end
 end
 
+-- Familles de coloris du menu Échap (gf_menu/html/data/coloris.json, dans ses
+-- files) : la grille réunit les couleurs d'une même arme (html/loadout.js).
+local coloris = nil
+local function lireColoris()
+    if coloris then return coloris end
+    local ok, data = pcall(function() return json.decode(LoadResourceFile('gf_menu', 'html/data/coloris.json') or '') end)
+    coloris = ok and type(data) == 'table' and data or {}
+    return coloris
+end
+
 RegisterNetEvent('gf_ui:loadout_open', function(d)
+    if type(d) == 'table' then d.coloris = lireColoris() end
     loadoutFocus = true
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(false)
