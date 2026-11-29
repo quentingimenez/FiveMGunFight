@@ -102,7 +102,7 @@
   }
 
   function basePanel(eyebrow, title) {
-    var panel = el('div', 'stage-panel');
+    var panel = el('div', eyebrow === 'ADMINISTRATION' ? 'stage-panel is-admin' : 'stage-panel');
     panel.setAttribute('role', 'region');
     panel.setAttribute('aria-label', title);
     panel.appendChild(el('p', 'eyebrow', eyebrow));
@@ -141,7 +141,7 @@
       card.appendChild(el('span', 'weapon-category', weapon.category));
       var actions = el('div', 'weapon-actions');
       if (admin) {
-        var give = el('button', 'btn', weapon.owned ? 'OBTENUE' : 'OBTENIR');
+        var give = el('button', 'btn', weapon.owned ? 'OBTENUE' : '+ AJOUTER');
         give.type = 'button';
         give.disabled = weapon.owned;
         give.addEventListener('click', function () { send('giveWeapon', { id: weapon.id }); });
