@@ -113,6 +113,15 @@ essai**.
   `gf_core:spawned`. Une scène dans le vide doit regeler le ped **dans le
   gestionnaire de l'événement**, pas après un `SetTimeout` : sinon il tombe un
   court instant.
+- **Quitter la vue spectateur remet la visibilité mémorisée à son entrée.**
+  `NetworkSetInSpectatorMode(false, ped)` rend au ped l'état qu'il avait au
+  `NetworkSetInSpectatorMode(true, …)`. En attaque, le mort est d'abord masqué
+  par `gf_core` (`setSpectator`), puis regarde un allié. À la manche suivante,
+  `gf_core` le rend visible et `gf_attack` sort ensuite de la vue spectateur :
+  le joueur redevenait invisible pour les autres pendant toute la manche.
+  Après la sortie, toujours rappeler `SetEntityVisible(ped, true, false)` et
+  `SetEntityCollision(ped, true, true)`
+  (`tests/lua/attack_spectateur_test.lua`).
 - **Calculer la géométrie dans un module pur** (sans natif), testé hors du jeu
   par `tests/lua/*.lua`, comme `gf_lobby/backdrop.lua` et
   `tests/lua/lobby_backdrop.lua`. Le jeu ne sert plus qu'à confirmer, et
