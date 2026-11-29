@@ -26,5 +26,6 @@ files {
     'html/js/nav.js',
     'html/js/app.js',
     'html/js/catalogue.js',
+    'html/js/partie.js',
     'html/data/coloris.json',
 }

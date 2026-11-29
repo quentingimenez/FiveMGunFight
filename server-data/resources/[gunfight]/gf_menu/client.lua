@@ -268,6 +268,18 @@ end)
 
 -- Ouvre le panneau d'administration : simple événement client local, gf_admin
 -- revérifie les droits côté serveur.
+-- RETOUR AU MENU (bouton visible hors lobby) : ferme le menu et ramène le
+-- joueur au lobby par la commande serveur /lobby de gf_core.
+RegisterNUICallback('backToLobby', function(_, cb)
+    if not pagePret then
+        repondre(cb, { ok = false })
+        return
+    end
+    fermerMenu()
+    if LocalPlayer.state.gf_mode ~= 'lobby' then ExecuteCommand('lobby') end
+    repondre(cb, { ok = true })
+end)
+
 RegisterNUICallback('openAdmin', function(_, cb)
     if not pagePret then
         repondre(cb, { ok = false })

@@ -342,17 +342,17 @@
     return panel;
   }
 
-  function quitPanel() {
-    var panel = basePanel('SERVEUR', 'QUITTER LE SERVEUR');
-    addText(panel, 'Veux-tu vraiment quitter le serveur ? Cette action est définitive.');
+  function quitPanel(lobby) {
+    var panel = lobby ? basePanel('PARTIE', 'RETOUR AU MENU') : basePanel('SERVEUR', 'QUITTER LE SERVEUR');
+    addText(panel, lobby ? 'Êtes-vous sûr de vouloir retourner au menu ?' : 'Veux-tu vraiment quitter le serveur ? Cette action est définitive.');
     var actions = el('div', 'panel-actions');
-    var confirm = el('button', 'btn btn-danger', 'QUITTER');
+    var confirm = el('button', 'btn btn-danger', lobby ? 'OUI' : 'QUITTER');
     confirm.type = 'button';
     confirm.addEventListener('click', function () {
-      send('quit', {});
+      send(lobby ? 'backToLobby' : 'quit', {});
       hide();
     });
-    var cancel = el('button', 'btn', 'ANNULER');
+    var cancel = el('button', 'btn', lobby ? 'NON' : 'ANNULER');
     cancel.type = 'button';
     cancel.addEventListener('click', resetStage);
     actions.appendChild(confirm);
@@ -473,7 +473,7 @@
     else if (SOON_KEYS[key]) panel = soonPanel(label);
     else if (key === 'rules') panel = rulesPanel();
     else if (key === 'discord') panel = discordPanel();
-    else if (key === 'quit') panel = quitPanel();
+    else if (key === 'quit' || key === 'lobby') panel = quitPanel(key === 'lobby');
     else panel = soonPanel(label);
     stage.appendChild(panel);
   }
