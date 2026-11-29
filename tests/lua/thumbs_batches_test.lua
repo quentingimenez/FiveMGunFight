@@ -1,11 +1,16 @@
 -- Les délais réseau ne doivent jamais faire passer une photo existante pour absente.
+-- Une photo livrée avec la ressource (fichier local) ne passe jamais par le serveur,
+-- sauf si elle a été refaite pendant la session (gf_thumbs:updated).
 local root = os.getenv('GF_ROOT') or '.'
 local path = root .. '/server-data/resources/[gunfight]/gf_thumbs/'
 local handlers, exported, batches = {}, {}, {}
 local timeout, fail = nil, false
+local fichiers = { ['thumbs/weapons/LOCAL1.png'] = '_PNG' }
 local stub = function() end
 local env = setmetatable({
-    Config = { AutoCapture = false },
+    Config = { AutoCapture = false, Folder = 'thumbs' },
+    GetCurrentResourceName = function() return 'gf_thumbs' end,
+    LoadResourceFile = function(res, chemin) return res == 'gf_thumbs' and fichiers[chemin] or nil end,
     LocalPlayer = { state = {} },
     exports = setmetatable({}, { __call = function(_, name, fn) exported[name] = fn end }),
     RegisterNetEvent = function(name, fn) handlers[name] = fn end,
@@ -44,4 +49,11 @@ assert(not ok and not missing.late, 'délai signalé')
 fail = false
 local retried, success = exported.Get('weapons', { 'late' })
 assert(success and retried.late == 'photo-late', 'nouvel essai après délai')
-print('Photos : lots et reprise après délai vérifiés')
+batches = {}
+local locales = exported.Get('weapons', { 'LOCAL1' })
+assert(locales.LOCAL1 == 'https://cfx-nui-gf_thumbs/thumbs/weapons/LOCAL1.png', 'photo locale : ' .. tostring(locales.LOCAL1))
+assert(#batches == 0, 'photo locale servie sans requête')
+handlers['gf_thumbs:updated']('weapons', 'LOCAL1')
+local refaite = exported.Get('weapons', { 'LOCAL1' })
+assert(refaite.LOCAL1 == 'photo-LOCAL1' and #batches == 1, 'photo refaite demandée au serveur')
+print('Photos : lots, reprise après délai et photos locales vérifiés')

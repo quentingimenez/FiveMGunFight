@@ -13,6 +13,9 @@ ui_page 'html/index.html'
 files {
     'html/index.html',
     'html/capture.js',
+    -- Photos présentes au démarrage : téléchargées une fois avec la ressource et
+    -- gardées dans le cache du jeu ; les menus les affichent sans attendre le serveur.
+    'thumbs/**/*.png',
 }
 
 shared_script 'config.lua'
