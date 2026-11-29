@@ -48,6 +48,14 @@ files {
   'html/js/economy.js',
   'html/js/crates.js',
   'html/data/tattoos.json',
+  -- Polices embarquées : aucun CDN (règle N3).
+  'html/fonts/saira-condensed-400.woff2',
+  'html/fonts/saira-condensed-500.woff2',
+  'html/fonts/saira-condensed-800.woff2',
+  'html/fonts/jetbrains-mono-500.woff2',
+  'html/fonts/jetbrains-mono-700.woff2',
+  'html/fonts/OFL-saira-condensed.txt',
+  'html/fonts/OFL-jetbrains-mono.txt',
   -- Image du fond de scène, chargée par CreateRuntimeTextureFromImage (client.lua).
   'img/backdrop.jpg',
 }
