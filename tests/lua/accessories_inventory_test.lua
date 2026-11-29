@@ -34,6 +34,7 @@ local env = setmetatable({
     LoadResourceFile = function() end,
 }, { __index = _G })
 assert(loadfile(base .. 'gf_inventory/accessories.lua', 't', env))()
+assert(loadfile(base .. 'gf_inventory/coloris.lua', 't', env))()
 assert(loadfile(base .. 'gf_inventory/server.lua', 't', env))()
 local set = assert(handlers['gf_inventory:setAccessories'])
 set('special', { sight = 'COMPONENT_AT_SCOPE_MEDIUM' })

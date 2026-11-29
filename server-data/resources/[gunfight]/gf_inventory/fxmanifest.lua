@@ -9,6 +9,7 @@ version '1.0.0'
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'accessories.lua',
+    'coloris.lua',
     'server.lua',
 }
 

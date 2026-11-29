@@ -12,6 +12,28 @@ local function ready()
     return GetResourceState('gf_db') == 'started' and exports.gf_db:Pret()
 end
 
+-- Coloris : débloquer une arme donne tous les coloris de sa famille (coloris.lua).
+local familles = nil -- [nom d'arme] = famille, lu une fois
+local function famillesColoris()
+    if familles == nil then
+        local ok, texte = pcall(function() return LoadResourceFile('gf_menu', 'html/data/coloris.json') end)
+        familles = GFInventaireColoris.familles(ok and texte or nil, json and json.decode)
+    end
+    return familles
+end
+
+-- Ajoute en base les coloris manquants de la famille des armes possédées.
+local function completerColoris(entry)
+    local connues = famillesColoris()
+    if next(connues) == nil then return end
+    local manquants = GFInventaireColoris.manquants(core:GetWeaponCatalog(), connues, entry.obtained)
+    for _, weaponId in ipairs(manquants) do
+        MySQL.prepare.await('INSERT IGNORE INTO gf_player_weapons (identifier, weapon_id, origin) VALUES (?, ?, ?)',
+            { entry.id, weaponId, 'coloris' })
+        entry.obtained[weaponId] = true
+    end
+end
+
 local function load(src)
     local id = identifierOf(src)
     if not id or not ready() then return nil end
@@ -28,6 +50,8 @@ local function load(src)
         local ok, decoded = pcall(json.decode, row.selections or '')
         if ok and type(decoded) == 'table' then entry.accessories[row.weapon_id] = decoded end
     end
+    -- Rattrapage : un coloris déjà possédé donne aussi les autres de sa famille.
+    completerColoris(entry)
     cache[src] = entry
     return entry
 end
@@ -99,6 +123,7 @@ local function grantWeapon(target, weaponId)
         { entry.id, weaponId, 'admin' })
     if not GetPlayerName(target) or identifierOf(target) ~= entry.id then return false, 'offline' end
     entry.obtained[weaponId] = true
+    completerColoris(entry)
     return true, 'granted', chosen
 end
 

@@ -30,6 +30,8 @@ globals = {
   "GFAdminCommands",
   -- Module partagé de suivi des échantillons de la killcam (gf_killcam).
   "GFKillcamTrack",
+  -- Règle des coloris de gf_inventory (coloris.lua).
+  "GFInventaireColoris",
   "GFLobbyAppearance",
   "GFLobbyAppearanceSchema",
   "GFLobbyBackdrop",

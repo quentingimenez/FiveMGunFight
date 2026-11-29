@@ -122,6 +122,7 @@ local env = setmetatable({
     end,
 }, { __index = _G })
 
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/coloris.lua', 't', env))()
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/server.lua', 't', env))()
 
 local give = assert(commands.give, 'commande /give absente du serveur')
