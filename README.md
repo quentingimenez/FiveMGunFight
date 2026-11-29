@@ -692,13 +692,14 @@ production   docker-compose.yml + docker-compose.prod.yml, digest GHCR
 préprod      docker-compose.staging.yml, projet gunfight-staging, ports 30121/40121
 sauvegardes  backups/ (14 quotidiennes + 4 hebdomadaires, chiffrement age optionnel)
 restauration restauration/ (extraction locale, pile jetable gunfight-restore)
-décisions    docs/adr/ (protection de branche, FXServer épinglé, méthode, architecture cible)
+décisions    docs/adr/ (protection de branche, FXServer épinglé, méthode, architecture cible, charte NUI)
 ```
 
 Décisions consignées : [ADR 0001 — protection de branche](docs/adr/0001-protection-branche.md),
 [ADR 0002 — FXServer épinglé](docs/adr/0002-fxserver-epingle.md),
 [ADR 0003 — méthode de développement](docs/adr/0003-methode-de-developpement.md)
-et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md).
+et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md),
+puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-graphique-nui.md).
 
 État réel à ne pas surinterpréter :
 
