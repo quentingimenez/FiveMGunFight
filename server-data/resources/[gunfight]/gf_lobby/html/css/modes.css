@@ -68,7 +68,11 @@
   gap: 12px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 4px;
+  /* Marge intérieure (compensée par la marge négative) : la carte soulevée au
+     survol (-2 px) et le contour de focus (2 + 2 px) ne sont plus coupés par
+     overflow, sans déplacer la grille. */
+  padding: 5px 5px 4px;
+  margin: -5px -5px 0;
 }
 
 .modes-grid::-webkit-scrollbar {

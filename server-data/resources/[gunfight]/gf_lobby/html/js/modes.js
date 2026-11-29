@@ -44,6 +44,8 @@
     cardsById: Object.create(null),
     records: [],
     pendingModeId: null,
+    playQueued: false, /* JOUER cliqué pendant une sélection ou l'anti-spam */
+    queuedSelectId: null, /* mode cliqué pendant l'anti-spam */
     selecting: false,
     playing: false,
     playCancel: false,
@@ -117,7 +119,8 @@
   }
 
   function pendingMode() {
-    return ui.pendingModeId === null ? null : findMode(ui.pendingModeId);
+    var id = ui.queuedSelectId !== null ? ui.queuedSelectId : ui.pendingModeId;
+    return id === null ? null : findMode(id);
   }
 
   function viewMode() {
@@ -335,8 +338,6 @@
     var leader = isLeader();
     var selectedId = viewMode();
     var selected = selectedId && String(selectedId.id) === String(mode.id);
-    var cooling = isCooldown();
-
     record.node.disabled = !available || ui.launching;
     toggleClass(record.node, 'is-selected', !!selected);
     toggleClass(record.node, 'is-locked', !leader);
@@ -346,8 +347,6 @@
     if (!available) title = mode.placeholder ? 'Bientôt disponible' : 'Mode indisponible';
     else if (!leader) title = 'Le chef choisit le mode';
     else if (ui.launching) title = 'Lancement en cours';
-    else if (cooling) title = 'Patiente une seconde';
-    else if (ui.selecting) title = 'Sélection en cours';
     record.node.title = title;
   }
 
@@ -385,7 +384,6 @@
     var leader = isLeader();
     var current = selectedMode();
     var view = viewMode();
-    var cooling = isCooldown();
     var canPlay;
     var size = joined || queue ? Number(queue.size) || 0 : 0;
     var min = joined || queue ? Number(queue.min) || 20 : 20;
@@ -405,10 +403,7 @@
         current.available &&
         !current.placeholder &&
         !ui.launching &&
-        !ui.playing &&
-        !ui.selecting &&
-        !ui.pendingModeId &&
-        !cooling
+        !ui.playing
       );
     }
 
@@ -439,16 +434,13 @@
     var hint = '';
     if (!leader) hint = 'Le chef choisit le mode';
     else if (ui.launching) hint = 'Lancement en cours…';
-    else if (ui.playing) hint = 'Lancement en cours…';
-    else if (ui.selecting || ui.pendingModeId) hint = 'Sélection en cours…';
-    else if (cooling) hint = 'Patiente une seconde…';
+    else if (ui.playing || ui.playQueued) hint = 'Lancement en cours…';
     else if (!current) hint = 'Aucun mode disponible';
     else if (queue && view && view.id === 'attack') hint = 'File : ' + size + '/' + min + ' joueurs';
     setText(ui.hint, hint);
 
     if (!leader) ui.play.title = 'Le chef choisit le mode';
     else if (ui.launching) ui.play.title = 'Lancement en cours';
-    else if (cooling) ui.play.title = 'Patiente une seconde';
     else ui.play.title = '';
   }
 
@@ -462,6 +454,10 @@
     for (var i = 0; i < ui.records.length; i += 1) updateCardState(ui.records[i]);
     updateStatus(list);
     updatePlay();
+    /* Attente invisible : le clic fait pendant l'anti-spam part dès que possible. */
+    var libre = !ui.selecting && ui.pendingModeId === null && !isCooldown() && !ui.launching;
+    if (libre && ui.queuedSelectId !== null) window.setTimeout(function () { var id = ui.queuedSelectId; ui.queuedSelectId = null; onSelect(id); }, 0);
+    else if (libre && ui.playQueued) window.setTimeout(function () { ui.playQueued = false; onPlay(); }, 0);
   }
 
   /* ------------------------------------------------------------------ */
@@ -553,10 +549,7 @@
     }
     if (!mode.available || mode.placeholder) return;
     if (ui.launching || ui.selecting || ui.playing) return;
-    if (isCooldown()) {
-      render();
-      return;
-    }
+    if (isCooldown()) { ui.queuedSelectId = String(mode.id); render(); return; }
     if (ui.pendingModeId !== null && String(ui.pendingModeId) === String(mode.id)) return;
     if (serverSelectedId() === String(mode.id) && ui.pendingModeId === null) return;
 
@@ -578,7 +571,7 @@
       ui.confirmTimer = null;
       if (seq !== ui.selectSeq) return;
       if (ui.pendingModeId !== null && !selectionConfirmed()) {
-        ui.pendingModeId = null;
+        ui.pendingModeId = null; ui.playQueued = false;
         ui.selecting = false;
         ui.selectSeq += 1; /* ignore une réponse tardive */
         clearSelectTimer();
@@ -600,7 +593,7 @@
       if (seq !== ui.selectSeq) return;
       ui.selectSeq += 1; /* invalide la réponse en vol */
       ui.selecting = false;
-      if (ui.pendingModeId !== null && !selectionConfirmed()) ui.pendingModeId = null;
+      if (ui.pendingModeId !== null && !selectionConfirmed()) { ui.pendingModeId = null; ui.playQueued = false; }
       Lobby.toast(errorMessage({ error: 'timeout' }), 'error');
       render();
     }, SELECT_TIMEOUT_MS);
@@ -611,7 +604,7 @@
       ui.selecting = false;
 
       if (result && result.ok === false) {
-        ui.pendingModeId = null;
+        ui.pendingModeId = null; ui.playQueued = false;
         clearCooldown();
         Lobby.toast(errorMessage(result), 'error');
         render();
@@ -629,13 +622,10 @@
     if (ui.play.disabled) return;
     /* Le retrait de la file n'est pas soumis au cooldown de sélection : le
        serveur ne l'applique pas non plus. Les autres actions le restent. */
-    if (
-      ui.launching ||
-      ui.selecting ||
-      ui.playing ||
-      ui.pendingModeId !== null ||
-      (isCooldown() && !isJoined())
-    ) return;
+    if (ui.launching || ui.playing) return;
+    if (ui.selecting || ui.pendingModeId !== null || ui.queuedSelectId !== null || (isCooldown() && !isJoined())) {
+      ui.playQueued = true; render(); return; /* lancé par render() dès que possible */
+    }
     if (!isLeader()) {
       Lobby.toast('Le chef choisit le mode.', 'info');
       return;
@@ -777,7 +767,7 @@
     ui.playing = false;
     ui.playCancel = false;
     ui.launching = false;
-    ui.pendingModeId = null;
+    ui.pendingModeId = null; ui.playQueued = false; ui.queuedSelectId = null;
     ui.selectSeq += 1;
     ui.playSeq += 1;
   }
