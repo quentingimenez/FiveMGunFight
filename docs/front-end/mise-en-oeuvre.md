@@ -165,9 +165,15 @@ visible, pour que chaque PR se vérifie facilement.
 |---|---|---|---|---|---|
 | 1 | `gf_admin` | G | `html/style.css`, `html/index.html` | faible : écran staff, isolé | ✅ #147 |
 | 2 | `gf_menu` | D, E, F | `html/css/menu.css`, `html/index.html`, libellés de `js/app.js` | moyen : plusieurs vues dans une page | ✅ #149 |
-| 3 | `gf_lobby` | C, B (partiel) | `html/css/base.css`, `modes.css`, `squad.css`, `creator.css`, `customization.css` | élevé : écran le plus vu, cinq feuilles | ⬜ |
-| 4 | `gf_ui` | HUD, résultats | `html/style.css` | moyen : rendu en jeu | ⬜ |
-| 5 | `gf_maps`, `gf_vehicles`, `gf_screen` | cartes, véhicules, sélection staff | `html/style.css` | faible : panneaux rares | ⬜ |
+| 3 | `gf_lobby` | C, B (partiel) | `html/css/base.css`, `modes.css`, `squad.css`, `creator.css`, `customization.css` | élevé : écran le plus vu, cinq feuilles | ✅ #152 |
+| 4 | `gf_ui` | HUD, résultats | `html/style.css` | moyen : rendu en jeu | ✅ #154 |
+| 5 | `gf_maps`, `gf_vehicles`, `gf_screen` | cartes, véhicules, sélection staff | `html/style.css` | faible : panneaux rares | ✅ #153 |
+
+La campagne est terminée : les sept ressources NUI portent les jetons `--gf-*`,
+les polices embarquées et un accent unique. Ce qui reste ne relève pas de
+l'habillage : l'écran A et les filtres `PERFO` / `RAM` / `CLASSÉS` n'existent
+pas côté serveur (décision produit), et aucune capture de référence n'est
+versionnée (chantier C14 de [`../chantiers-techniques.md`](../chantiers-techniques.md)).
 
 L'écran A (validation de partie) ne s'ajoute pas à cette liste : il n'existe pas
 côté serveur.
@@ -254,3 +260,4 @@ vaut mieux qu'un avis ; il ne remplace pas la lecture de la capture.
 | partage des jetons entre ressources | tranché par l'[ADR 0005](../adr/0005-charte-graphique-nui.md) en faveur de la duplication ; une ressource commune se rouvrirait par un nouvel ADR si la duplication devient ingérable |
 
 Ces points se tranchent avant la PR concernée, pas pendant.
+
