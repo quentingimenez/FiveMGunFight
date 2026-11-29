@@ -97,4 +97,17 @@ for _, call in ipairs(calls) do
 end
 assert(deleted and camera and focus, 'le clone, la caméra et le focus doivent être libérés')
 assert(not invoke('previewAccessories', { id = 'unknown' }).ok, 'une arme inconnue est refusée')
-print('Aperçu : clone, modification et nettoyage vérifiés')
+
+-- En partie (redzone, attaque) : ni casier ni aperçu (caméra sur la Maze Bank).
+env.LocalPlayer = { state = { gf_mode = 'redzone' } }
+env.TriggerServerEvent = record('server')
+calls = {}
+local avant = #threads
+assert(not invoke('previewAccessories', { id = 'carbine', choices = {} }).ok, 'aperçu refusé en partie')
+assert(#threads == avant, 'aucun clone préparé en partie')
+local casier = invoke('locker', {})
+assert(casier.ok == false and casier.error == 'in_match', 'casier refusé en partie')
+for _, call in ipairs(calls) do assert(call[1] ~= 'server', 'aucune demande de casier envoyée en partie') end
+env.LocalPlayer = { state = { gf_mode = 'lobby' } }
+assert(invoke('locker', {}).ok, 'casier ouvert au lobby')
+print('Aperçu : clone, modification, nettoyage et refus en partie vérifiés')
