@@ -199,9 +199,19 @@ RegisterNetEvent('gf_attack:spectate', function(on)
     if on then spec.enabled = true else stopSpectate() end
 end)
 
--- Toute réapparition normale (nouvelle manche...) arrête le mode spectateur
+-- Toute réapparition normale (nouvelle manche...) arrête le mode spectateur.
+-- Quitter la vue spectateur du jeu remet l'état du ped mémorisé à son entrée,
+-- invisible (gf_core masque le mort) : sans ce rappel, le joueur restait
+-- invisible pour les autres toute la manche suivante (docs/pieges-fivem.md § 4).
 AddEventHandler('gf_core:spawned', function(info)
-    if not (info and info.spectator) then stopSpectate() end
+    if info and info.spectator then return end
+    local regardait = spec.watching
+    stopSpectate()
+    if regardait then
+        local ped = PlayerPedId()
+        SetEntityVisible(ped, true, false)
+        SetEntityCollision(ped, true, true)
+    end
 end)
 
 local function spectateFrame()
