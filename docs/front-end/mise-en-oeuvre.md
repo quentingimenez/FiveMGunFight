@@ -161,13 +161,13 @@ coup quand le CSS les utilise partout : ils sont **réaffectés** aux nouveaux
 Une ressource = une branche = une PR. L'ordre va du moins risqué au plus
 visible, pour que chaque PR se vérifie facilement.
 
-| # | Ressource | Écrans | Fichiers | Risque |
-|---|---|---|---|---|
-| 1 | `gf_admin` | G | `html/style.css`, `html/index.html` | faible : écran staff, isolé |
-| 2 | `gf_menu` | D, E, F | `html/css/menu.css`, `html/index.html`, libellés de `js/app.js` | moyen : plusieurs vues dans une page |
-| 3 | `gf_lobby` | C, B (partiel) | `html/css/base.css`, `modes.css`, `squad.css`, `creator.css`, `customization.css` | élevé : écran le plus vu, cinq feuilles |
-| 4 | `gf_ui` | HUD, résultats | `html/style.css` | moyen : rendu en jeu |
-| 5 | `gf_maps`, `gf_vehicles`, `gf_screen` | cartes, véhicules, sélection staff | `html/style.css` | faible : panneaux rares |
+| # | Ressource | Écrans | Fichiers | Risque | État |
+|---|---|---|---|---|---|
+| 1 | `gf_admin` | G | `html/style.css`, `html/index.html` | faible : écran staff, isolé | ✅ #147 |
+| 2 | `gf_menu` | D, E, F | `html/css/menu.css`, `html/index.html`, libellés de `js/app.js` | moyen : plusieurs vues dans une page | ✅ #149 |
+| 3 | `gf_lobby` | C, B (partiel) | `html/css/base.css`, `modes.css`, `squad.css`, `creator.css`, `customization.css` | élevé : écran le plus vu, cinq feuilles | ⬜ |
+| 4 | `gf_ui` | HUD, résultats | `html/style.css` | moyen : rendu en jeu | ⬜ |
+| 5 | `gf_maps`, `gf_vehicles`, `gf_screen` | cartes, véhicules, sélection staff | `html/style.css` | faible : panneaux rares | ⬜ |
 
 L'écran A (validation de partie) ne s'ajoute pas à cette liste : il n'existe pas
 côté serveur.
