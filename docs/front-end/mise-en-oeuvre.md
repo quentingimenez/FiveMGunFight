@@ -23,24 +23,31 @@ propre PR et sa décision produit.
    [Saira Condensed](https://fonts.google.com/specimen/Saira+Condensed) et
    [JetBrains Mono](https://www.jetbrains.com/lp/mono/). Le dépôt n'embarque
    que des fichiers `.woff2` déjà convertis et sous-ensemblés au latin.
-2. Déposer dans la ressource :
+   Saira Condensed n'ayant pas de fonte italique publiée, les titres sont
+   penchés par le moteur de rendu — voir
+   [§ Embarquement](charte-graphique.md#embarquement-des-polices).
+2. Déposer dans la ressource, avec les deux licences :
 
    ```text
    html/fonts/saira-condensed-400.woff2
    html/fonts/saira-condensed-500.woff2
-   html/fonts/saira-condensed-800-italic.woff2
+   html/fonts/saira-condensed-800.woff2
    html/fonts/jetbrains-mono-500.woff2
    html/fonts/jetbrains-mono-700.woff2
-   html/fonts/OFL.txt
+   html/fonts/OFL-saira-condensed.txt
+   html/fonts/OFL-jetbrains-mono.txt
    ```
 
+   Ces cinq fontes pèsent 97 928 octets, soit environ 96 Ko.
 3. **Déclarer chaque fichier dans `files {}` du `fxmanifest.lua`.** Un fichier
    présent dans `html/` mais absent de `files {}` n'est pas servi à la page, et
    `tests/test_depot.py` refuse cet écart.
 4. Déclarer les `@font-face` dans le CSS de la page (bloc du
    [§ Embarquement](charte-graphique.md#embarquement-des-polices)).
-5. Vérifier : la page s'ouvre hors ligne (aucune requête réseau), et le titre
-   s'affiche en condensé italique — pas en `Arial Narrow` de repli.
+5. Vérifier : la page s'ouvre hors ligne (aucune requête réseau), le titre
+   s'affiche en condensé penché — pas en `Arial Narrow` de repli — et l'onglet
+   Réseau des outils de développement ne montre aucune requête vers un domaine
+   extérieur.
 
 `font-display: swap` évite un titre invisible si un fichier tarde. Aucun
 `@import` distant, aucun lien `https://fonts.…` : la règle

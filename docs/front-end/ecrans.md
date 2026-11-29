@@ -282,10 +282,15 @@ libellé `+ AJOUTER`, compteur d'obtention, liseré ambre, rayons.
   `KICK`, `BAN`) restent tels quels comme dans la maquette.
 
 **Écart.** Existe (`gf_admin/html/index.html` : `#tabs` JOUEURS / PARTIES /
-OUTILS, `#player-list`, `#panel-players`, boutons d'action). À réaligner :
-grille d'actions 4 colonnes, libellés alignés sur la maquette (`REGARDER` →
-`SPECTATE`, `EXPULSER` → `KICK`, `Bannir` → `BAN`…), liseré ambre, rayons,
-typographie.
+OUTILS, `#player-list`, `#panel-players`, boutons d'action). Réaligné dans la
+première PR de migration (`feat/gf_admin-charte`) : liseré ambre, jetons
+`--gf-*`, polices embarquées, grille d'actions en `auto-fill` de 180 px,
+libellés alignés sur la maquette (`REGARDER` → `SPECTATE`, `EXPULSER` →
+`KICK`, `ALLER VERS` → `TP SUR LUI`, `AMENER` → `RAMENER`, `Geler / dégeler`
+→ `FREEZE`, `DONNER` → `DONNER ARME`), sous-titre `GUNFIGHT · ACCÈS STAFF`.
+Restent hors périmètre : le bouton `BAN` de la maquette (le panneau actuel ne
+câble que l'expulsion — c'est une fonctionnalité à décider, pas un habillage),
+et la fenêtre centrée de 1100 × 680, remplacée par la page entière.
 
 ---
 
