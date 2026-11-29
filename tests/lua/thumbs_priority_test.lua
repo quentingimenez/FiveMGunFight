@@ -9,13 +9,14 @@ local providers = {
 }
 setmetatable(providers, { __call = stub })
 local env = setmetatable({
-    Config = { AutoCapture = false, Kinds = {
+    Config = { AutoCapture = false, Folder = 'thumbs', Kinds = {
         vehicles = { auto = true, provider = { resource = 'vehiclesProvider', export = 'List' } },
         weapons = { auto = true, provider = { resource = 'weaponsProvider', export = 'List' } },
     } },
     LocalPlayer = { state = { gf_mode = 'lobby' } }, exports = providers,
     RegisterNetEvent = function(name, fn) handlers[name] = fn end,
     RegisterNUICallback = stub, CreateThread = stub, SetTimeout = stub,
+    GetCurrentResourceName = function() return 'gf_thumbs' end, LoadResourceFile = stub,
     GetResourceKvpString = stub, GetResourceState = function() return 'started' end,
     vector3 = function(x, y, z) return { x = x, y = y, z = z } end,
     Wait = stub,

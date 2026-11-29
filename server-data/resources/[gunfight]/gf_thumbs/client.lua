@@ -2,8 +2,11 @@
 --  gf_thumbs - CLIENT
 --
 --  1) API pour les autres ressources :
---       exports.gf_thumbs:Get(kind, ids) -> { [id] = 'data:image/png;base64,...' }
+--       exports.gf_thumbs:Get(kind, ids) -> { [id] = url de l'image }
 --     (bloquant, à appeler dans un thread ; résultat mis en cache)
+--     Photo présente au démarrage de la ressource : fichier téléchargé avec elle
+--     (cache du jeu, une seule fois), url https://cfx-nui-gf_thumbs/... sans
+--     aller-retour serveur. Photo prise depuis : data URL demandée au serveur.
 --
 --  2) Studio photo : pose l'objet au milieu
 --     d'une boîte verte, cadre la caméra selon la taille du modèle, la page
@@ -27,9 +30,25 @@ RegisterNetEvent('gf_thumbs:data', function(reqId, kind, result)
     if p then p:resolve({ kind = kind, result = result }) end
 end)
 
+-- Photos refaites pendant la session : la copie locale est périmée.
+local refaites = {} -- [kind] = { [id] = true }
+
 RegisterNetEvent('gf_thumbs:updated', function(kind, id)
     if cache[kind] then cache[kind][id] = nil end
+    refaites[kind] = refaites[kind] or {}
+    refaites[kind][id] = true
 end)
+
+-- Fichier livré avec la ressource (files { 'thumbs/**/*.png' }) : affiché
+-- directement depuis le cache du jeu.
+local LOCAL_URL = 'https://cfx-nui-' .. GetCurrentResourceName() .. '/%s/%s/%s.png'
+local function urlLocale(kind, id)
+    if refaites[kind] and refaites[kind][id] then return nil end
+    if type(id) ~= 'string' or not id:match('^[%w_]+$') then return nil end
+    local chemin = ('%s/%s/%s.png'):format(Config.Folder, kind, id)
+    if not LoadResourceFile(GetCurrentResourceName(), chemin) then return nil end
+    return LOCAL_URL:format(Config.Folder, kind, id)
+end
 
 local function get(kind, ids)
     if type(kind) ~= 'string' or type(ids) ~= 'table' then return {}, false end
@@ -37,6 +56,10 @@ local function get(kind, ids)
     local missing, out = {}, {}
     for _, id in ipairs(ids) do
         local v = cache[kind][id]
+        if v == nil then
+            v = urlLocale(kind, id)
+            if v then cache[kind][id] = v end
+        end
         if v == nil then missing[#missing + 1] = id
         elseif v then out[id] = v end
     end

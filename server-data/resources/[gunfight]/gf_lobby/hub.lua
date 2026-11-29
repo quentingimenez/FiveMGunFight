@@ -8,6 +8,8 @@
 -- =============================================================================
 
 local lockerOuvert = false -- la page attend le casier (onglet Armes affiché)
+local colorisEnvoyes = false
+local photosEnvoyees = {}  -- [nom d'arme] = true : la page les garde, inutile de les renvoyer
 
 -- Familles de coloris du menu Échap (gf_menu/html/data/coloris.json, déclaré
 -- dans ses files) : lues ici, car la page ne peut pas les charger elle-même.
@@ -48,14 +50,26 @@ RegisterNetEvent('gf_inventory:locker', function(data)
     CreateThread(function()
         local noms = {}
         for _, weapon in ipairs(type(data.weapons) == 'table' and data.weapons or {}) do
-            if type(weapon) == 'table' and type(weapon.name) == 'string' then noms[#noms + 1] = weapon.name end
+            if type(weapon) == 'table' and type(weapon.name) == 'string' and not photosEnvoyees[weapon.name] then
+                noms[#noms + 1] = weapon.name
+            end
         end
         local photos = {}
-        if GetResourceState('gf_thumbs') == 'started' then
+        if #noms > 0 and GetResourceState('gf_thumbs') == 'started' then
             local ok, resultat = pcall(function() return exports.gf_thumbs:Get('weapons', noms) end)
-            if ok and type(resultat) == 'table' then photos = resultat end
+            if ok and type(resultat) == 'table' then
+                photos = resultat
+                for nom in pairs(resultat) do photosEnvoyees[nom] = true end
+            end
         end
-        if lockerOuvert then SendNUIMessage({ type = 'hubLocker', data = { locker = data, photos = photos, coloris = lireColoris() } }) end
+        if lockerOuvert then
+            local message = { locker = data, photos = photos }
+            if not colorisEnvoyes then
+                message.coloris = lireColoris()
+                colorisEnvoyes = true -- la page garde les familles
+            end
+            SendNUIMessage({ type = 'hubLocker', data = message })
+        end
     end)
 end)
 

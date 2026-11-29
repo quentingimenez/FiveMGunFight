@@ -121,7 +121,9 @@
     setTabs(INV_TABS, tab, showInventory);
     body.replaceChildren();
     if (tab === 'weapons') {
-      body.appendChild(empty('Chargement de tes armes…'));
+      // Dernier casier connu affiché tout de suite, rafraîchi en arrière-plan.
+      if (locker) renderWeapons();
+      else body.appendChild(empty('Chargement de tes armes…'));
       Lobby.send('hubLocker');
     } else if (tab === 'vehicles') {
       body.appendChild(empty('Tu n’as pas encore de voiture. Elles se gagneront dans les caisses.'));
@@ -182,7 +184,7 @@
       var taken = !on && group.members.some(function (w) { return w !== weapon && w.id === slots[other]; });
       var label = on ? 'ÉQUIPÉE ' + slot : taken ? 'DÉJÀ EN ' + other : 'EMPLACEMENT ' + slot;
       var b = button('btn small' + (on ? ' primary' : ' ghost'), label, function () {
-        Lobby.send('hubEquip', { slot: slot, id: weapon.id });
+        equip(slot, weapon.id);
       });
       b.disabled = on || taken;
       if (taken) b.title = 'Cette arme est déjà équipée dans une autre couleur en emplacement ' + other + '.';
@@ -190,6 +192,42 @@
     });
     card.appendChild(actions);
     return card;
+  }
+
+  // Équipement : affiché tout de suite, puis confirmé par le casier renvoyé par
+  // gf_inventory. Le serveur ignore une action moins de 300 ms après la
+  // précédente (ouverture du casier comprise) : sans confirmation, on renvoie
+  // la demande une fois, puis on redemande le casier pour afficher le vrai état.
+  var pending = null; // { slot, id, timer, tries }
+
+  function applyPending() {
+    if (!pending || !locker) return;
+    var key = 'slot' + pending.slot;
+    var otherKey = pending.slot === 1 ? 'slot2' : 'slot1';
+    if (locker[otherKey] === pending.id) locker[otherKey] = locker[key];
+    locker[key] = pending.id;
+  }
+
+  function checkPending() {
+    if (!pending) return;
+    if (pending.tries < 1) {
+      pending.tries += 1;
+      Lobby.send('hubEquip', { slot: pending.slot, id: pending.id });
+      pending.timer = setTimeout(checkPending, 900);
+    } else {
+      pending = null;
+      Lobby.send('hubLocker');
+    }
+  }
+
+  function equip(slot, id) {
+    if (!locker) return;
+    if (pending) clearTimeout(pending.timer);
+    pending = { slot: slot, id: id, tries: 0 };
+    applyPending();
+    renderWeapons();
+    Lobby.send('hubEquip', { slot: slot, id: id });
+    pending.timer = setTimeout(checkPending, 700);
   }
 
   function renderWeapons() {
@@ -254,6 +292,11 @@
 
   Lobby.on('hubLocker', function (payload) {
     locker = payload && payload.locker || null;
+    if (pending && locker && locker['slot' + pending.slot] === pending.id) {
+      clearTimeout(pending.timer);
+      pending = null; // équipement confirmé par le serveur
+    }
+    applyPending();
     // Familles de coloris du menu Échap (scripts/coloris_armes.py), lues par hub.lua.
     if (payload && payload.coloris && typeof payload.coloris === 'object') coloris = payload.coloris;
     if (payload && payload.photos) {
