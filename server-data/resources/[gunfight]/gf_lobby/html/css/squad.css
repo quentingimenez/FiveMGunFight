@@ -23,7 +23,7 @@
 .squad-title-icon {
   width: 16px;
   height: 16px;
-  color: var(--red);
+  color: var(--gf-danger);
 }
 
 .squad-title {
@@ -39,10 +39,10 @@
 .squad-counter {
   flex: 0 0 auto;
   padding: 4px 9px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
+  border: 1px solid var(--gf-line);
+  border-radius: 0;
+  background: rgba(233, 238, 234, 0.04);
+  color: var(--gf-text);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -51,7 +51,7 @@
 
 .squad-subtitle {
   margin: -6px 0 0;
-  color: var(--muted);
+  color: var(--gf-text-2);
   font-size: 10px;
   letter-spacing: 0.02em;
 }
@@ -75,14 +75,14 @@
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--gf-line);
+  border-radius: 0;
+  background: rgba(233, 238, 234, 0.035);
 }
 
 .squad-member.is-self {
-  border-color: rgba(255, 77, 87, 0.34);
-  background: rgba(255, 77, 87, 0.08);
+  border-color: rgba(255, 77, 94, 0.34);
+  background: rgba(255, 77, 94, 0.08);
 }
 
 .squad-avatar,
@@ -92,16 +92,16 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  border: 1px solid rgba(233, 238, 234, 0.16);
+  border-radius: 0;
   background: linear-gradient(145deg,
     hsl(var(--avatar-hue, 8) 52% 46%),
     hsl(calc(var(--avatar-hue, 8) + 26) 40% 22%));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(233, 238, 234, 0.18);
   font-size: 14px;
   font-weight: 700;
   line-height: 1;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 6px rgba(4, 7, 5, 0.45);
 }
 
 .squad-member-identity,
@@ -121,7 +121,7 @@
 .invite-player-name {
   overflow: hidden;
   margin: 0;
-  color: var(--text);
+  color: var(--gf-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
@@ -133,7 +133,7 @@
 .invite-player-meta {
   overflow: hidden;
   margin: 2px 0 0;
-  color: var(--muted-2);
+  color: var(--gf-text-3);
   font-size: 9px;
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
@@ -146,7 +146,7 @@
   align-items: center;
   gap: 3px;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 7px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -154,15 +154,15 @@
 }
 
 .squad-badge-leader {
-  border: 1px solid rgba(255, 200, 87, 0.36);
-  background: rgba(255, 200, 87, 0.12);
-  color: var(--amber);
+  border: 1px solid rgba(245, 200, 75, 0.36);
+  background: rgba(245, 200, 75, 0.12);
+  color: var(--gf-warn);
 }
 
 .squad-badge-self {
-  border: 1px solid rgba(255, 77, 87, 0.4);
-  background: var(--red-soft);
-  color: var(--red);
+  border: 1px solid rgba(255, 77, 94, 0.4);
+  background: var(--gf-danger-weak);
+  color: var(--gf-danger);
 }
 
 .squad-badge-icon {
@@ -172,18 +172,18 @@
 
 .squad-kick {
   flex: 0 0 auto;
-  color: var(--muted-2);
+  color: var(--gf-text-3);
 }
 
 .squad-kick:hover {
-  border-color: rgba(255, 77, 87, 0.4);
-  background: var(--red-soft);
-  color: var(--red);
+  border-color: rgba(255, 77, 94, 0.4);
+  background: var(--gf-danger-weak);
+  color: var(--gf-danger);
 }
 
 .squad-slot {
   border-style: dashed;
-  background: rgba(255, 255, 255, 0.018);
+  background: rgba(233, 238, 234, 0.018);
 }
 
 .squad-slot-dot {
@@ -192,9 +192,9 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
-  color: var(--muted-2);
+  border: 1px dashed rgba(233, 238, 234, 0.18);
+  border-radius: 0;
+  color: var(--gf-text-3);
 }
 
 .squad-slot-dot .icon {
@@ -206,7 +206,7 @@
   min-width: 0;
   flex: 1 1 auto;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--gf-text-2);
   font-size: 10px;
   letter-spacing: 0.04em;
   text-overflow: ellipsis;
@@ -232,7 +232,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--gf-line);
 }
 
 .squad-invite-btn,
@@ -242,12 +242,12 @@
 
 .squad-leave-btn {
   min-height: 34px;
-  color: var(--muted);
+  color: var(--gf-text-2);
 }
 
 .squad-leave-btn:hover {
-  border-color: rgba(255, 77, 87, 0.36);
-  color: var(--red);
+  border-color: rgba(255, 77, 94, 0.36);
+  color: var(--gf-danger);
 }
 
 /* ---------- Hôtes dans #invite-root ---------- */
@@ -275,10 +275,10 @@
 /* ---------- Carte d'invitation reçue ---------- */
 .invite-card {
   padding: 14px 16px 13px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: linear-gradient(155deg, rgba(20, 26, 36, 0.98), rgba(10, 13, 19, 0.98));
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  background: linear-gradient(155deg, rgba(16, 23, 18, 0.98), rgba(8, 13, 10, 0.98));
+  box-shadow: 0 20px 54px rgba(4, 7, 5, 0.55), inset 0 1px 0 rgba(233, 238, 234, 0.05);
   pointer-events: auto;
   animation: invite-card-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -294,7 +294,7 @@
   width: 17px;
   height: 17px;
   margin-top: 1px;
-  color: var(--red);
+  color: var(--gf-danger);
 }
 
 .invite-card-lines {
@@ -304,7 +304,7 @@
 
 .invite-card-title {
   margin: 0;
-  color: var(--red);
+  color: var(--gf-danger);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.24em;
@@ -313,7 +313,7 @@
 
 .invite-card-text {
   margin: 4px 0 0;
-  color: #e7ecf4;
+  color: #e9eeea;
   font-size: 12px;
   line-height: 1.4;
 }
@@ -321,7 +321,7 @@
 .invite-countdown {
   flex: 0 0 auto;
   min-width: 34px;
-  color: var(--amber);
+  color: var(--gf-warn);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -332,15 +332,15 @@
   height: 3px;
   margin: 11px 0 12px;
   overflow: hidden;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.09);
+  border-radius: 0;
+  background: rgba(233, 238, 234, 0.09);
 }
 
 .invite-card-bar-fill {
   width: 100%;
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--red), var(--amber));
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--gf-danger), var(--gf-warn));
   transition: width 900ms linear;
 }
 
@@ -363,9 +363,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(3, 5, 9, 0.78);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(4, 7, 5, 0.78);
   pointer-events: auto;
   animation: invite-fade 180ms ease-out both;
 }
@@ -377,10 +375,10 @@
   flex-direction: column;
   gap: 14px;
   padding: 22px;
-  border: 1px solid var(--line-strong);
-  border-radius: 16px;
-  background: linear-gradient(155deg, rgba(21, 27, 37, 0.99), rgba(9, 12, 18, 0.99));
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  background: linear-gradient(155deg, rgba(16, 23, 18, 0.99), rgba(8, 13, 10, 0.99));
+  box-shadow: 0 30px 90px rgba(4, 7, 5, 0.66), inset 0 1px 0 rgba(233, 238, 234, 0.05);
   pointer-events: auto;
   animation: panel-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -398,14 +396,14 @@
 }
 
 .invite-close:hover {
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  border-color: var(--gf-line-strong);
+  background: rgba(233, 238, 234, 0.08);
+  color: var(--gf-text);
 }
 
 .invite-dialog-sub {
   margin: -6px 0 0;
-  color: var(--muted);
+  color: var(--gf-text-2);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -416,20 +414,20 @@
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--gf-line);
+  border-radius: 0;
+  background: rgba(233, 238, 234, 0.045);
 }
 
 .invite-search:focus-within {
-  border-color: rgba(90, 167, 255, 0.6);
-  box-shadow: 0 0 0 3px rgba(90, 167, 255, 0.1);
+  border-color: rgba(90, 184, 255, 0.6);
+  box-shadow: 0 0 0 3px rgba(90, 184, 255, 0.1);
 }
 
 .invite-search-icon {
   width: 15px;
   height: 15px;
-  color: var(--muted);
+  color: var(--gf-text-2);
 }
 
 .invite-search-input {
@@ -443,7 +441,7 @@
 }
 
 .invite-search-input::placeholder {
-  color: var(--muted-2);
+  color: var(--gf-text-3);
 }
 
 .invite-list {
@@ -459,7 +457,7 @@
 
 .invite-list-status {
   margin: 0 0 2px;
-  color: var(--muted-2);
+  color: var(--gf-text-3);
   font-size: 9px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -471,7 +469,7 @@
   align-items: center;
   gap: 10px;
   padding: 16px 4px;
-  color: var(--muted);
+  color: var(--gf-text-2);
   font-size: 11px;
 }
 
@@ -492,9 +490,9 @@
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--gf-line);
+  border-radius: 0;
+  background: rgba(233, 238, 234, 0.035);
 }
 
 .invite-player-btn {
@@ -512,11 +510,11 @@
 
 .invite-dialog-foot {
   padding-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--gf-line);
 }
 
 .invite-foot-hint {
-  color: var(--muted-2);
+  color: var(--gf-text-3);
   font-size: 9px;
   letter-spacing: 0.04em;
 }
@@ -601,4 +599,174 @@
     font-size: 6px;
     padding: 2px 4px;
   }
+}
+
+/* =========================================================================
+   Charte graphique (ADR 0005) — escouade
+   ========================================================================= */
+
+#squad-panel {
+  gap: var(--gf-gap);
+}
+
+.squad-title-icon {
+  color: var(--gf-accent);
+}
+
+.squad-title {
+  font-family: var(--gf-font-display);
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.squad-counter {
+  border-color: var(--gf-line);
+  background: none;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  letter-spacing: 0.1em;
+}
+
+.squad-subtitle {
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  letter-spacing: 0.12em;
+}
+
+.squad-member,
+.squad-slot {
+  gap: 12px;
+  min-height: 56px;
+  border-color: var(--gf-line);
+  background: var(--gf-surface-2);
+}
+
+.squad-member.is-self {
+  border-color: var(--gf-accent-line);
+  background: var(--gf-accent-weak);
+}
+
+.squad-slot {
+  border-style: solid;
+  background: none;
+}
+
+.squad-avatar,
+.invite-player-avatar {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: var(--gf-surface-3);
+  box-shadow: none;
+  color: var(--gf-accent);
+  font-family: var(--gf-font-display);
+  font-size: 16px;
+  font-style: italic;
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.squad-member.is-self .squad-avatar {
+  background: var(--gf-accent);
+  color: var(--gf-text-ink);
+}
+
+.squad-member-name-text,
+.invite-player-name {
+  font-family: var(--gf-font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.squad-member-sub,
+.invite-player-meta {
+  color: var(--gf-text-3);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  letter-spacing: 0.1em;
+}
+
+.squad-badge {
+  font-family: var(--gf-font-label);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.squad-badge-leader {
+  border-color: var(--gf-warn);
+  background: var(--gf-warn-weak);
+  color: var(--gf-warn);
+}
+
+.squad-badge-self {
+  border-color: var(--gf-line-strong);
+  background: none;
+  color: var(--gf-text-2);
+}
+
+.squad-kick {
+  color: var(--gf-text-3);
+}
+
+.squad-slot-dot {
+  border-color: var(--gf-line-strong);
+  color: var(--gf-text-3);
+}
+
+.squad-slot-label {
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-label);
+  letter-spacing: 0.1em;
+}
+
+.squad-slot-invite {
+  min-height: 30px;
+  padding: 0 12px;
+  border-color: var(--gf-line-strong);
+  background: none;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.squad-slot-invite:hover {
+  border-color: var(--gf-accent-line);
+  color: var(--gf-accent);
+}
+
+.squad-foot {
+  border-top-color: var(--gf-line);
+}
+
+.squad-invite-btn {
+  min-height: var(--gf-control-m);
+  border-color: var(--gf-accent-line);
+  background: none;
+  clip-path: none;
+  color: var(--gf-accent);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-label);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.squad-invite-btn:hover {
+  border-color: var(--gf-accent);
+  background: var(--gf-accent-weak);
+}
+
+.squad-leave-btn {
+  min-height: var(--gf-control-s);
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  letter-spacing: 0.14em;
 }
