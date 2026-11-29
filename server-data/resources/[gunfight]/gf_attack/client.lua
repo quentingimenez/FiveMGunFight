@@ -150,6 +150,11 @@ local function createBlips()
 end
 
 -- ---------------------------------------------------------------- Affichage en jeu
+-- Hauteur des textes : au-dessus de la vie et du kevlar de gf_ui (bas de l'écran,
+-- au centre, de 85 à 95 % de la hauteur), comme dans gf_redzone.
+local TEXTE_Y = 0.73        -- consigne principale
+local TEXTE_AIDE_Y = 0.77   -- ligne d'aide, sous la consigne
+
 local function drawText(text, y, r, g, b)
     SetTextFont(4)
     SetTextScale(0.55, 0.55)
@@ -158,7 +163,7 @@ local function drawText(text, y, r, g, b)
     SetTextCentre(true)
     BeginTextCommandDisplayText('STRING')
     AddTextComponentSubstringPlayerName(text)
-    EndTextCommandDisplayText(0.5, y or 0.78)
+    EndTextCommandDisplayText(0.5, y or TEXTE_Y)
 end
 
 -- Mur vertical translucide entre deux points du contour (visible des deux côtés)
@@ -221,7 +226,7 @@ local function spectateFrame()
             NetworkSetInSpectatorMode(false, PlayerPedId())
             spec.watching, spec.target = false, nil
         end
-        drawText('Aucun allié en vie', 0.88, 255, 255, 255)
+        drawText('Aucun allié en vie', TEXTE_Y, 255, 255, 255)
         return
     end
 
@@ -241,8 +246,8 @@ local function spectateFrame()
         NetworkSetInSpectatorMode(true, GetPlayerPed(pid))
         spec.target, spec.watching = target, true
     end
-    drawText(('Spectateur : %s  (%d/%d)'):format(GetPlayerName(pid), idx, #list), 0.86, 255, 255, 255)
-    drawText('Clic gauche / clic droit : changer de joueur', 0.89, 200, 200, 200)
+    drawText(('Spectateur : %s  (%d/%d)'):format(GetPlayerName(pid), idx, #list), TEXTE_Y, 255, 255, 255)
+    drawText('Clic gauche / clic droit : changer de joueur', TEXTE_AIDE_Y, 200, 200, 200)
 end
 
 -- ---------------------------------------------------------------- Événements
@@ -323,7 +328,7 @@ CreateThread(function()
                 else
                     lastOutside = pos
                     if zone.phase == 'place' then
-                        drawText('Placement : la zone ouvre bientôt', 0.84, 255, 255, 255)
+                        drawText('Placement : la zone ouvre bientôt', TEXTE_Y, 255, 255, 255)
                     end
                 end
             else
