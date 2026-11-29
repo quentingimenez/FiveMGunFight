@@ -150,9 +150,16 @@ l'utilisateur avant de coder : ces filtres n'ont pas d'équivalent serveur.
 
 **Écart.** L'écran existe (`gf_lobby/html/index.html` : `#topbar`, `#main-nav`,
 `#profile-panel`, `#squad-panel`, `#center-hint`, `#map-vote`, `#modes-bar`,
-`#toasts`). À réaligner : fond `#07090d` → `#040705`, accent rouge → vert,
-rayons 14 → 0, polices système → polices embarquées, ajout du monogramme et du
-compteur `1 / 48`, badge `CHIEF` en ambre.
+`#toasts`). Réaligné dans la quatrième PR de migration (branche
+`feat/gf_lobby-charte`) : fond `#040705`, accent unique `#3dff57`, rayons 0,
+Saira Condensed et JetBrains Mono embarquées, panneau de profil à 320 px et
+escouade à 364 px à 96 px des bords, barre haute à 64 px, bouton `JOUER` à
+280 × 112, onglets de la barre haute en monospace 44 px, badge `CHIEF` en ambre.
+
+Reste hors périmètre : le contenu des onglets (`INVENTAIRE`, `CAISSES`,
+`BOUTIQUE`, `PASS DE COMBAT`, `LEADERBOARD` au lieu de `PERSONNAGE`, `CASIER`,
+`ARMES`), le personnage 3D et le filigrane du centre, pilotés côté Lua, et
+l'absence d'écran de recherche dédié (B).
 
 ---
 
