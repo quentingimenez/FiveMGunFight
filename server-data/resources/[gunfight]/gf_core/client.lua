@@ -457,6 +457,33 @@ CreateThread(function()
             end
         end
 
+        -- Anti-écrasement (redzone, attaque) : un véhicule proche qui roule
+        -- traverse les joueurs à pied, dans les deux sens (ecrasement.lua).
+        -- À l'arrêt ou plus loin, il reste solide : les balles le touchent.
+        local mode = LocalPlayer.state.gf_mode
+        if GfEcrasement.MODES[mode] then
+            local monVeh = GetVehiclePedIsIn(ped, false)
+            local pos = GetEntityCoords(ped)
+            if monVeh == 0 then
+                for _, veh in ipairs(GetGamePool('CVehicle')) do
+                    if GfEcrasement.couper(mode, #(GetEntityCoords(veh) - pos), GetEntitySpeed(veh)) then
+                        SetEntityNoCollisionEntity(ped, veh, true)
+                        SetEntityNoCollisionEntity(veh, ped, true)
+                    end
+                end
+            else
+                local vitesse = GetEntitySpeed(monVeh)
+                for _, joueur in ipairs(GetActivePlayers()) do
+                    local autre = GetPlayerPed(joueur)
+                    if joueur ~= pid and autre ~= 0 and not IsPedInAnyVehicle(autre, false)
+                        and GfEcrasement.couper(mode, #(GetEntityCoords(autre) - pos), vitesse) then
+                        SetEntityNoCollisionEntity(monVeh, autre, true)
+                        SetEntityNoCollisionEntity(autre, monVeh, true)
+                    end
+                end
+            end
+        end
+
         -- Pas de tir ni de coups de poing quand on est protégé (lobby, préparation, spectateur)
         if protected or spectator or LocalPlayer.state.gf_mode == 'lobby' then
             DisablePlayerFiring(pid, true)

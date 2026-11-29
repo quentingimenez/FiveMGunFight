@@ -122,6 +122,19 @@ essai**.
   Après la sortie, toujours rappeler `SetEntityVisible(ped, true, false)` et
   `SetEntityCollision(ped, true, true)`
   (`tests/lua/attack_spectateur_test.lua`).
+- **Un dégât annulé par le serveur s'affiche quand même chez le tireur.**
+  `CancelEvent()` sur `weaponDamageEvent` protège la victime, mais le jeu du
+  tireur a déjà joué la touche sur sa copie : il voit un corps tomber, la
+  victime reste vivante pour tous les autres (désynchronisation). Toute règle
+  de refus (zone, véhicule) doit donc aussi être appliquée **avant** le tir,
+  sur le jeu du tireur : `SetEntityCanBeDamaged(pedDistant, false)` là où le
+  serveur refuserait, avec une marge plus stricte que la sienne
+  (`gf_redzone/regles.lua`, `tests/lua/redzone_regles_test.lua`).
+- **`SetEntityNoCollisionEntity(ped, vehicule)` rend le véhicule transparent
+  aux balles de ce ped**, occupants compris (symptôme constaté en redzone :
+  un joueur en véhicule ne prenait aucun dégât). L'anti-écrasement ne coupe
+  donc les collisions qu'avec un véhicule proche et en mouvement
+  (`gf_core/ecrasement.lua`) ; à l'arrêt ou au loin, il reste solide.
 - **Calculer la géométrie dans un module pur** (sans natif), testé hors du jeu
   par `tests/lua/*.lua`, comme `gf_lobby/backdrop.lua` et
   `tests/lua/lobby_backdrop.lua`. Le jeu ne sert plus qu'à confirmer, et
