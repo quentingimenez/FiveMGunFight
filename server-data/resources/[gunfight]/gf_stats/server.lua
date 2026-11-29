@@ -55,6 +55,9 @@ local function nameOf(src)
     return (GetPlayerName(src) or '?'):sub(1, 60)
 end
 
+-- Partagés avec social.lua (classement et amis).
+GFStats = { identifierOf = identifierOf, nameOf = nameOf, attendreSchema = attendreSchema }
+
 local SQL_DEATH = [[
 INSERT INTO gf_stats_players (identifier, display_name, deaths)
 VALUES (?, ?, 1)
@@ -68,9 +71,10 @@ ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), kills = kills + 1
 ]]
 
 local SQL_MATCH = [[
-INSERT INTO gf_stats_players (identifier, display_name, matches, wins)
-VALUES (?, ?, 1, ?)
-ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), matches = matches + 1, wins = wins + VALUES(wins)
+INSERT INTO gf_stats_players (identifier, display_name, matches, wins, attack_wins)
+VALUES (?, ?, 1, ?, ?)
+ON DUPLICATE KEY UPDATE display_name = VALUES(display_name), matches = matches + 1,
+    wins = wins + VALUES(wins), attack_wins = attack_wins + VALUES(attack_wins)
 ]]
 
 AddEventHandler('gf:modeKill', function(data)
@@ -92,7 +96,9 @@ AddEventHandler('gf:matchEnded', function(data)
         if p.src then
             local id = identifierOf(p.src)
             if id then
-                execute(SQL_MATCH, { id, nameOf(p.src), p.won and 1 or 0 })
+                local gagne = p.won and 1 or 0
+                -- Classement du lobby : victoires en attaque de zone seulement.
+                execute(SQL_MATCH, { id, nameOf(p.src), gagne, data.mode == 'attack' and gagne or 0 })
             end
         end
     end

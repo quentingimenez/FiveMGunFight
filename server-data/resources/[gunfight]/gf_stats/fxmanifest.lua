@@ -9,4 +9,7 @@ version '1.0.0'
 dependency 'oxmysql'
 dependency 'gf_db'
 
-server_script 'server.lua'
+server_scripts {
+    'server.lua',
+    'social.lua',
+}

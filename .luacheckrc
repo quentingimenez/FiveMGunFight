@@ -40,6 +40,9 @@ globals = {
   "GfLobbyLancement",
   "GFMapsCamera",
   "GFMenuState",
+  -- Classement et amis du lobby (gf_stats/social.lua) et aides partagées de gf_stats.
+  "GFSocial",
+  "GFStats",
   -- Modules partagés de la passerelle de test NUI (gf_testbridge).
   "GfTestbridge",
   "GfTestbridgeGuard",

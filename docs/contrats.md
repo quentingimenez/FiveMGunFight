@@ -307,7 +307,15 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:GetMode
   - gf_core:GetPlayersInMode
   - gf_core:SetMode
+  - gf_thumbs:Get
 - Événements émis
+  - gf_inventory:equip
+  - gf_inventory:requestLocker
+  - gf_stats:addFriend
+  - gf_stats:friends
+  - gf_stats:leaderboard
+  - gf_stats:removeFriend
+  - gf_stats:search
   - gf_ui:hud
   - gf_ui:notify
 - Événements écoutés
@@ -315,6 +323,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf:modeLeft
   - gf_core:modeChanged
   - gf_core:spawned
+  - gf_inventory:locker
+  - gf_stats:hub
   - gf_ui:layersChanged
 - State bags écrits
   - Aucun.
@@ -325,6 +335,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dépendances optionnelles
   - gf_admin
   - gf_attack
+  - gf_thumbs
 - Dette
   - cycle:gf_attack
 

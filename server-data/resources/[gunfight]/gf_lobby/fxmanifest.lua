@@ -14,6 +14,7 @@ client_scripts {
   'appearance.lua',
   'backdrop.lua',
   'client.lua',
+  'hub.lua',
 }
 
 server_scripts {
@@ -34,6 +35,7 @@ files {
   'html/css/squad.css',
   'html/css/creator.css',
   'html/css/customization.css',
+  'html/css/hub.css',
   'html/js/nui.js',
   'html/js/app.js',
   'html/js/modes.js',
@@ -41,6 +43,7 @@ files {
   'html/js/squad.js',
   'html/js/creator.js',
   'html/js/customization.js',
+  'html/js/hub.js',
   'html/data/tattoos.json',
   -- Image du fond de scène, chargée par CreateRuntimeTextureFromImage (client.lua).
   'img/backdrop.jpg',

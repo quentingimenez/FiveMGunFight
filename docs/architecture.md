@@ -177,12 +177,12 @@ modifiées, démarrées avant nos ressources.
 | `gf_killcam` | killcam : tampon des dernières secondes par joueur, clip serveur envoyé à la victime sur `gf:playerKilled`, rejeu côté client | `config.lua`, `track.lua` (partagés), `record.lua`, `replay.lua`, `server.lua` |
 | `gf_ui` | interface NUI : HUD, kill feed, dégâts, annonces, classement, menu de choix des armes ; **pile des calques NUI** : une ressource qui ouvre une page appelle `exports.gf_ui:PushLayer(GetCurrentResourceName())`, puis `PopLayer` à la fermeture, et gf_lobby masque sa page tant qu'un calque est ouvert | `html/` (page `ui_page`), `layers.lua` (module pur), `client.lua` |
 | `gf_inventory` | armes possédées et équipées par joueur, casier, accessoires | `accessories.lua`, `server.lua` ; dépend de `oxmysql`, `gf_db`, `gf_core` et `gf_weapons` |
-| `gf_lobby` | lobby : création de personnage, escouade, invitations, file d'attente et vote de la map d'Attaque | `config.lua`, `appearance_schema.lua` (partagés), `queue.lua`, `server.lua`, `appearance.lua`, `backdrop.lua`, `client.lua`, `html/`, `data/` ; dépend de `gf_core` |
+| `gf_lobby` | lobby : création de personnage, escouade, invitations, file d'attente, vote de la map d'Attaque, onglets du haut (Inventaire, Caisses, Boutique, Pass de combat, Leaderboard) et icônes Amis / Paramètres | `config.lua`, `appearance_schema.lua` (partagés), `queue.lua`, `server.lua`, `appearance.lua`, `backdrop.lua`, `client.lua`, `hub.lua` (onglets : casier, classement, amis), `html/`, `data/` ; dépend de `gf_core` |
 | `gf_maps` | éditeur de maps en jeu (`/editor`), liste (`/maps`), stockage `data/maps.json` ; caméra orbitale (cap et inclinaison) dans le module pur `camera.lua`, réglages dans `config.lua` | `html/`, `config.lua`, `camera.lua`, `server.lua`, `client.lua` |
 | `gf_attack` | mode Attaque de zone : deux équipes, manches en 3 phases (choix des armes, placement, combat), voitures, spectateur sur les alliés | `config.lua`, `server.lua`, `client.lua` |
 | `gf_redzone` | mode Redzone : zone libre, prise de véhicule, podium | `config.lua`, `server.lua`, `client.lua` |
 | `gf_audit` | audit passif : soins et touches mortelles incohérents journalisés comme anomalies, sans sanction | `config.lua`, `audit.lua`, `server.lua` (+ `@gf_core/validation.lua`) ; dépend de `gf_core` |
-| `gf_stats` | statistiques persistantes (MariaDB via `oxmysql`), export `GetPlayerStats` | `server.lua` |
+| `gf_stats` | statistiques persistantes (MariaDB via `oxmysql`), export `GetPlayerStats` ; classement par victoires en attaque de zone et liste d'amis du lobby | `server.lua`, `social.lua` |
 | `gf_menu` | menu pause NUI (Échap) remplaçant le frontend natif : profil, règlement, Discord, déconnexion | `html/` (page `ui_page`), `config.lua`, `menu_state.lua`, `server.lua`, `client.lua` ; dépend de `gf_core` et `gf_stats` |
 | `gf_admin` | panneau d'administration : joueurs, parties, outils ; ouverture par F10 ou depuis le menu Échap, données via `gf_admin:requestData`, actions réussies journalisées dans `gf_admin_log` | `html/` (page `ui_page`), `commands.lua` (liste blanche des commandes, partagé), `@oxmysql/lib/MySQL.lua`, `audit.lua` (`LogAction`), `server.lua`, `client.lua` ; dépend de `gf_core`, `gf_db` et `oxmysql` |
 | `gf_screen` | écran en direct des joueurs pour les admins (`screen <id>`) : images JPEG transmises à l'admin qui regarde, cible non prévenue | `config.lua` (partagé), `server.lua`, `client.lua`, `html/` (page `ui_page`) ; dépend de `gf_core` et `gf_admin` |
@@ -274,7 +274,9 @@ Base `gunfight`, utilisateur `gunfight`, réglages InnoDB/`utf8mb4` dans
 `oxmysql` et `gf_stats` enregistrent kills, morts, parties et victoires dans la
 table `gf_stats_players`. La table `gf_admin_log` (migration `0005`) reçoit le
 journal des actions d'administration réussies, écrit de façon asynchrone par
-`gf_admin` via `oxmysql` lorsque `gf_db` est démarrée et prête. Les tables
+`gf_admin` via `oxmysql` lorsque `gf_db` est démarrée et prête. La migration
+`0006` ajoute `attack_wins` (classement du lobby) à `gf_stats_players` et la
+table `gf_friends` (amis, par identifiant). Les tables
 sont créées et mises à jour par les migrations de `gf_db` au démarrage de
 FXServer, même sur une base existante ; `gf_schema_version` y enregistre la
 version et la somme de chaque migration appliquée. La chaîne

@@ -10,4 +10,5 @@ Migrations = {
     { version = 3, nom = 'gf_player_weapons', fichier = 'migrations/0003_gf_player_weapons.sql' },
     { version = 4, nom = 'gf_weapon_accessories', fichier = 'migrations/0004_gf_weapon_accessories.sql' },
     { version = 5, nom = 'gf_admin_log', fichier = 'migrations/0005_gf_admin_log.sql' },
+    { version = 6, nom = 'gf_social', fichier = 'migrations/0006_gf_social.sql' },
 }
