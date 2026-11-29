@@ -19,4 +19,11 @@ files {
     'html/style.css',
     'html/app.js',
     'html/vendor/three.min.js',
+    'html/fonts/saira-condensed-400.woff2',
+    'html/fonts/saira-condensed-500.woff2',
+    'html/fonts/saira-condensed-800.woff2',
+    'html/fonts/jetbrains-mono-500.woff2',
+    'html/fonts/jetbrains-mono-700.woff2',
+    'html/fonts/OFL-saira-condensed.txt',
+    'html/fonts/OFL-jetbrains-mono.txt',
 }
