@@ -1,6 +1,7 @@
 -- =============================================================================
 --  gf_redzone - CLIENT : zone sur la carte, points véhicule (touche E), sortie (touche F),
---  tir bloqué en dehors de la zone, soin au kill.
+--  tir bloqué en dehors de la zone, joueurs intouchables là où le serveur
+--  refuse les dégâts (regles.lua), soin au kill.
 -- =============================================================================
 
 local map = nil       -- { name, center{x,y,z}, radius, spawns{} }
@@ -58,10 +59,18 @@ local function takeVehicle(g)
     end)
 end
 
+local intouchables = {} -- [joueur] = true : rendu intouchable sur ce jeu (règle de zone)
+
 local function clear()
     map = nil
     myVehicle = nil
     removeBlips()
+    -- Hors redzone, les autres joueurs redeviennent touchables sur ce jeu.
+    for joueur in pairs(intouchables) do
+        local autre = GetPlayerPed(joueur)
+        if autre ~= 0 then SetEntityCanBeDamaged(autre, true) end
+    end
+    intouchables = {}
 end
 
 local function distToZone(pos)
@@ -170,24 +179,22 @@ CreateThread(function()
                 end
             end
 
-            -- Pas d'écrasement : les dégâts d'un choc avec un véhicule sont
-            -- calculés par le jeu de la victime, le serveur ne peut pas les
-            -- annuler. Chaque joueur traverse donc les véhicules qui ne sont
-            -- pas le sien, et son véhicule traverse les autres joueurs.
-            local myVeh = GetVehiclePedIsIn(ped, false)
-            for _, veh in ipairs(GetGamePool('CVehicle')) do
-                if veh ~= myVeh and #(GetEntityCoords(veh) - pos) < 80.0 then
-                    SetEntityNoCollisionEntity(ped, veh, true)
-                    SetEntityNoCollisionEntity(veh, ped, true)
-                end
-            end
-            if myVeh ~= 0 then
-                for _, joueur in ipairs(GetActivePlayers()) do
-                    local other = GetPlayerPed(joueur)
-                    if joueur ~= pid and other ~= 0 and #(GetEntityCoords(other) - pos) < 80.0 then
-                        SetEntityNoCollisionEntity(myVeh, other, true)
-                        SetEntityNoCollisionEntity(other, myVeh, true)
-                    end
+            -- Anti-écrasement : gf_core (ecrasement.lua), commun à l'attaque.
+
+            -- Dégâts : chaque joueur que le serveur refuserait de toucher est
+            -- rendu intouchable sur CE jeu (regles.lua, même règle que
+            -- allowDamage, plus stricte d'un mètre au bord). Sans cela, le jeu
+            -- du tireur jouait la mort, que le serveur annulait ensuite : le
+            -- tireur voyait un corps, la victime restait vivante.
+            local monVeh = GetVehiclePedIsIn(ped, false) ~= 0
+            local maDist = distToZone(pos)
+            for _, joueur in ipairs(GetActivePlayers()) do
+                local autre = GetPlayerPed(joueur)
+                if joueur ~= pid and autre ~= 0 then
+                    local ok = GFRedzoneRegles.degatsAutorises(maDist, distToZone(GetEntityCoords(autre)),
+                        monVeh, GFRedzoneRegles.MARGE_CLIENT)
+                    SetEntityCanBeDamaged(autre, ok)
+                    intouchables[joueur] = not ok or nil
                 end
             end
 

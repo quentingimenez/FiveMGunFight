@@ -102,14 +102,16 @@ end
 local function allowDamage(sender, victim)
     if S.phase ~= 'live' then return false end
     local ped = GetPlayerPed(sender)
-    if ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0 then return false end
-    return insideZone(sender, 3.0) and insideZone(victim, 3.0)
+    local enVehicule = ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
+    -- Même règle que le client (regles.lua), avec la marge du serveur.
+    return GFRedzoneRegles.degatsAutorises(distToZone(sender), distToZone(victim), enVehicule,
+        GFRedzoneRegles.MARGE_SERVEUR)
 end
 
 local function canChangeWeapons(src)
     if not S.players[src] or not S.map or GetPlayerPed(src) == 0 then return false end
     -- La marge est identique à celle qui autorise les dégâts entre joueurs.
-    return not insideZone(src, 3.0)
+    return not insideZone(src, GFRedzoneRegles.MARGE_SERVEUR)
 end
 
 exports('CanChangeWeapons', canChangeWeapons)

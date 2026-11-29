@@ -7,6 +7,7 @@ description 'Gunfight : Redzone (zones de combat libres, réapparition rapide, c
 version '1.0.0'
 
 shared_script 'config.lua'
+shared_script 'regles.lua'
 server_script 'server.lua'
 server_script 'mode.lua'
 client_script 'client.lua'

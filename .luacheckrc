@@ -47,6 +47,10 @@ globals = {
   "GFStats",
   -- Règles des trèfles (gf_stats/economie.lua) : gains, multiplicateur, caisses.
   "GFEconomie",
+  -- Règle de dégâts de la redzone, partagée serveur / client (gf_redzone/regles.lua).
+  "GFRedzoneRegles",
+  -- Anti-écrasement en redzone et en attaque (gf_core/ecrasement.lua).
+  "GfEcrasement",
   -- Modules partagés de la passerelle de test NUI (gf_testbridge).
   "GfTestbridge",
   "GfTestbridgeGuard",
