@@ -312,8 +312,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_inventory:equip
   - gf_inventory:requestLocker
   - gf_stats:addFriend
+  - gf_stats:crates
+  - gf_stats:economy
   - gf_stats:friends
   - gf_stats:leaderboard
+  - gf_stats:openCrate
   - gf_stats:removeFriend
   - gf_stats:search
   - gf_ui:hud
@@ -476,7 +479,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - GetPlayerStats
 - Exports consommés
+  - gf_core:GetWeaponCatalog
+  - gf_core:IsAdmin
+  - gf_core:Notify
   - gf_db:Pret
+  - gf_inventory:GiveWeaponToLocker
 - Événements émis
   - Aucun.
 - Événements écoutés
@@ -492,7 +499,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dépendances optionnelles
   - Aucun.
 - Dette
-  - Aucun.
+  - dependance-cachee:gf_core
+  - dependance-cachee:gf_inventory
 
 ## gf_thumbs
 

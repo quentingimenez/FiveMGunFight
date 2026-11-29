@@ -12,4 +12,6 @@ dependency 'gf_db'
 server_scripts {
     'server.lua',
     'social.lua',
+    'economie.lua',
+    'trefles.lua',
 }

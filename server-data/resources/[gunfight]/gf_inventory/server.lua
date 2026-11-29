@@ -108,7 +108,11 @@ local function adminData(src)
     return list
 end
 
-local function grantWeapon(target, weaponId)
+-- origin : 'admin' (commande, catalogue admin) ou 'crate' (caisse de trèfles).
+local ORIGINES = { admin = true, crate = true }
+
+local function grantWeapon(target, weaponId, origin)
+    origin = ORIGINES[origin] and origin or 'admin'
     if type(weaponId) ~= 'string' or #weaponId < 1 or #weaponId > 48 then return false, 'unknown' end
     local chosen
     for _, weapon in ipairs(core:GetWeaponCatalog()) do
@@ -120,7 +124,7 @@ local function grantWeapon(target, weaponId)
     if not entry then return false, 'unavailable' end
     if core:OwnsWeapon(target, weaponId) then return true, 'already', chosen end
     MySQL.prepare.await('INSERT IGNORE INTO gf_player_weapons (identifier, weapon_id, origin) VALUES (?, ?, ?)',
-        { entry.id, weaponId, 'admin' })
+        { entry.id, weaponId, origin })
     if not GetPlayerName(target) or identifierOf(target) ~= entry.id then return false, 'offline' end
     entry.obtained[weaponId] = true
     completerColoris(entry)
@@ -264,8 +268,8 @@ RegisterNetEvent('gf_inventory:adminGive', function(weaponId)
 end)
 
 -- Pas de contrôle admin ici : cet export serveur est appelé par des ressources de confiance.
-exports('GiveWeaponToLocker', function(target, weaponId)
-    local ok, result, status = pcall(grantWeapon, target, weaponId)
+exports('GiveWeaponToLocker', function(target, weaponId, origin)
+    local ok, result, status = pcall(grantWeapon, target, weaponId, origin)
     if not ok then
         print(('[gf_inventory] %s'):format(tostring(result)))
         return false, 'error'

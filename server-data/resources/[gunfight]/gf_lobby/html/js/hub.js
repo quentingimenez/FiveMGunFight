@@ -84,17 +84,28 @@
     host.appendChild(root);
   }
 
+  // Vues ajoutées par d'autres fichiers (crates.js) : { title, show(body) }.
+  var extraViews = {};
+
   function open(name) {
-    if (!TITLES[name]) return;
+    if (!TITLES[name] && !extraViews[name]) return;
     build();
+    if (view === 'inventory' && invTab === 'weapons' && name !== 'inventory') Lobby.send('hubLockerClosed');
     view = name;
-    titleNode.textContent = TITLES[name];
+    titleNode.textContent = TITLES[name] || extraViews[name].title;
     root.classList.remove('hidden');
     if (name === 'inventory') showInventory(invTab);
     else if (name === 'leaderboard') showLeaderboard();
     else if (name === 'friends') showFriends();
+    else if (extraViews[name]) { setTabs([], null, null); body.replaceChildren(); extraViews[name].show(body); }
     else showSettings();
   }
+
+  function register(name, title, show) {
+    if (typeof name === 'string' && typeof show === 'function') extraViews[name] = { title: title, show: show };
+  }
+
+  function current() { return view; }
 
   function closeHub() {
     if (!root || root.classList.contains('hidden')) return;
@@ -435,5 +446,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountIcons);
   else mountIcons();
 
-  window.Hub = { open: open, close: closeHub };
+  window.Hub = { open: open, close: closeHub, register: register, current: current };
 })();

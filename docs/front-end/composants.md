@@ -403,6 +403,28 @@ Bloc « K/D », « VICTOIRES », « PING ».
 Les compteurs d'un même groupe s'alignent sur une grille de 2 ou 3 colonnes,
 avec 1 px de séparation verticale et 16 de rembourrage.
 
+## Trèfles (monnaie du jeu)
+
+Le trèfle 🍀 est le seul emoji de l'interface : il est le symbole de la monnaie,
+demandé tel quel par le propriétaire. Il précède toujours un montant ou un
+multiplicateur, jamais un titre.
+
+| Composant | Où | Style |
+|---|---|---|
+| solde | barre haute du lobby, avant Amis / Paramètres | bouton de 40 px, `--gf-surface`, filet 1 px, montant en monospace 15 gras ; clic : onglet Caisses |
+| multiplicateur | au-dessus de « MODES DE JEU » | 420 px au plus, liseré gauche 4 px `--gf-accent`, valeur monospace 20, barre de 6 px en `--gf-accent` jusqu'au prochain palier, temps de jeu et temps restant en monospace 10 |
+
+## Caisse
+
+Carte de caisse (onglet Caisses) : liseré supérieur de 4 px à la couleur de la
+caisse (donnée : gris, bleu, jaune), nom en capitales, prix en monospace,
+liste des armes avec un filet gauche à la couleur de leur rareté (commun gris
+`#8d9a91`, rare `#5ab8ff`, épique `#a98bff`, légendaire `#f5d63d`) et le
+pourcentage de chance. Le bouton OUVRIR est un bouton d'action (parallélogramme,
+accent). L'ouverture fait défiler une seule fois une bande de tuiles qui
+ralentit jusqu'à l'arme tirée par le serveur ; la tuile gagnée prend le halo
+d'accent. Aucune boucle, aucun clignotement.
+
 ## Barre de touches
 
 Rappel des commandes, en bas d'un écran.
