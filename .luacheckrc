@@ -45,6 +45,8 @@ globals = {
   -- Classement et amis du lobby (gf_stats/social.lua) et aides partagées de gf_stats.
   "GFSocial",
   "GFStats",
+  -- Règles des trèfles (gf_stats/economie.lua) : gains, multiplicateur, caisses.
+  "GFEconomie",
   -- Modules partagés de la passerelle de test NUI (gf_testbridge).
   "GfTestbridge",
   "GfTestbridgeGuard",

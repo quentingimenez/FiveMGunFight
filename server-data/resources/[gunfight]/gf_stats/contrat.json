@@ -4,7 +4,11 @@
     "GetPlayerStats"
   ],
   "consomme": [
-    "gf_db:Pret"
+    "gf_core:GetWeaponCatalog",
+    "gf_core:IsAdmin",
+    "gf_core:Notify",
+    "gf_db:Pret",
+    "gf_inventory:GiveWeaponToLocker"
   ],
   "emet": [],
   "ecoute": [
@@ -22,5 +26,8 @@
     ],
     "optionnelles": []
   },
-  "dette": []
+  "dette": [
+    "dependance-cachee:gf_core",
+    "dependance-cachee:gf_inventory"
+  ]
 }

@@ -24,11 +24,9 @@
       id: 'crates',
       label: 'CAISSES',
       icon: 'spark',
-      ariaLabel: 'Caisses — bientôt disponible',
-      title: 'Caisses',
-      description: 'Bientôt, ouvre des caisses avec tes trèfles, gagnés en remportant des parties et en éliminant des joueurs, pour obtenir des armes et des voitures.',
-      art: 'weapon',
-      detail: 'TRÈFLES · ARMES · VOITURES'
+      ariaLabel: 'Caisses : armes à gagner avec tes trèfles',
+      action: 'hub',
+      hub: 'crates'
     },
     {
       id: 'shop',

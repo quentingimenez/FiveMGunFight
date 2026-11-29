@@ -184,7 +184,7 @@ modifiées, démarrées avant nos ressources.
 | `gf_attack` | mode Attaque de zone : deux équipes, manches en 3 phases (choix des armes, placement, combat), voitures, spectateur sur les alliés | `config.lua`, `server.lua`, `client.lua` |
 | `gf_redzone` | mode Redzone : zone libre, prise de véhicule, podium | `config.lua`, `server.lua`, `client.lua` |
 | `gf_audit` | audit passif : soins et touches mortelles incohérents journalisés comme anomalies, sans sanction | `config.lua`, `audit.lua`, `server.lua` (+ `@gf_core/validation.lua`) ; dépend de `gf_core` |
-| `gf_stats` | statistiques persistantes (MariaDB via `oxmysql`), export `GetPlayerStats` ; classement par victoires en attaque de zone et liste d'amis du lobby | `server.lua`, `social.lua` |
+| `gf_stats` | statistiques persistantes (MariaDB via `oxmysql`), export `GetPlayerStats` ; classement par victoires en attaque de zone et liste d'amis du lobby ; trèfles (monnaie du jeu, multiplicateur selon le temps de jeu, caisses) | `server.lua`, `social.lua`, `economie.lua` (règles pures), `trefles.lua` |
 | `gf_menu` | menu pause NUI (Échap) remplaçant le frontend natif : profil, règlement, Discord, déconnexion | `html/` (page `ui_page`), `config.lua`, `menu_state.lua`, `server.lua`, `client.lua` ; dépend de `gf_core` et `gf_stats` |
 | `gf_admin` | panneau d'administration : joueurs, parties, outils ; ouverture par F10 ou depuis le menu Échap, données via `gf_admin:requestData`, actions réussies journalisées dans `gf_admin_log` | `html/` (page `ui_page`), `commands.lua` (liste blanche des commandes, partagé), `@oxmysql/lib/MySQL.lua`, `audit.lua` (`LogAction`), `server.lua`, `client.lua` ; dépend de `gf_core`, `gf_db` et `oxmysql` |
 | `gf_screen` | écran en direct des joueurs pour les admins (`screen <id>`) : images JPEG transmises à l'admin qui regarde, cible non prévenue | `config.lua` (partagé), `server.lua`, `client.lua`, `html/` (page `ui_page`) ; dépend de `gf_core` et `gf_admin` |
@@ -278,7 +278,9 @@ table `gf_stats_players`. La table `gf_admin_log` (migration `0005`) reçoit le
 journal des actions d'administration réussies, écrit de façon asynchrone par
 `gf_admin` via `oxmysql` lorsque `gf_db` est démarrée et prête. La migration
 `0006` ajoute `attack_wins` (classement du lobby) à `gf_stats_players` et la
-table `gf_friends` (amis, par identifiant). Les tables
+table `gf_friends` (amis, par identifiant). La migration `0007` crée
+`gf_trefles` (solde de trèfles par identifiant) et `gf_crate_openings`
+(journal des caisses ouvertes). Les tables
 sont créées et mises à jour par les migrations de `gf_db` au démarrage de
 FXServer, même sur une base existante ; `gf_schema_version` y enregistre la
 version et la somme de chaque migration appliquée. La chaîne
