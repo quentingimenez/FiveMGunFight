@@ -1,0 +1,95 @@
+-- =============================================================================
+--  gf_lobby - ONGLETS DU LOBBY (client)
+--  Relaie entre la page du lobby (html/js/hub.js) et les ressources :
+--    - Inventaire > Armes : casier de gf_inventory (armes possédées, emplacements),
+--      photos de gf_thumbs ;
+--    - Leaderboard, Amis : gf_stats (social.lua).
+--  Messages vers la page : hubLocker, hubLeaderboard, hubFriends, hubSearch, hubError.
+-- =============================================================================
+
+local lockerOuvert = false -- la page attend le casier (onglet Armes affiché)
+
+-- Familles de coloris du menu Échap (gf_menu/html/data/coloris.json, déclaré
+-- dans ses files) : lues ici, car la page ne peut pas les charger elle-même.
+local coloris = nil
+local function lireColoris()
+    if coloris then return coloris end
+    local ok, data = pcall(function() return json.decode(LoadResourceFile('gf_menu', 'html/data/coloris.json') or '') end)
+    coloris = ok and type(data) == 'table' and data or {}
+    return coloris
+end
+
+local function repondre(cb, donnees)
+    if type(cb) == 'function' then cb(donnees or { ok = true }) end
+end
+
+-- Casier : la page le demande, gf_inventory répond par gf_inventory:locker
+-- (aussi reçu par gf_menu ; seule la page du lobby en attente le transmet).
+RegisterNUICallback('hubLocker', function(_, cb)
+    lockerOuvert = true
+    TriggerServerEvent('gf_inventory:requestLocker')
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubLockerClosed', function(_, cb)
+    lockerOuvert = false
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubEquip', function(data, cb)
+    if type(data) == 'table' and (data.slot == 1 or data.slot == 2) and type(data.id) == 'string' then
+        TriggerServerEvent('gf_inventory:equip', data.slot, data.id)
+    end
+    repondre(cb)
+end)
+
+RegisterNetEvent('gf_inventory:locker', function(data)
+    if not lockerOuvert or type(data) ~= 'table' then return end
+    CreateThread(function()
+        local noms = {}
+        for _, weapon in ipairs(type(data.weapons) == 'table' and data.weapons or {}) do
+            if type(weapon) == 'table' and type(weapon.name) == 'string' then noms[#noms + 1] = weapon.name end
+        end
+        local photos = {}
+        if GetResourceState('gf_thumbs') == 'started' then
+            local ok, resultat = pcall(function() return exports.gf_thumbs:Get('weapons', noms) end)
+            if ok and type(resultat) == 'table' then photos = resultat end
+        end
+        if lockerOuvert then SendNUIMessage({ type = 'hubLocker', data = { locker = data, photos = photos, coloris = lireColoris() } }) end
+    end)
+end)
+
+-- Classement et amis : gf_stats répond par gf_stats:hub (type, données).
+RegisterNUICallback('hubLeaderboard', function(_, cb)
+    TriggerServerEvent('gf_stats:leaderboard')
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubFriends', function(_, cb)
+    TriggerServerEvent('gf_stats:friends')
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubSearch', function(data, cb)
+    local texte = type(data) == 'table' and type(data.query) == 'string' and data.query:sub(1, 32) or ''
+    TriggerServerEvent('gf_stats:search', texte)
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubAddFriend', function(data, cb)
+    local id = type(data) == 'table' and tonumber(data.id)
+    if id then TriggerServerEvent('gf_stats:addFriend', id) end
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubRemoveFriend', function(data, cb)
+    local index = type(data) == 'table' and tonumber(data.index)
+    if index then TriggerServerEvent('gf_stats:removeFriend', index) end
+    repondre(cb)
+end)
+
+local TYPES = { leaderboard = 'hubLeaderboard', friends = 'hubFriends', search = 'hubSearch', error = 'hubError' }
+RegisterNetEvent('gf_stats:hub', function(kind, donnees)
+    local cible = TYPES[kind]
+    if cible then SendNUIMessage({ type = cible, data = donnees }) end
+end)

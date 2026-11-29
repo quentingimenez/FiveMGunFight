@@ -1,6 +1,7 @@
-/* Onglets de personnalisation du lobby.
-   ARMES ouvre la modale « bientôt disponible » ; PERSONNAGE ouvre l'éditeur
-   complet (Creator.openEdit). ES5 strict, chargé après app.js. */
+/* Onglets du haut du lobby. INVENTAIRE et LEADERBOARD ouvrent les écrans de
+   hub.js ; CAISSES, BOUTIQUE et PASS DE COMBAT la modale « bientôt disponible ».
+   Le personnage s'édite depuis Inventaire > Personnage (Creator.openEdit).
+   ES5 strict, chargé après app.js. */
 (function () {
   'use strict';
 
@@ -12,21 +13,50 @@
 
   var TABS = [
     {
-      id: 'weapons',
-      label: 'ARMES',
+      id: 'inventory',
+      label: 'INVENTAIRE',
       icon: 'weapon',
-      ariaLabel: 'Personnalisation des armes — bientôt disponible',
-      title: 'Personnalisation des armes',
-      description: 'Bientôt, personnalise chaque arme : skins, teintes, accessoires et marqueurs pour composer un style qui te ressemble avant chaque déploiement.',
-      art: 'weapon',
-      detail: 'SKINS · ACCESSOIRES · FINITIONS'
+      ariaLabel: 'Inventaire : armes, voitures et personnage',
+      action: 'hub',
+      hub: 'inventory'
     },
     {
-      id: 'character',
-      label: 'PERSONNAGE',
+      id: 'crates',
+      label: 'CAISSES',
       icon: 'spark',
-      ariaLabel: 'Personnalisation du personnage',
-      action: 'creator',
+      ariaLabel: 'Caisses — bientôt disponible',
+      title: 'Caisses',
+      description: 'Bientôt, ouvre des caisses avec tes trèfles, gagnés en remportant des parties et en éliminant des joueurs, pour obtenir des armes et des voitures.',
+      art: 'weapon',
+      detail: 'TRÈFLES · ARMES · VOITURES'
+    },
+    {
+      id: 'shop',
+      label: 'BOUTIQUE',
+      icon: 'crown',
+      ariaLabel: 'Boutique — bientôt disponible',
+      title: 'Boutique',
+      description: 'Bientôt, des packs d’armes exclusifs achetables avec des coins, disponibles sur la boutique Tebex du serveur.',
+      art: 'weapon',
+      detail: 'COINS · PACKS EXCLUSIFS'
+    },
+    {
+      id: 'pass',
+      label: 'PASS DE COMBAT',
+      icon: 'target',
+      ariaLabel: 'Pass de combat — bientôt disponible',
+      title: 'Pass de combat',
+      description: 'Bientôt, 75 paliers à débloquer grâce à des quêtes qui changent chaque jour, avec une version gratuite et une version premium plus généreuse.',
+      art: 'weapon',
+      detail: '75 PALIERS · QUÊTES DU JOUR · GRATUIT / PREMIUM'
+    },
+    {
+      id: 'leaderboard',
+      label: 'LEADERBOARD',
+      icon: 'users',
+      ariaLabel: 'Classement des joueurs par victoires en attaque de zone',
+      action: 'hub',
+      hub: 'leaderboard'
     }
   ];
 
@@ -191,6 +221,14 @@
     button.setAttribute('aria-label', config.ariaLabel);
     button.appendChild(icon(config.icon, 'cust-tab-icon'));
     button.appendChild(el('span', 'cust-tab-label', config.label));
+
+    if (config.action === 'hub') {
+      button.classList.add('cust-tab-live');
+      button.addEventListener('click', function () {
+        if (window.Hub && typeof window.Hub.open === 'function') window.Hub.open(config.hub);
+      });
+      return button;
+    }
 
     if (config.action === 'creator') {
       button.classList.add('cust-tab-live');

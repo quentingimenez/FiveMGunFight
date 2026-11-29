@@ -1,0 +1,396 @@
+/* Écrans des onglets du lobby, dans une grande fenêtre au-dessus du lobby :
+   - INVENTAIRE : ARMES (casier de gf_inventory : emplacements, recherche,
+     catégories, coloris groupés : choix de la couleur puis de l'emplacement), VOITURES, PERSONNAGE ;
+   - LEADERBOARD : victoires en attaque de zone ;
+   - AMIS et PARAMÈTRES : icônes en haut à droite.
+   Données par hub.lua (callbacks hub*, messages hub*). ES5 strict, après app.js. */
+(function () {
+  'use strict';
+
+  var Lobby = window.Lobby;
+  if (!Lobby || typeof Lobby.el !== 'function') return;
+  var el = Lobby.el;
+
+  var GEAR = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.8 7.8 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.8 7.8 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4-2-1.6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  var ORDER = ['Fusil d\'assaut', 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision', 'Spéciale'];
+  var HEX = /^#[0-9a-f]{6}$/i;
+  var TITLES = { inventory: 'INVENTAIRE', leaderboard: 'LEADERBOARD', friends: 'AMIS', settings: 'PARAMÈTRES' };
+
+  var root = null;
+  var titleNode = null;
+  var tabsNode = null;
+  var body = null;
+  var view = null;
+  var invTab = 'weapons';
+  var locker = null;
+  var photos = {};
+  var coloris = {};
+  var chosen = {};
+  var filter = { text: '', category: '' };
+  var searchTimer = null;
+
+  function norm(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  }
+
+  function iconNode(name) {
+    if (name === 'gear') {
+      var span = el('span', 'hub-icon');
+      span.innerHTML = GEAR; // constante locale, jamais de donnée reçue
+      return span;
+    }
+    return Lobby.icon(name, 'hub-icon');
+  }
+
+  function button(className, text, onClick) {
+    var b = el('button', className, text);
+    b.type = 'button';
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function empty(text) {
+    return el('p', 'hub-empty', text);
+  }
+
+  // ------------------------------------------------------------ fenêtre
+  function build() {
+    if (root) return;
+    var host = document.querySelector('#lobby-chrome') || document.body;
+    root = el('div', 'hub-backdrop hidden');
+    var panel = el('div', 'hub-panel');
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    var head = el('div', 'hub-head');
+    titleNode = el('h2', 'hub-title', '');
+    head.appendChild(titleNode);
+    var close = button('icon-btn hub-close', '', closeHub);
+    close.setAttribute('aria-label', 'Fermer');
+    close.appendChild(Lobby.icon('close'));
+    head.appendChild(close);
+    panel.appendChild(head);
+    tabsNode = el('div', 'hub-tabs');
+    panel.appendChild(tabsNode);
+    body = el('div', 'hub-body');
+    panel.appendChild(body);
+    root.appendChild(panel);
+    root.addEventListener('mousedown', function (event) { if (event.target === root) closeHub(); });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && root && !root.classList.contains('hidden')) {
+        event.preventDefault();
+        closeHub();
+      }
+    });
+    host.appendChild(root);
+  }
+
+  function open(name) {
+    if (!TITLES[name]) return;
+    build();
+    view = name;
+    titleNode.textContent = TITLES[name];
+    root.classList.remove('hidden');
+    if (name === 'inventory') showInventory(invTab);
+    else if (name === 'leaderboard') showLeaderboard();
+    else if (name === 'friends') showFriends();
+    else showSettings();
+  }
+
+  function closeHub() {
+    if (!root || root.classList.contains('hidden')) return;
+    root.classList.add('hidden');
+    if (view === 'inventory' && invTab === 'weapons') Lobby.send('hubLockerClosed');
+    view = null;
+  }
+
+  function setTabs(list, active, onPick) {
+    tabsNode.replaceChildren();
+    tabsNode.classList.toggle('hidden', !list.length);
+    list.forEach(function (tab) {
+      var b = button('hub-tab' + (tab.id === active ? ' is-active' : ''), tab.label, function () { onPick(tab.id); });
+      tabsNode.appendChild(b);
+    });
+  }
+
+  // ------------------------------------------------------------ inventaire
+  var INV_TABS = [{ id: 'weapons', label: 'ARMES' }, { id: 'vehicles', label: 'VOITURES' }, { id: 'character', label: 'PERSONNAGE' }];
+
+  function showInventory(tab) {
+    if (invTab === 'weapons' && tab !== 'weapons') Lobby.send('hubLockerClosed');
+    invTab = tab;
+    setTabs(INV_TABS, tab, showInventory);
+    body.replaceChildren();
+    if (tab === 'weapons') {
+      body.appendChild(empty('Chargement de tes armes…'));
+      Lobby.send('hubLocker');
+    } else if (tab === 'vehicles') {
+      body.appendChild(empty('Tu n’as pas encore de voiture. Elles se gagneront dans les caisses.'));
+    } else {
+      body.appendChild(el('p', 'hub-text', 'Modifie le visage, la coiffure, la tenue et les accessoires de ton personnage.'));
+      body.appendChild(button('btn primary', 'MODIFIER MON PERSONNAGE', function () {
+        closeHub();
+        if (window.Creator && typeof window.Creator.openEdit === 'function') window.Creator.openEdit();
+      }));
+    }
+  }
+
+  function families(weapons) {
+    var groups = [];
+    var byFamily = {};
+    weapons.forEach(function (weapon) {
+      var entry = coloris[weapon.name];
+      var fam = entry && typeof entry.famille === 'string' && HEX.test(entry.couleur) ? entry.famille : null;
+      if (fam && byFamily[fam]) { byFamily[fam].members.push(weapon); return; }
+      var group = { family: fam, members: [weapon] };
+      if (fam) byFamily[fam] = group;
+      groups.push(group);
+    });
+    return groups;
+  }
+
+  function weaponCard(group, weapon, slots) {
+    var card = el('div', 'hub-card');
+    if (photos[weapon.name]) {
+      var img = el('img', 'hub-photo');
+      img.src = photos[weapon.name];
+      img.alt = '';
+      card.appendChild(img);
+    } else {
+      card.appendChild(el('div', 'hub-photo hub-placeholder', 'ARME'));
+    }
+    card.appendChild(el('strong', 'hub-card-name', weapon.label || weapon.name));
+    card.appendChild(el('span', 'hub-card-meta', weapon.category || ''));
+    if (group.members.length > 1) {
+      var row = el('div', 'hub-swatches');
+      group.members.forEach(function (other) {
+        var dot = button('hub-swatch' + (other === weapon ? ' is-active' : ''), '', function () {
+          chosen[group.family] = other.name;
+          renderWeapons();
+        });
+        dot.style.backgroundColor = coloris[other.name].couleur;
+        dot.title = other.label || other.name;
+        dot.setAttribute('aria-label', 'Coloris ' + dot.title);
+        row.appendChild(dot);
+      });
+      card.appendChild(row);
+    }
+    var actions = el('div', 'hub-card-actions');
+    [1, 2].forEach(function (slot) {
+      var on = slots[slot] === weapon.id;
+      var other = slot === 1 ? 2 : 1;
+      // Une seule couleur d'une même arme à la fois (refusé aussi par gf_inventory).
+      var taken = !on && group.members.some(function (w) { return w !== weapon && w.id === slots[other]; });
+      var label = on ? 'ÉQUIPÉE ' + slot : taken ? 'DÉJÀ EN ' + other : 'EMPLACEMENT ' + slot;
+      var b = button('btn small' + (on ? ' primary' : ' ghost'), label, function () {
+        Lobby.send('hubEquip', { slot: slot, id: weapon.id });
+      });
+      b.disabled = on || taken;
+      if (taken) b.title = 'Cette arme est déjà équipée dans une autre couleur en emplacement ' + other + '.';
+      actions.appendChild(b);
+    });
+    card.appendChild(actions);
+    return card;
+  }
+
+  function renderWeapons() {
+    if (view !== 'inventory' || invTab !== 'weapons' || !locker) return;
+    var scroll = body.scrollTop;
+    var weapons = Array.isArray(locker.weapons) ? locker.weapons : [];
+    var slots = { 1: locker.slot1, 2: locker.slot2 };
+    var groups = families(weapons);
+    var counts = { '': groups.length };
+    var cats = [];
+    groups.forEach(function (g) {
+      var c = g.members[0].category || 'Autre';
+      if (!(c in counts)) { counts[c] = 0; cats.push(c); }
+      counts[c] += 1;
+    });
+    if (!(filter.category in counts)) filter.category = '';
+    cats.sort(function (a, b) {
+      var ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+    });
+
+    body.replaceChildren();
+    var bar = el('div', 'hub-toolbar');
+    var search = el('input', 'hub-search');
+    search.type = 'search';
+    search.placeholder = 'Rechercher une arme…';
+    search.value = filter.text;
+    search.addEventListener('input', function () { filter.text = search.value; renderWeapons(); refocus(); });
+    bar.appendChild(search);
+    var chips = el('div', 'hub-chips');
+    [''].concat(cats).forEach(function (c) {
+      chips.appendChild(button('hub-chip' + (c === filter.category ? ' is-active' : ''), (c || 'Toutes') + ' (' + counts[c] + ')', function () {
+        filter.category = c;
+        renderWeapons();
+      }));
+    });
+    bar.appendChild(chips);
+    body.appendChild(bar);
+
+    var grid = el('div', 'hub-grid');
+    var query = norm(filter.text).trim();
+    groups.forEach(function (group) {
+      if (filter.category && (group.members[0].category || 'Autre') !== filter.category) return;
+      var matches = group.members.filter(function (w) { return !query || norm(w.label || w.name).indexOf(query) >= 0; });
+      if (!matches.length) return;
+      var names = group.members.map(function (w) { return w.name; });
+      var shown = group.members[names.indexOf(chosen[group.family])] ||
+        group.members.find(function (w) { return w.id === slots[1] || w.id === slots[2]; }) || group.members[0];
+      if (query && matches.indexOf(shown) < 0) shown = matches[0];
+      grid.appendChild(weaponCard(group, shown, slots));
+    });
+    if (!weapons.length) body.appendChild(empty('Tu n’as encore aucune arme.'));
+    else if (!grid.children.length) body.appendChild(empty('Aucune arme ne correspond.'));
+    else body.appendChild(grid);
+    body.scrollTop = scroll;
+
+    function refocus() {
+      var input = body.querySelector('.hub-search');
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+  }
+
+  Lobby.on('hubLocker', function (payload) {
+    locker = payload && payload.locker || null;
+    // Familles de coloris du menu Échap (scripts/coloris_armes.py), lues par hub.lua.
+    if (payload && payload.coloris && typeof payload.coloris === 'object') coloris = payload.coloris;
+    if (payload && payload.photos) {
+      Object.keys(payload.photos).forEach(function (k) { photos[k] = payload.photos[k]; });
+    }
+    renderWeapons();
+  });
+
+  // ------------------------------------------------------------ classement
+  function showLeaderboard() {
+    setTabs([], null, null);
+    body.replaceChildren(empty('Chargement du classement…'));
+    Lobby.send('hubLeaderboard');
+  }
+
+  Lobby.on('hubLeaderboard', function (payload) {
+    if (view !== 'leaderboard') return;
+    body.replaceChildren();
+    var me = payload && payload.me;
+    if (me && me.rank) {
+      body.appendChild(el('p', 'hub-text', 'Ton rang : ' + me.rank + ' — ' + me.attackWins + ' victoire(s) en attaque de zone'));
+    }
+    var top = Array.isArray(payload && payload.top) ? payload.top : [];
+    if (!top.length) { body.appendChild(empty('Aucune partie jouée pour l’instant.')); return; }
+    var table = el('table', 'hub-table');
+    var head = el('tr');
+    ['#', 'JOUEUR', 'VICTOIRES ATTAQUE', 'VICTOIRES', 'KILLS'].forEach(function (t) { head.appendChild(el('th', '', t)); });
+    var thead = el('thead');
+    thead.appendChild(head);
+    table.appendChild(thead);
+    var tbody = el('tbody');
+    top.forEach(function (row) {
+      var tr = el('tr', row.rank <= 3 ? 'hub-podium hub-podium-' + row.rank : '');
+      [row.rank, row.name, row.attackWins, row.wins, row.kills].forEach(function (v) { tr.appendChild(el('td', '', String(v))); });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    body.appendChild(table);
+  });
+
+  // ------------------------------------------------------------ amis
+  var friendsList = [];
+  var results = [];
+
+  function showFriends() {
+    setTabs([], null, null);
+    friendsList = [];
+    results = [];
+    renderFriends('');
+    Lobby.send('hubFriends');
+    Lobby.send('hubSearch', { query: '' });
+  }
+
+  function renderFriends(query) {
+    if (view !== 'friends') return;
+    var input = body.querySelector('.hub-search');
+    var focused = input && document.activeElement === input;
+    var text = input ? input.value : query;
+    body.replaceChildren();
+    var search = el('input', 'hub-search');
+    search.type = 'search';
+    search.placeholder = 'Rechercher un joueur connecté…';
+    search.value = text;
+    search.addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { Lobby.send('hubSearch', { query: search.value }); }, 250);
+    });
+    body.appendChild(search);
+
+    body.appendChild(el('p', 'hub-section', 'JOUEURS CONNECTÉS'));
+    if (!results.length) body.appendChild(empty('Aucun joueur trouvé.'));
+    results.forEach(function (player) {
+      var row = el('div', 'hub-row');
+      row.appendChild(el('span', 'hub-row-name', player.name));
+      var add = button('btn small' + (player.friend ? ' ghost' : ' primary'), player.friend ? 'AMI' : 'AJOUTER', function () {
+        Lobby.send('hubAddFriend', { id: player.id });
+      });
+      add.disabled = player.friend === true;
+      row.appendChild(add);
+      body.appendChild(row);
+    });
+
+    body.appendChild(el('p', 'hub-section', 'MES AMIS (' + friendsList.length + ')'));
+    if (!friendsList.length) body.appendChild(empty('Ajoute des joueurs pour les retrouver ici.'));
+    friendsList.forEach(function (friend, index) {
+      var row = el('div', 'hub-row');
+      var dot = el('span', 'hub-dot' + (friend.online ? ' is-online' : ''));
+      dot.title = friend.online ? 'En ligne' : 'Hors ligne';
+      row.appendChild(dot);
+      row.appendChild(el('span', 'hub-row-name', friend.name));
+      row.appendChild(button('btn small ghost', 'RETIRER', function () {
+        Lobby.send('hubRemoveFriend', { index: index + 1 });
+      }));
+      body.appendChild(row);
+    });
+    if (focused) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+  }
+
+  Lobby.on('hubFriends', function (payload) {
+    friendsList = Array.isArray(payload) ? payload : [];
+    Lobby.send('hubSearch', { query: (body && body.querySelector('.hub-search') || {}).value || '' });
+    renderFriends('');
+  });
+
+  Lobby.on('hubSearch', function (payload) {
+    results = Array.isArray(payload) ? payload : [];
+    renderFriends('');
+  });
+
+  Lobby.on('hubError', function (payload) {
+    if (typeof payload === 'string' && payload) Lobby.toast(payload, 'error');
+  });
+
+  // ------------------------------------------------------------ paramètres
+  function showSettings() {
+    setTabs([], null, null);
+    body.replaceChildren(empty('Bientôt : sensibilité, son, affichage et commandes.'));
+  }
+
+  // ------------------------------------------------------------ icônes du haut
+  function mountIcons() {
+    var bar = document.querySelector('#topbar');
+    var status = document.querySelector('#topbar-status');
+    if (!bar || document.querySelector('.hub-topicons')) return;
+    var group = el('div', 'hub-topicons');
+    [{ id: 'friends', icon: 'users', label: 'Amis' }, { id: 'settings', icon: 'gear', label: 'Paramètres' }].forEach(function (item) {
+      var b = button('icon-btn hub-topicon', '', function () { open(item.id); });
+      b.setAttribute('aria-label', item.label);
+      b.title = item.label;
+      b.appendChild(iconNode(item.icon));
+      group.appendChild(b);
+    });
+    bar.insertBefore(group, status ? status.nextSibling : null);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountIcons);
+  else mountIcons();
+
+  window.Hub = { open: open, close: closeHub };
+})();

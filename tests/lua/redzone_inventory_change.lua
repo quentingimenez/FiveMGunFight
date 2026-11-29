@@ -29,6 +29,7 @@ local env = setmetatable({
     TriggerEvent = function(name) emitted[#emitted + 1] = name end,
 }, { __index = _G })
 setmetatable(env.exports, { __call = function() end })
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/coloris.lua', 't', env))()
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/server.lua', 't', env))()
 local equip = assert(handlers['gf_inventory:equip'])
 equip(1, 'new')
