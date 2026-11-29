@@ -49,6 +49,7 @@ ADR = (
     "0002-fxserver-epingle",
     "0003-methode-de-developpement",
     "0004-architecture-cible",
+    "0005-charte-graphique-nui",
 )
 
 MOTIFS_SECRETS_CONNUS = (

@@ -77,3 +77,4 @@ mots.
 | [0002](0002-fxserver-epingle.md) | FXServer épinglé par URL et SHA256 | accepté et appliqué |
 | [0003](0003-methode-de-developpement.md) | méthode de développement en phases et portes | accepté |
 | [0004](0004-architecture-cible.md) | couches, propriétaires et frontières entre ressources | accepté |
+| [0005](0005-charte-graphique-nui.md) | charte graphique des interfaces NUI | accepté |

@@ -25,6 +25,7 @@ décrivent le fonctionnement interne et l'exploitation.
 | [`contrats.md`](contrats.md) | tu cherches qui fournit, appelle, émet ou écoute quoi entre les ressources (généré par `python scripts/contrats.py --doc`) |
 | [`lobby.md`](lobby.md) | tu travailles sur le lobby, l'escouade ou la création de personnage |
 | [`menu-pause.md`](menu-pause.md) | tu travailles sur le menu pause (Échap), sa page NUI ou son protocole |
+| [`front-end/README.md`](front-end/README.md) | tu touches à une page NUI : charte graphique, composants, écrans de référence et ordre de migration |
 | [`panneau-admin.md`](panneau-admin.md) | tu travailles sur le panneau admin (F10) ou ses actions |
 | [`killcam.md`](killcam.md) | tu travailles sur la killcam |
 | [`equilibrage-armes.md`](equilibrage-armes.md) | tu touches aux dégâts ou à l'équilibre des armes |
@@ -64,6 +65,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0002-fxserver-epingle.md`](adr/0002-fxserver-epingle.md) | FXServer épinglé par URL et SHA256 |
 | [`adr/0003-methode-de-developpement.md`](adr/0003-methode-de-developpement.md) | méthode de développement en phases et portes |
 | [`adr/0004-architecture-cible.md`](adr/0004-architecture-cible.md) | couches, propriétaires et frontières entre ressources |
+| [`adr/0005-charte-graphique-nui.md`](adr/0005-charte-graphique-nui.md) | charte graphique des interfaces NUI |
 
 ## Règles en une ligne
 
