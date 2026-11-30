@@ -679,6 +679,23 @@ Config.Stage = {
   de l'écran (`GFLobbyBackdrop.floorScreenY`). Décaler seulement la caméra ne déplace pas le ped à
   l'écran : il reste au centre tant que le regard le vise.
 
+### Profil Cfx.re
+
+À l'arrivée d'un joueur, `cfx_serveur.lua` lit son identifiant `fivem:` (son
+compte Cfx.re, qui est aussi son compte du forum) et demande sa carte publique
+au forum : `https://forum.cfx.re/user-cards.json?user_ids=…`, une requête pour
+les arrivées des 1,5 s suivantes, cache de 6 h, nouvel essai 5 min après un
+échec. `cfx.lua` (module pur, `tests/lua/lobby_cfx_test.lua`) n'en garde que
+des valeurs vérifiées : photo (`avatar_template` du forum, taille 120), pseudo,
+date d'inscription et titre.
+
+- La photo remplace l'initiale dans le profil du lobby, l'escouade, la liste
+  d'invitation (`html/js/avatar.js`) et la carte de profil du menu Échap
+  (`gf_lobby:GetCfxProfile`, lu par `gf_menu`). Le profil du lobby affiche aussi
+  « Cfx.re · pseudo · depuis AAAA · titre ».
+- Seules les URL du forum Cfx.re sont affichées ; une photo qui ne charge pas,
+  un joueur sans compte Cfx.re lié ou un forum injoignable laissent l'initiale.
+
 ### Fond de scène
 
 Une image CSS ne convient pas : la NUI est dessinée par-dessus le rendu du jeu

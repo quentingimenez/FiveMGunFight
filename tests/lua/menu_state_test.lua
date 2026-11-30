@@ -177,8 +177,12 @@ check('buildState : état complet', function()
         online = 17,
         maxPlayers = 48,
         stats = { kills = 4, deaths = 23, matches = 30, wins = 12, memberSince = '2024-01-02' },
+        avatar = 'https://forum.cfx.re/user_avatar/forum.cfx.re/root/120/1292_2.png',
     }
     local state = GFMenuState.buildState(ctx)
+    equal(ctx.avatar, state.me.avatar, 'me.avatar : photo Cfx.re transmise')
+    equal(nil, GFMenuState.buildState({ avatar = 'https://exemple.com/a.png' }).me.avatar,
+        'me.avatar : autre site refusé')
     equal('1.2.3', state.build, 'build')
     equal(Config.ServerName, state.server.name, 'server.name')
     equal(17, state.online, 'online')

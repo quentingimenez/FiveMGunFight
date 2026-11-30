@@ -92,12 +92,9 @@
 
   function memberCard(member, isLeader, isSelf, canKick) {
     var row = el('div', 'squad-member' + (isSelf ? ' is-self' : ''));
-    var avatar = el('div', 'squad-avatar', firstName(member.displayName || member.name));
-    avatar.setAttribute('aria-hidden', 'true');
     var id = Number(member.id) || 0;
-    var hue = (id * 47 + 18) % 360;
-    avatar.style.setProperty('--avatar-hue', String(hue));
-    row.appendChild(avatar);
+    row.appendChild(window.GFAvatar.creer('squad-avatar', firstName(member.displayName || member.name),
+      (id * 47 + 18) % 360, member.avatar));
 
     var identity = el('div', 'squad-member-identity');
     var nameLine = el('div', 'squad-member-name');
@@ -274,11 +271,9 @@
       found += 1;
 
       var row = el('div', 'invite-player');
-      var avatar = el('div', 'invite-player-avatar', firstName(name));
-      avatar.setAttribute('aria-hidden', 'true');
       var pid = Number(player && player.id) || 0;
-      avatar.style.setProperty('--avatar-hue', String((pid * 47 + 18) % 360));
-      row.appendChild(avatar);
+      row.appendChild(window.GFAvatar.creer('invite-player-avatar', firstName(name),
+        (pid * 47 + 18) % 360, player && player.avatar));
 
       var info = el('div', 'invite-player-info');
       info.appendChild(el('p', 'invite-player-name', name));

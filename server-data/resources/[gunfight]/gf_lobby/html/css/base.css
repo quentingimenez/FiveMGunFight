@@ -1448,3 +1448,31 @@ body {
 .fx-scan {
   opacity: 0.04;
 }
+
+/* Photo de profil Cfx.re (html/js/avatar.js) : elle recouvre l'initiale,
+   qui reste dessous et réapparaît si la photo ne charge pas. */
+.has-photo {
+  position: relative;
+  overflow: hidden;
+  color: transparent;
+}
+
+.avatar-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-cfx {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--gf-text-3);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
