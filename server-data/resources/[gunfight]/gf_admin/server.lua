@@ -101,6 +101,46 @@ RegisterNetEvent('gf_admin:requestData', function()
     TriggerClientEvent('gf_admin:data', src, { players = players, weapons = weapons })
 end)
 
+-- ------------------------------------------------------------------ Don d'arme
+-- Bouton DONNER ARME du panneau : événement serveur (la commande `give` tapée
+-- côté client n'arrivait pas toujours) et résultat renvoyé au panneau. Le
+-- casier (gf_inventory) débloque l'arme et tous les coloris de sa famille.
+local MESSAGES_DON = {
+    already = '%s possède déjà %s (tous les coloris).',
+    offline = 'Joueur introuvable.',
+    unknown = 'Arme inconnue.',
+    unavailable = 'Inventaire indisponible. Réessaie dans un instant.',
+}
+
+RegisterNetEvent('gf_admin:give', function(cible, arme)
+    local src = source
+    if not estAdmin(src) then return end
+    local function repondre(ok, message)
+        TriggerClientEvent('gf_admin:giveResult', src, { ok = ok, message = message })
+    end
+    cible = tonumber(cible)
+    local nom = cible and GetPlayerName(cible)
+    if not nom then return repondre(false, MESSAGES_DON.offline) end
+    local choisie
+    local okCatalogue, catalogue = pcall(function() return core:GetWeaponCatalog() end)
+    for _, item in ipairs(okCatalogue and type(catalogue) == 'table' and catalogue or {}) do
+        if item.id == arme then choisie = item break end
+    end
+    if not choisie then return repondre(false, MESSAGES_DON.unknown) end
+    if GetResourceState('gf_inventory') ~= 'started' then return repondre(false, MESSAGES_DON.unavailable) end
+    local okDon, donne, statut = pcall(function()
+        return exports.gf_inventory:GiveWeaponToLocker(cible, choisie.id, 'admin')
+    end)
+    if not okDon then statut = 'unavailable' end
+    if okDon and donne and statut == 'granted' then
+        repondre(true, ('%s ajoutée au casier de %s, avec tous ses coloris.'):format(choisie.label, nom))
+        core:Notify(cible, ('%s ajoutée à ton casier par un administrateur.'):format(choisie.label))
+        pcall(function() exports.gf_admin:LogAction(src, 'give', cible, 'arme=' .. choisie.id) end)
+        return
+    end
+    repondre(false, (MESSAGES_DON[statut] or MESSAGES_DON.unavailable):format(nom, choisie.label))
+end)
+
 -- ------------------------------------------------------------------ Commandes
 -- kick <id> [raison...]
 RegisterCommand('kick', function(src, args)

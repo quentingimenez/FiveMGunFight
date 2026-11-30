@@ -75,6 +75,12 @@ end)
 -- Refus serveur : la page reste fermée, le serveur a déjà prévenu le joueur.
 RegisterNetEvent('gf_admin:denied', function() end)
 
+-- Résultat du don d'arme, affiché sous le bouton DONNER ARME (html/don.js).
+RegisterNetEvent('gf_admin:giveResult', function(resultat)
+    if not ouvert or type(resultat) ~= 'table' then return end
+    SendNUIMessage({ type = 'giveResult', ok = resultat.ok == true, message = tostring(resultat.message or '') })
+end)
+
 -- ------------------------------------------------------------------ Données
 
 RegisterNetEvent('gf_admin:data', function(data)
@@ -144,6 +150,14 @@ RegisterNUICallback('run', function(data, cb)
 
     -- Les commandes qui ouvrent un autre menu rendent d'abord le focus au jeu.
     if GFAdminCommands.opensUi(command) then fermer() end
+
+    -- Don d'arme : événement serveur, dont le résultat revient au panneau
+    -- (gf_admin:giveResult), au lieu de la commande `give` sans retour.
+    if command == 'give' then
+        TriggerServerEvent('gf_admin:give', tonumber(args[1]), tostring(args[2]):lower())
+        repondre(cb, { ok = true })
+        return
+    end
 
     ExecuteCommand(ligne)
     SetTimeout(600, function()

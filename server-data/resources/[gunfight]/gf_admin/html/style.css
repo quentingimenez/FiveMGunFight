@@ -548,6 +548,18 @@ button { color: inherit; cursor: pointer; }
 }
 .weapon-category { color: var(--gf-text-3); font-size: var(--gf-text-s); }
 .give-row { display: flex; justify-content: flex-end; margin-top: 18px; }
+.give-status {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 2px solid var(--gf-line-strong);
+  background: var(--gf-surface-2);
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-label);
+  text-align: right;
+}
+.give-status.is-ok { border-left-color: var(--gf-accent); color: var(--gf-text); }
+.give-status.is-error { border-left-color: var(--gf-warn); color: var(--gf-warn); }
 
 /* Onglets PARTIES et OUTILS. */
 .group-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--gf-gutter); align-items: start; }

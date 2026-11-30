@@ -31,5 +31,7 @@
       "gf_redzone"
     ]
   },
-  "dette": []
+  "dette": [
+    "cycle:gf_admin"
+  ]
 }

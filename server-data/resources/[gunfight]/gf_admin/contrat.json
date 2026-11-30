@@ -5,6 +5,7 @@
   ],
   "consomme": [
     "gf_db:Pret",
+    "gf_inventory:GiveWeaponToLocker",
     "gf_thumbs:Get",
     "gf_ui:PopLayer",
     "gf_ui:PushLayer"
@@ -32,10 +33,12 @@
     ],
     "optionnelles": [
       "gf_db",
+      "gf_inventory",
       "gf_thumbs"
     ]
   },
   "dette": [
-    "cycle:gf_core"
+    "cycle:gf_core",
+    "cycle:gf_inventory"
   ]
 }

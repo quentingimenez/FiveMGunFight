@@ -8,6 +8,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - LogAction
 - Exports consommés
   - gf_db:Pret
+  - gf_inventory:GiveWeaponToLocker
   - gf_thumbs:Get
   - gf_ui:PopLayer
   - gf_ui:PushLayer
@@ -30,9 +31,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - oxmysql
 - Dépendances optionnelles
   - gf_db
+  - gf_inventory
   - gf_thumbs
 - Dette
   - cycle:gf_core
+  - cycle:gf_inventory
 
 ## gf_attack
 
@@ -234,7 +237,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_db
   - gf_redzone
 - Dette
-  - Aucun.
+  - cycle:gf_admin
 
 ## gf_journal
 
