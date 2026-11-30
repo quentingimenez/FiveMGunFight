@@ -23,3 +23,11 @@ test('refuse tout le reste', () => {
   assert.equal(avatar.urlSure(null), null);
   assert.equal(avatar.urlSure({}), null);
 });
+
+test('accepte aussi les photos Steam et Discord', () => {
+  const steam = 'https://avatars.fastly.steamstatic.com/ab12cd_full.jpg';
+  assert.equal(avatar.urlSure(steam), steam);
+  const discord = 'https://cdn.discordapp.com/avatars/42/a1b2c3.png?size=128';
+  assert.equal(avatar.urlSure(discord), discord);
+  assert.equal(avatar.urlSure('https://cdn.discordapp.com.evil.com/avatars/1/a.png'), null);
+});

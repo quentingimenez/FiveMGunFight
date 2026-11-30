@@ -689,12 +689,18 @@ les arrivées des 1,5 s suivantes, cache de 6 h, nouvel essai 5 min après un
 des valeurs vérifiées : photo (`avatar_template` du forum, taille 120), pseudo,
 date d'inscription et titre.
 
+- Sans photo Cfx.re (compte jamais connecté au forum, par exemple), la photo
+  vient du profil Steam public (`steam:`, `steamcommunity.com/profiles/…/?xml=1`,
+  sans clé), sinon de Discord (`discord:`, API `users/{id}`) si la convar
+  secrète `gf_discord_bot_token` contient un jeton de bot. Le profil affiche la
+  source : « Cfx.re », « Steam » ou « Discord ».
 - La photo remplace l'initiale dans le profil du lobby, l'escouade, la liste
   d'invitation (`html/js/avatar.js`) et la carte de profil du menu Échap
   (`gf_lobby:GetCfxProfile`, lu par `gf_menu`). Le profil du lobby affiche aussi
   « Cfx.re · pseudo · depuis AAAA · titre ».
-- Seules les URL du forum Cfx.re sont affichées ; une photo qui ne charge pas,
-  un joueur sans compte Cfx.re lié ou un forum injoignable laissent l'initiale.
+- Seules les photos du forum Cfx.re, de Steam (`avatars.*steamstatic.com`) et
+  de Discord (`cdn.discordapp.com`) sont affichées ; une photo qui ne charge
+  pas, ou aucun profil trouvé, laissent l'initiale.
 
 ### Fond de scène
 

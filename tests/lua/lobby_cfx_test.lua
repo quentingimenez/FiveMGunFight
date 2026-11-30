@@ -59,5 +59,37 @@ verifier('cartes : profil complet par identifiant', function()
     assert(next(C.lireCartes(nil)) == nil and next(C.lireCartes({ users = 'x' })) == nil)
 end)
 
+verifier('Steam : identifiant 64 bits et profil public lu dans le XML', function()
+    assert(C.idSteam({ 'license:x', 'steam:110000100000000' }) == '76561197960265728')
+    assert(C.idSteam({ 'steam:zz' }) == nil and C.idSteam({}) == nil)
+    assert(C.urlSteam('76561197960265728') == 'https://steamcommunity.com/profiles/76561197960265728/?xml=1')
+    local xml = [==[<?xml version="1.0"?><profile><steamID64>76561197960265728</steamID64>
+<steamID><![CDATA[Joueur Un]]></steamID><privacyState>public</privacyState>
+<avatarFull><![CDATA[https://avatars.fastly.steamstatic.com/ab12cd_full.jpg]]></avatarFull>
+<memberSince>March 3, 2012</memberSince></profile>]==]
+    local p = assert(C.lireSteam(xml), 'profil Steam')
+    assert(p.source == 'steam' and p.pseudo == 'Joueur Un')
+    assert(p.avatar == 'https://avatars.fastly.steamstatic.com/ab12cd_full.jpg')
+    assert(C.lireSteam('<profile><avatarFull><![CDATA[https://evil.com/a.jpg]]></avatarFull></profile>') == nil,
+        'photo hors Steam refusée')
+    assert(C.lireSteam(nil) == nil and C.lireSteam('<response><error>x</error></response>') == nil)
+end)
+
+verifier('Discord : identifiant, requête du bot et photo du CDN', function()
+    assert(C.idDiscord({ 'discord:4242' }) == '4242')
+    assert(C.idDiscord({ 'discord:abc' }) == nil)
+    assert(C.urlDiscord('42') == 'https://discord.com/api/v10/users/42')
+    local p = assert(C.lireDiscord({ id = '42', username = 'joueur', global_name = 'Joueur', avatar = 'a1b2c3' }))
+    assert(p.source == 'discord' and p.pseudo == 'Joueur')
+    assert(p.avatar == 'https://cdn.discordapp.com/avatars/42/a1b2c3.png?size=128')
+    assert(C.lireDiscord({ id = '42', username = 'joueur', avatar = nil }) == nil, 'sans photo : rien')
+    assert(C.lireDiscord({ id = '42', avatar = 'a"b' }) == nil)
+end)
+
+verifier('Cfx.re : la source est indiquée', function()
+    local cartes = C.lireCartes({ users = { { id = 3, username = 'x', avatar_template = '/user_avatar/f/x/{size}/1.png' } } })
+    assert(cartes[3].source == 'cfx')
+end)
+
 print(('Profil Cfx.re : %d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))
 if echecs > 0 then os.exit(1) end

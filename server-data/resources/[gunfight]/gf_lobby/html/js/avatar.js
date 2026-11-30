@@ -1,6 +1,6 @@
-/* Avatar des joueurs (profil, escouade, invitations) : photo de profil Cfx.re
-   quand le serveur la fournit (gf_lobby/cfx.lua), sinon l'initiale sur fond
-   coloré comme avant. Seules les photos du forum Cfx.re sont affichées ; une
+/* Avatar des joueurs (profil, escouade, invitations) : photo Cfx.re, Steam ou
+   Discord quand le serveur la fournit (gf_lobby/cfx.lua), sinon l'initiale sur
+   fond coloré comme avant. Seules les photos de ces trois sites passent ; une
    photo qui ne charge pas rend l'initiale. Module UMD testé sous Node
    (tests/js/lobby_avatar.test.js) et exposé au navigateur (window.GFAvatar). */
 (function (root, factory) {
@@ -14,11 +14,15 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var MOTIF = /^https:\/\/forum\.cfx\.re\/(user_avatar|letter_avatar_proxy)\/[\w.\-/]+$/;
+  var MOTIFS = [
+    /^https:\/\/forum\.cfx\.re\/(user_avatar|letter_avatar_proxy)\/[\w.\-/]+$/,
+    /^https:\/\/avatars\.[\w.]*steamstatic\.com\/[\w/]+\.jpg$/,
+    /^https:\/\/cdn\.discordapp\.com\/avatars\/\d+\/\w+\.png\?size=128$/,
+  ];
 
   function urlSure(url) {
     if (typeof url !== 'string' || url.length > 260 || url.indexOf('..') >= 0) return null;
-    return MOTIF.test(url) ? url : null;
+    return MOTIFS.some(function (motif) { return motif.test(url); }) ? url : null;
   }
 
   /* Bloc d'avatar : classe CSS, texte de repli (initiale), teinte et photo. */

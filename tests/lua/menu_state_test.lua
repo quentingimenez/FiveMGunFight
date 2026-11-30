@@ -183,6 +183,10 @@ check('buildState : état complet', function()
     equal(ctx.avatar, state.me.avatar, 'me.avatar : photo Cfx.re transmise')
     equal(nil, GFMenuState.buildState({ avatar = 'https://exemple.com/a.png' }).me.avatar,
         'me.avatar : autre site refusé')
+    local steam = 'https://avatars.fastly.steamstatic.com/ab12cd_full.jpg'
+    equal(steam, GFMenuState.buildState({ avatar = steam }).me.avatar, 'me.avatar : photo Steam')
+    local discord = 'https://cdn.discordapp.com/avatars/42/a1b2c3.png?size=128'
+    equal(discord, GFMenuState.buildState({ avatar = discord }).me.avatar, 'me.avatar : photo Discord')
     equal('1.2.3', state.build, 'build')
     equal(Config.ServerName, state.server.name, 'server.name')
     equal(17, state.online, 'online')

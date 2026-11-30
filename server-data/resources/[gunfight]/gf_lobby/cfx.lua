@@ -3,8 +3,9 @@
 --  Le serveur lit l'identifiant `fivem:` du joueur (son compte Cfx.re, qui est
 --  aussi son compte du forum), demande sa carte publique au forum
 --  (user-cards.json) et n'en garde que des valeurs vérifiées : photo, pseudo,
---  date d'inscription, titre. Utilisé par cfx_serveur.lua ; testé par
---  tests/lua/lobby_cfx_test.lua.
+--  date d'inscription, titre. Sans profil sur le forum, la photo vient du profil
+--  Steam public, sinon de Discord (jeton de bot requis). Utilisé par
+--  cfx_serveur.lua ; testé par tests/lua/lobby_cfx_test.lua.
 -- =============================================================================
 
 GFLobbyCfx = {}
@@ -64,6 +65,7 @@ function GFLobbyCfx.lireCartes(donnees)
         if id and id > 0 then
             local pseudo = type(carte.username) == 'string' and carte.username:match('^[%w%._%-]+$')
             profils[id] = {
+                source = 'cfx',
                 avatar = GFLobbyCfx.avatarUrl(carte.avatar_template),
                 pseudo = pseudo and #pseudo <= 60 and pseudo or nil,
                 depuis = type(carte.created_at) == 'string' and carte.created_at:match('^(%d%d%d%d%-%d%d%-%d%d)') or nil,
@@ -72,4 +74,70 @@ function GFLobbyCfx.lireCartes(donnees)
         end
     end
     return profils
+end
+
+-- ------------------------------------------------------------------ Steam
+
+local STEAM_BASE = 0x0110000100000000 -- steamID64 = base + numéro de compte
+
+--- steamID64 (texte décimal) tiré de l'identifiant `steam:` (hexadécimal), ou nil.
+function GFLobbyCfx.idSteam(identifiants)
+    for _, identifiant in ipairs(type(identifiants) == 'table' and identifiants or {}) do
+        local hex = type(identifiant) == 'string' and identifiant:match('^steam:(%x+)$')
+        local valeur = hex and #hex <= 16 and tonumber(hex, 16)
+        if valeur and valeur >= STEAM_BASE then return ('%d'):format(valeur) end
+    end
+    return nil
+end
+
+--- Profil Steam public au format XML : aucune clé d'API n'est nécessaire.
+function GFLobbyCfx.urlSteam(id64)
+    if type(id64) ~= 'string' or not id64:match('^%d+$') then return nil end
+    return 'https://steamcommunity.com/profiles/' .. id64 .. '/?xml=1'
+end
+
+local function cdata(xml, balise)
+    return xml:match('<' .. balise .. '><!%[CDATA%[(.-)%]%]></' .. balise .. '>')
+        or xml:match('<' .. balise .. '>([^<]*)</' .. balise .. '>')
+end
+
+--- XML du profil Steam -> profil { source, avatar, pseudo }, ou nil.
+function GFLobbyCfx.lireSteam(xml)
+    if type(xml) ~= 'string' or not xml:find('<profile>', 1, true) then return nil end
+    local avatar = cdata(xml, 'avatarFull')
+    if type(avatar) ~= 'string'
+        or not avatar:match('^https://avatars%.[%w%.]*steamstatic%.com/[%w_/]+%.jpg$') then
+        return nil
+    end
+    return { source = 'steam', avatar = avatar, pseudo = texteSur(cdata(xml, 'steamID'), 60) }
+end
+
+-- ---------------------------------------------------------------- Discord
+
+--- Identifiant Discord (texte) tiré de `discord:`, ou nil.
+function GFLobbyCfx.idDiscord(identifiants)
+    for _, identifiant in ipairs(type(identifiants) == 'table' and identifiants or {}) do
+        local id = type(identifiant) == 'string' and identifiant:match('^discord:(%d+)$')
+        if id then return id end
+    end
+    return nil
+end
+
+--- API Discord (un jeton de bot est requis dans l'en-tête Authorization).
+function GFLobbyCfx.urlDiscord(id)
+    if type(id) ~= 'string' or not id:match('^%d+$') then return nil end
+    return 'https://discord.com/api/v10/users/' .. id
+end
+
+--- Réponse décodée de l'API -> profil { source, avatar, pseudo }, ou nil sans photo.
+function GFLobbyCfx.lireDiscord(utilisateur)
+    if type(utilisateur) ~= 'table' then return nil end
+    local id = type(utilisateur.id) == 'string' and utilisateur.id:match('^%d+$')
+    local hash = type(utilisateur.avatar) == 'string' and utilisateur.avatar:match('^[%w_]+$')
+    if not id or not hash then return nil end
+    return {
+        source = 'discord',
+        avatar = ('https://cdn.discordapp.com/avatars/%s/%s.png?size=128'):format(id, hash),
+        pseudo = texteSur(utilisateur.global_name, 60) or texteSur(utilisateur.username, 60),
+    }
 end

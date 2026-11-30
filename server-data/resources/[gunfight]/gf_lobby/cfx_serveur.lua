@@ -1,10 +1,13 @@
 -- =============================================================================
---  gf_lobby - PROFIL CFX.RE (serveur)
---  À l'arrivée d'un joueur, lit son compte Cfx.re (`fivem:`) et demande sa
---  carte publique au forum Cfx.re (photo, pseudo, inscription, titre). Les
---  demandes proches sont groupées en une requête, et les profils gardés en
---  cache. Sans compte Cfx.re lié, ou si le forum ne répond pas, le lobby garde
---  l'initiale. Règles et vérifications : cfx.lua. docs/lobby.md § Profil Cfx.re.
+--  gf_lobby - PROFIL DU JOUEUR : CFX.RE, SINON STEAM, SINON DISCORD (serveur)
+--  À l'arrivée d'un joueur :
+--   1. compte Cfx.re (`fivem:`) : carte publique du forum Cfx.re (photo,
+--      pseudo, inscription, titre), arrivées proches groupées en une requête ;
+--   2. sans photo Cfx.re : profil Steam public (`steam:`), sans clé d'API ;
+--   3. sinon : profil Discord (`discord:`), seulement si la convar
+--      gf_discord_bot_token contient un jeton de bot (secret, hors Git).
+--  Profils gardés en cache. Rien trouvé : le lobby garde l'initiale.
+--  Règles et vérifications : cfx.lua. docs/lobby.md § Profil Cfx.re.
 -- =============================================================================
 
 local Etat = GfLobbyEtat
@@ -12,12 +15,13 @@ local Cfx = GFLobbyCfx
 
 local CACHE_S = 6 * 3600      -- un profil est redemandé au plus toutes les 6 h
 local REGROUPEMENT_MS = 1500  -- arrivées proches : une seule requête au forum
-local ECHEC_S = 300           -- forum injoignable : nouvel essai après 5 min
+local ECHEC_S = 300           -- service injoignable : nouvel essai après 5 min
+local ENTETES = { ['Accept'] = 'application/json', ['User-Agent'] = 'GunfightServer' }
 
-local cache = {}       -- [idCfx] = { profil, a }
-local attente = {}     -- [idCfx] = { [src] = true }
+local cache = {}       -- ['source:id'] = { profil (ou false : rien trouvé), a }
+local echecs = {}      -- [source] = os.time() du dernier échec
+local attenteCfx = {}  -- [idCfx] = { [src] = true }
 local envoiPrevu = false
-local dernierEchec = 0
 
 local function attribuer(src, profil)
     if not GetPlayerName(src) then return end
@@ -26,47 +30,114 @@ local function attribuer(src, profil)
     if party then Etat.broadcastParty(party.id) else Etat.sendState(src) end
 end
 
-local function envoyer()
+-- Cache : true si la clé est connue et fraîche (profil trouvé ou absence notée).
+local function depuisCache(src, cle)
+    local entree = cache[cle]
+    if not entree or os.time() - entree.a >= CACHE_S then return false end
+    if entree.profil then attribuer(src, entree.profil) end
+    return true, entree.profil
+end
+
+local function noter(cle, profil)
+    cache[cle] = { profil = profil or false, a = os.time() }
+end
+
+local function disponible(source)
+    return os.time() - (echecs[source] or 0) >= ECHEC_S
+end
+
+-- 3. Discord, si un jeton de bot est configuré.
+local function essayerDiscord(src, identifiants)
+    local id = Cfx.idDiscord(identifiants)
+    local jeton = GetConvar('gf_discord_bot_token', '')
+    if not id or jeton == '' or not disponible('discord') then return end
+    local cle = 'discord:' .. id
+    if depuisCache(src, cle) then return end
+    local entetes = { ['Authorization'] = 'Bot ' .. jeton, ['User-Agent'] = ENTETES['User-Agent'] }
+    PerformHttpRequest(Cfx.urlDiscord(id), function(code, corps)
+        if code ~= 200 then
+            if code ~= 404 then echecs.discord = os.time() end
+            Etat.log(('profil Discord indisponible (HTTP %s)'):format(tostring(code)))
+            return
+        end
+        local ok, donnees = pcall(json.decode, corps or '')
+        local profil = ok and Cfx.lireDiscord(donnees) or nil
+        noter(cle, profil)
+        if profil then attribuer(src, profil) end
+    end, 'GET', '', entetes)
+end
+
+-- 2. Profil Steam public, puis Discord s'il n'y a rien.
+local function essayerSteam(src, identifiants)
+    local id = Cfx.idSteam(identifiants)
+    if not id or not disponible('steam') then return essayerDiscord(src, identifiants) end
+    local cle = 'steam:' .. id
+    local connu, profil = depuisCache(src, cle)
+    if connu then
+        if not profil then essayerDiscord(src, identifiants) end
+        return
+    end
+    PerformHttpRequest(Cfx.urlSteam(id), function(code, corps)
+        if code ~= 200 then
+            echecs.steam = os.time()
+            Etat.log(('profil Steam indisponible (HTTP %s)'):format(tostring(code)))
+            return essayerDiscord(src, identifiants)
+        end
+        local trouve = Cfx.lireSteam(corps)
+        noter(cle, trouve)
+        if trouve then attribuer(src, trouve) else essayerDiscord(src, identifiants) end
+    end, 'GET', '', { ['User-Agent'] = ENTETES['User-Agent'] })
+end
+
+local function secours(src)
+    if GetPlayerName(src) then essayerSteam(src, GetPlayerIdentifiers(src)) end
+end
+
+-- 1. Cartes du forum Cfx.re, groupées.
+local function envoyerCfx()
     envoiPrevu = false
-    local ids, joueurs = {}, attente
-    attente = {}
+    local ids, joueurs = {}, attenteCfx
+    attenteCfx = {}
     for id in pairs(joueurs) do ids[#ids + 1] = id end
     local url = Cfx.urlCartes(ids)
     if not url then return end
     PerformHttpRequest(url, function(code, corps)
-        if code ~= 200 or type(corps) ~= 'string' then
-            dernierEchec = os.time()
+        local profils = {}
+        if code == 200 and type(corps) == 'string' then
+            local ok, donnees = pcall(json.decode, corps)
+            profils = ok and Cfx.lireCartes(donnees) or {}
+        else
+            echecs.cfx = os.time()
             Etat.log(('profil Cfx.re indisponible (HTTP %s)'):format(tostring(code)))
-            return
         end
-        local ok, donnees = pcall(json.decode, corps)
-        local profils = ok and Cfx.lireCartes(donnees) or {}
         for id, srcs in pairs(joueurs) do
             local profil = profils[id]
-            if profil then
-                cache[id] = { profil = profil, a = os.time() }
+            if profil and profil.avatar then
+                noter('cfx:' .. id, profil)
                 for src in pairs(srcs) do attribuer(src, profil) end
+            else
+                if code == 200 then noter('cfx:' .. id, nil) end
+                for src in pairs(srcs) do secours(src) end
             end
         end
-    end, 'GET', '', { ['Accept'] = 'application/json', ['User-Agent'] = 'GunfightServer' })
+    end, 'GET', '', ENTETES)
 end
 
 local function demander(src)
     src = tonumber(src)
-    if not src then return end
+    if not src or not GetPlayerName(src) then return end
     local id = Cfx.idCfx(GetPlayerIdentifiers(src))
-    if not id then return end
-    local enCache = cache[id]
-    if enCache and os.time() - enCache.a < CACHE_S then
-        attribuer(src, enCache.profil)
+    if not id or not disponible('cfx') then return secours(src) end
+    local connu, profil = depuisCache(src, 'cfx:' .. id)
+    if connu then
+        if not profil then secours(src) end
         return
     end
-    if os.time() - dernierEchec < ECHEC_S then return end
-    attente[id] = attente[id] or {}
-    attente[id][src] = true
+    attenteCfx[id] = attenteCfx[id] or {}
+    attenteCfx[id][src] = true
     if not envoiPrevu then
         envoiPrevu = true
-        SetTimeout(REGROUPEMENT_MS, envoyer)
+        SetTimeout(REGROUPEMENT_MS, envoyerCfx)
     end
 end
 
@@ -84,7 +155,7 @@ AddEventHandler('onResourceStart', function(resource)
     for _, joueur in ipairs(GetPlayers()) do demander(joueur) end
 end)
 
---- Profil Cfx.re d'un joueur ({ avatar, pseudo, depuis, titre }) ou nil.
+--- Profil du joueur ({ source, avatar, pseudo, depuis, titre }) ou nil.
 exports('GetCfxProfile', function(src)
     return Etat.Cfx[tonumber(src)]
 end)
