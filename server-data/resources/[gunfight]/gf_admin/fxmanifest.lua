@@ -22,6 +22,7 @@ files {
     'html/index.html',
     'html/style.css',
     'html/app.js',
+    'html/don.js',
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',
     'html/fonts/saira-condensed-800.woff2',

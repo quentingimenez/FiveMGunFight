@@ -51,9 +51,20 @@ local core = {
     GetWeaponCatalog = function() return catalogue end,
 }
 
+-- gf_inventory : GiveWeaponToLocker(cible, arme, origine) -> ok, statut.
+local dons = {}
+local statutDon = 'granted'
+local inventaire = {
+    GiveWeaponToLocker = function(_, cible, arme, origine)
+        dons[#dons + 1] = { cible = cible, arme = arme, origine = origine }
+        return statutDon == 'granted' or statutDon == 'already', statutDon
+    end,
+}
+
 local env = setmetatable({
     source = 1,
-    exports = { gf_core = core },
+    exports = { gf_core = core, gf_inventory = inventaire },
+    GetResourceState = function() return 'started' end,
     GetPlayers = function() return { '3', '1', '2' } end,
     GetPlayerName = function(id) return names[id] end,
     GetPlayerPing = function(id) return pings[id] end,
@@ -440,5 +451,42 @@ for _, e in ipairs(events) do
     if not sansIdentifiant(e.name) or not tableSansIdentifiant(e.data) then propres = false end
 end
 check(propres, 'aucun identifiant dans les événements')
+
+-- ---------------------------------------------------------------------------
+-- Don d'arme du panneau : événement serveur, résultat renvoyé au panneau.
+-- ---------------------------------------------------------------------------
+local donner = assert(handlers['gf_admin:give'], 'event gf_admin:give absent')
+local function resultatDon()
+    local e = evenement('gf_admin:giveResult', 1)
+    return e and e.data or {}
+end
+
+reinitialiser(); dons = {}; statutDon = 'granted'
+env.source = 1
+donner(3, 'carbine')
+check(#dons == 1 and dons[1].cible == 3 and dons[1].arme == 'carbine' and dons[1].origine == 'admin',
+    'don : arme donnée au joueur choisi, origine admin')
+check(resultatDon().ok == true and resultatDon().message:find('Carbine', 1, true)
+    and resultatDon().message:find('Charlie', 1, true), 'don : réussite affichée au panneau')
+local prevenu = false
+for _, n in ipairs(notices) do if n.src == 3 then prevenu = true end end
+check(prevenu, 'don : le joueur est prévenu')
+
+reinitialiser(); statutDon = 'already'
+donner(3, 'carbine')
+check(resultatDon().ok == false and resultatDon().message:find('déjà', 1, true), 'don : arme déjà possédée signalée')
+
+reinitialiser(); dons = {}
+donner(3, 'inconnue')
+check(#dons == 0 and resultatDon().ok == false, 'don : arme hors catalogue refusée sans appel')
+reinitialiser(); dons = {}
+donner(99, 'carbine')
+check(#dons == 0 and resultatDon().ok == false, 'don : joueur absent refusé sans appel')
+
+reinitialiser(); dons = {}
+env.source = 2
+donner(3, 'carbine')
+check(#dons == 0 and evenement('gf_admin:giveResult', 2) == nil, 'don : non-admin ignoré')
+env.source = 1
 
 print(('%d test(s) réussi(s), 0 échec(s)'):format(ok))
