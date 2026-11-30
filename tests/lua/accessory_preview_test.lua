@@ -110,4 +110,16 @@ assert(casier.ok == false and casier.error == 'in_match', 'casier refusé en par
 for _, call in ipairs(calls) do assert(call[1] ~= 'server', 'aucune demande de casier envoyée en partie') end
 env.LocalPlayer = { state = { gf_mode = 'lobby' } }
 assert(invoke('locker', {}).ok, 'casier ouvert au lobby')
+
+-- Redzone hors de la zone, à pied : casier et aperçu autorisés (gf_redzone le dit).
+local horsZone = false
+env.GetResourceState = function(res) return res == 'gf_redzone' and 'started' or 'missing' end
+env.exports.gf_redzone = { CasierAutorise = function() return horsZone end }
+env.LocalPlayer = { state = { gf_mode = 'redzone' } }
+assert(invoke('locker', {}).ok == false, 'redzone dans la zone : casier refusé')
+horsZone = true
+assert(invoke('locker', {}).ok, 'redzone hors zone : casier ouvert')
+assert(invoke('previewAccessories', { id = 'carbine', choices = {} }).ok, 'redzone hors zone : aperçu ouvert')
+env.LocalPlayer = { state = { gf_mode = 'attack' } }
+assert(invoke('locker', {}).ok == false, 'attaque : casier toujours refusé')
 print('Aperçu : clone, modification, nettoyage et refus en partie vérifiés')

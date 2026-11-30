@@ -117,6 +117,15 @@ AddEventHandler('gf_core:spawned', function()
     myVehicle = nil
 end)
 
+--- Casier du menu Échap (gf_menu) : ouvert seulement hors de la zone, à pied et
+--- en vie, avec la même marge que le serveur (CanChangeWeapons).
+exports('CasierAutorise', function()
+    if not map then return false end
+    local ped = PlayerPedId()
+    if IsEntityDead(ped) or IsPedInAnyVehicle(ped, false) then return false end
+    return distToZone(GetEntityCoords(ped)) > GFRedzoneRegles.MARGE_SERVEUR
+end)
+
 -- ---------------------------------------------------------------- Boucle
 CreateThread(function()
     while true do

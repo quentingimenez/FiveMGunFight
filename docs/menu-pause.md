@@ -64,8 +64,10 @@ les autres joueurs sont masqués localement et le vrai personnage reste à sa pl
 Après l'enregistrement, le menu se ferme et restaure la caméra normale et la
 visibilité ; le bouton Retour permet également de quitter l'aperçu sans enregistrer.
 Le serveur refuse les composants incompatibles et les armes non
-possédées. En Redzone, le changement est autorisé hors de la zone de combat ;
-en Attaque de zone, il s'applique aux prochaines distributions d'équipement.
+possédées. Le Casier s'ouvre hors partie et, en Redzone, seulement hors de la zone
+de combat, à pied (export `gf_redzone:CasierAutorise`, même marge que le
+serveur) ; il est masqué et refusé ailleurs en partie, en Attaque de zone
+notamment, pour ne pas poser la caméra sur la Maze Bank en plein combat.
 Les composants des armes natives viennent du catalogue serveur ; ceux des
 armes ajoutées sont lus dans leurs fichiers `weapons.meta`. Un pack qui ne
 fournit pas de laser, de lampe ou d'autre composant ne l'affiche pas.

@@ -374,6 +374,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_core:GetMode
   - gf_core:IsAdmin
+  - gf_redzone:CasierAutorise
   - gf_stats:GetPlayerStats
   - gf_thumbs:Get
   - gf_ui:PopLayer
@@ -402,6 +403,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_stats
   - gf_ui
 - Dépendances optionnelles
+  - gf_redzone
   - gf_thumbs
 - Dette
   - Aucun.
@@ -411,6 +413,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - AllowDamage
   - CanChangeWeapons
+  - CasierAutorise
 - Exports consommés
   - gf_admin:LogAction
   - gf_core:DeleteModeVehicle

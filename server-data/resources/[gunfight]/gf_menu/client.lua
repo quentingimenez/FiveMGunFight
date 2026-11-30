@@ -65,18 +65,27 @@ local function actualiserApercu(choices)
     end)
 end
 
--- En partie (redzone, attaque), le Casier est fermé : son aperçu d'accessoires
--- poserait la caméra sur la Maze Bank en plein combat. Même règle que le bouton
--- CASIER masqué par html/js/partie.js.
-local function enPartie()
+-- En partie, le Casier est fermé : son aperçu d'accessoires poserait la caméra
+-- sur la Maze Bank en plein combat. Seule exception : en redzone, hors de la
+-- zone, à pied (gf_redzone:CasierAutorise). Même règle que le bouton CASIER
+-- masqué par html/js/partie.js (valeur `casier` du message `open`).
+local function modeCourant()
     local joueur = LocalPlayer
     local mode = type(joueur) == 'table' and type(joueur.state) == 'table' and joueur.state.gf_mode or nil
-    return type(mode) == 'string' and mode ~= '' and mode ~= 'lobby'
+    return type(mode) == 'string' and mode or ''
+end
+
+local function casierAutorise()
+    local mode = modeCourant()
+    if mode == '' or mode == 'lobby' then return true end
+    if mode ~= 'redzone' or GetResourceState('gf_redzone') ~= 'started' then return false end
+    local ok, autorise = pcall(function() return exports.gf_redzone:CasierAutorise() end)
+    return ok and autorise == true
 end
 
 local function ouvrirApercu(id, choices)
     fermerApercu()
-    if enPartie() then return false end
+    if not casierAutorise() then return false end
     local weapon = armesCasier[id]
     if not menuOuvert or not weapon or type(weapon.name) ~= 'string'
         or not weapon.name:match('^[%w_]+$') then return false end
@@ -170,8 +179,7 @@ local function ouvrirMenu()
     SetNuiFocusKeepInput(false)
     -- Mode courant envoyé avec l'ouverture : le bouton RETOUR AU MENU s'affiche
     -- dans la même image que les autres, sans attendre l'état du serveur.
-    local mode = type(LocalPlayer) == 'table' and type(LocalPlayer.state) == 'table' and LocalPlayer.state.gf_mode or nil
-    SendNUIMessage({ type = 'open', data = { mode = type(mode) == 'string' and mode or '' } })
+    SendNUIMessage({ type = 'open', data = { mode = modeCourant(), casier = casierAutorise() } })
     TriggerServerEvent('gf_menu:requestState')
     if etatEnAttente then
         SendNUIMessage({ type = 'state', data = etatEnAttente })
@@ -339,7 +347,7 @@ RegisterNetEvent('gf_inventory:openAdmin', function(data)
 end)
 
 RegisterNUICallback('locker', function(_, cb)
-    if enPartie() then return repondre(cb, { ok = false, error = 'in_match' }) end
+    if not casierAutorise() then return repondre(cb, { ok = false, error = 'in_match' }) end
     TriggerServerEvent('gf_inventory:requestLocker')
     repondre(cb, { ok = true })
 end)
