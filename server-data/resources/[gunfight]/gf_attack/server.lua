@@ -489,8 +489,8 @@ executer = function(effets)
                 local scoreText = ('%s %d - %d %s'):format(
                     Config.Teams.A.label, e.score.A, e.score.B, Config.Teams.B.label)
                 eachPlayer(function(src)
-                    local won = etat.equipes[src] == e.gagnant
-                    announce(src, won and 'MANCHE GAGNÉE' or 'MANCHE PERDUE',
+                    core:DeleteVehicle(src) -- véhicules de la manche retirés, morts compris (fin de match : retour lobby)
+                    announce(src, etat.equipes[src] == e.gagnant and 'MANCHE GAGNÉE' or 'MANCHE PERDUE',
                         e.raison .. '  ·  ' .. scoreText, e.dureeMs)
                 end)
             end
