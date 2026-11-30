@@ -47,8 +47,9 @@ Config.Modes = {
 -- =============================================================================
 Config.Video = {
     -- Active la capture video et la lecture du clip ; desactivee, seule la
-    -- killcam de donnees est utilisee.
-    Enabled = true,
+    -- killcam de donnees est utilisee. Coupee : l'encodage du clip chez le
+    -- tueur faisait planter son jeu au moment du kill (docs/killcam.md).
+    Enabled = false,
     -- Resolution de capture transmise a la page NUI.
     Width = 854,
     Height = 480,

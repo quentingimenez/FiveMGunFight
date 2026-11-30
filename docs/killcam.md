@@ -133,7 +133,7 @@ Partagés client/serveur dans `config.lua`.
 
 | Réglage | Valeur | Effet |
 |---|---|---|
-| `Enabled` | `true` | Capture et lecture vidéo ; à `false`, rejeu de données seul |
+| `Enabled` | `false` | Capture et lecture vidéo ; à `false`, rejeu de données seul. Coupée : voir Limites |
 | `Width` × `Height` | `854` × `480` | Résolution de capture (480p minimum) |
 | `Fps` | `24` | Images par seconde encodées |
 | `Bitrate` | `1500000` | Débit visé de l'encodeur (bit/s) |
@@ -150,6 +150,13 @@ Coût réseau des échantillons de données : environ 1,5 à 2,5 Ko/s par joueur
 mort, dans les deux sens.
 
 ## Limites explicites
+
+- **Vidéo coupée par défaut** (`Config.Video.Enabled = false`) : en attaque de
+  zone, le jeu du tueur plantait au moment du kill, quand le serveur lui demande
+  d'encoder le clip. Signalé par les joueurs le 30/11/2026, sans rapport de
+  plantage exploitable. Le rejeu de données est utilisé seul : une killcam
+  propre sera refaite plus tard
+  ([chantier C25](chantiers-techniques.md#c25--killcam-refaite-proprement)).
 
 - La vidéo est celle de l'**écran de jeu du tueur** : les calques NUI (HUD,
   kill feed) ne sont pas capturés, et le son n'est pas enregistré.
