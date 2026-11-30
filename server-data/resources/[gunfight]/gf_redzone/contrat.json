@@ -2,7 +2,8 @@
   "ressource": "gf_redzone",
   "exports": [
     "AllowDamage",
-    "CanChangeWeapons"
+    "CanChangeWeapons",
+    "CasierAutorise"
   ],
   "consomme": [
     "gf_admin:LogAction",

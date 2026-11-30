@@ -4,6 +4,7 @@
   "consomme": [
     "gf_core:GetMode",
     "gf_core:IsAdmin",
+    "gf_redzone:CasierAutorise",
     "gf_stats:GetPlayerStats",
     "gf_thumbs:Get",
     "gf_ui:PopLayer",
@@ -39,6 +40,7 @@
       "gf_ui"
     ],
     "optionnelles": [
+      "gf_redzone",
       "gf_thumbs"
     ]
   },
