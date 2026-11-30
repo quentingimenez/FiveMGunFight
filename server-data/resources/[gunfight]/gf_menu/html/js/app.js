@@ -4,10 +4,6 @@
   'use strict';
 
   var DASH = '—';
-  var SOON_KEYS = {
-    crosshair: 1, shop: 1, crates: 1,
-    battlepass: 1, contributor: 1, gameSettings: 1,
-  };
   var MODE_LABELS = {
     lobby: 'DANS LE LOBBY',
     attack: 'ATTAQUE DE ZONE',
@@ -470,7 +466,7 @@
       addText(panel, 'Chargement des armes…');
       send('locker', {});
     }
-    else if (SOON_KEYS[key]) panel = soonPanel(label);
+    else if (key === 'crosshair' && window.GFCrosshairPanel) panel = window.GFCrosshairPanel({ basePanel: basePanel, addText: addText, el: el, send: send });
     else if (key === 'rules') panel = rulesPanel();
     else if (key === 'discord') panel = discordPanel();
     else if (key === 'quit' || key === 'lobby') panel = quitPanel(key === 'lobby');

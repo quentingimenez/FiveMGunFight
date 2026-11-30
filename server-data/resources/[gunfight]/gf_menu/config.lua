@@ -34,7 +34,7 @@ Config.ModeLabelIdle = 'HORS PARTIE'
 -- Sections pas encore livrées : la NUI les affiche « BIENTÔT ».
 Config.Features = {
     loadout = false,
-    crosshair = false,
+    crosshair = true,
     shop = false,
     crates = false,
     battlepass = false,
