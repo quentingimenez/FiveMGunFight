@@ -15,7 +15,8 @@ La page `html/index.html` se décompose en quatre zones :
 
 - un rail de navigation à gauche, organisé en groupes **PARTIE** (REPRENDRE),
   **ÉQUIPEMENT** (CASIER, CROSSHAIR, BOUTIQUE, CAISSES, PASS DE COMBAT,
-  CONTRIBUTEUR — les sections autres que le Casier sont marquées « BIENTÔT »),
+  CONTRIBUTEUR — les sections autres que le Casier et le Crosshair sont
+  marquées « BIENTÔT »),
   **ADMIN** (PANNEAU ADMIN, visible uniquement des admins) et **SERVEUR** (RÉGLEMENT,
   DISCORD, PARAMÈTRES DU JEU « BIENTÔT », QUITTER LE SERVEUR) ;
 - une carte de profil à droite : pseudo, ID, K/D, victoires, parties, durée de
@@ -26,6 +27,31 @@ La page `html/index.html` se décompose en quatre zones :
   ligne ainsi que le build quand il est fourni.
 
 La page est autonome : elle ne charge aucune bibliothèque ni URL externe.
+
+## Crosshair
+
+L'onglet **CROSSHAIR** règle le viseur dessiné en jeu à la place du point de
+GTA, à la manière de Valorant :
+
+- couleur (nuancier ou code `#rrggbb`), contour (épaisseur, opacité), point
+  central (taille, opacité), lignes intérieures et extérieures (longueur,
+  épaisseur, écart, opacité), chaque bloc activable à part ;
+- aperçu en direct à la taille réelle (mêmes pixels et même arrondi qu'en
+  jeu) ; chaque réglage s'applique aussitôt en jeu ;
+- **AUCUN · POINT GTA** retire le crosshair et rend le point de GTA (réglage
+  par défaut d'un nouveau joueur) ; **RÉINITIALISER** revient aux valeurs
+  d'origine ;
+- profils : un nom (20 caractères) et **ENREGISTRER** gardent le réglage
+  courant ; **CHARGER** le réapplique, **SUPPRIMER** le retire. Douze profils
+  au plus ; un même nom remplace l'ancien.
+
+Les tailles sont des pixels d'un écran 1080p, mis à l'échelle de la résolution
+du joueur. La page calcule les formes (`html/js/crosshair_geo.js`) ; le client
+(`crosshair.lua`) les revalide (`crosshair_regles.lua`) et les dessine avec
+`DrawRect` quand le joueur tient une arme à feu à pied, en masquant le réticule
+de GTA (composant HUD 14). Rien n'est dessiné dans un véhicule, mort, menu
+natif ouvert ou à la lunette d'un sniper. Réglages et profils restent sur le
+poste du joueur (KVP de `gf_menu`) : rien en base, rien côté serveur.
 
 ## Accessoires d'armes
 
@@ -121,7 +147,7 @@ L'ordre de démarrage est décrit dans [l'architecture](architecture.md) :
 
 ## Limites connues
 
-- Les sections CROSSHAIR, BOUTIQUE, CAISSES, PASS DE COMBAT,
+- Les sections BOUTIQUE, CAISSES, PASS DE COMBAT,
   CONTRIBUTEUR et PARAMÈTRES DU JEU sont « à venir » : elles s'affichent avec
   un badge et ne proposent aucune action.
 - Le menu est indisponible quand l'interface du lobby est ouverte.

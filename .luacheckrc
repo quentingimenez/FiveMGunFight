@@ -51,6 +51,8 @@ globals = {
   "GFRedzoneRegles",
   -- Anti-écrasement en redzone et en attaque (gf_core/ecrasement.lua).
   "GfEcrasement",
+  -- Crosshair du menu pause : formes et profils (gf_menu/crosshair_regles.lua).
+  "GFCrosshairRegles",
   -- Modules partagés de la passerelle de test NUI (gf_testbridge).
   "GfTestbridge",
   "GfTestbridgeGuard",

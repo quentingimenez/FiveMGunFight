@@ -52,7 +52,7 @@ TAILLES_TOLEREES = {
     "server-data/resources/[gunfight]/gf_lobby/html/js/creator.js": 1826,
     "server-data/resources/[gunfight]/gf_lobby/html/js/modes.js": 790,
     "server-data/resources/[gunfight]/gf_lobby/html/js/squad.js": 686,
-    "server-data/resources/[gunfight]/gf_menu/html/js/app.js": 624,
+    "server-data/resources/[gunfight]/gf_menu/html/js/app.js": 620,
 }
 
 MOTS_SCRIPTS = (

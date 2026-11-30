@@ -11,7 +11,11 @@ ui_page 'html/index.html'
 shared_script 'config.lua'
 shared_script 'menu_state.lua'
 server_script 'server.lua'
-client_script 'client.lua'
+client_scripts {
+    'crosshair_regles.lua',
+    'crosshair.lua',
+    'client.lua',
+}
 
 dependencies {
     'gf_core',
@@ -22,11 +26,14 @@ dependencies {
 files {
     'html/index.html',
     'html/css/menu.css',
+    'html/css/crosshair.css',
     'html/js/nui.js',
     'html/js/nav.js',
     'html/js/app.js',
     'html/js/catalogue.js',
     'html/js/partie.js',
+    'html/js/crosshair_geo.js',
+    'html/js/crosshair.js',
     'html/data/coloris.json',
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',
