@@ -114,6 +114,13 @@ joueurs dans `Config.OthersRadius`) et le rejoue chez la victime avec
 `replay.lua` : interpolation des positions, caps et caméra entre échantillons.
 Ce rejeu ne rejoue **aucun tir ni effet**, seulement des trajectoires.
 
+Chaque acteur est rejoué par une copie locale de son ped (`ClonePed`), sauf un
+joueur distant mort : en échange de kills, le tueur meurt aussi et son ped est
+en animation de mort ou recréé par sa réapparition. Le cloner à ce moment est
+la piste retenue pour le plantage de la victime signalé en échange de kills
+(`GTA5_b3889.exe+16E6147`), à confirmer à deux joueurs. Il est alors rejoué
+avec le modèle de base (`GFKillcamTrack.peutCloner`).
+
 ## Réglages
 
 Partagés client/serveur dans `config.lua`.
