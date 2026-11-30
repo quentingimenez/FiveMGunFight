@@ -178,7 +178,7 @@ quitter le serveur. Structure décrite dans [`menu-pause.md`](../menu-pause.md).
 | bandeau de partie | pastille danger `REDZONE TEST`, chrono `3:30`, `CHACUN POUR SOI · KILLS 0 · MORTS 0` |
 | filet de rail | 5 px d'accent, toute la hauteur, à l'extrémité gauche |
 | rail | groupes `PARTIE`, `ÉQUIPEMENT`, `ADMIN`, `SERVEUR` ; items de 450 × 44 |
-| scène | filigrane « [ JEU EN ARRIÈRE-PLAN — FL OU ] » |
+| scène | vide : le jeu reste visible (l'annotation « [ JEU EN ARRIÈRE-PLAN — FL OU ] » de la maquette n'est pas affichée) |
 | carte de profil | `K/D`, `VICTOIRES`, `PARTIES`, `SESSION`, `MEMBRE DEPUIS`, `RANG`, `MODE ACTUEL` (pastille danger) |
 | barre de touches | `↑` `↓` NAVIGUER, `ENTRÉE` CHOISIR, `ÉCHAP` REPRENDRE |
 
@@ -194,7 +194,8 @@ quitter le serveur. Structure décrite dans [`menu-pause.md`](../menu-pause.md).
 **Écart.** Existe (`gf_menu/html/index.html`, `.rail-item`, `.stage-panel`).
 Réaligné dans la deuxième PR de migration (jetons `--gf-*`, filet de rail de
 4 px, barre haute `PAUSE` + `GUNFIGHT · MENU`, item courant en drapeau, badges
-`BIENTÔT` ambre, filigrane de scène vide). Reste hors périmètre : le bandeau de
+`BIENTÔT` ambre). L'annotation de maquette de la scène vide n'est pas affichée
+en jeu. Reste hors périmètre : le bandeau de
 partie (`REDZONE TEST`, chrono, `KILLS`/`MORTS`) que l'état NUI ne fournit pas
 encore, et la largeur exacte de la carte de profil.
 

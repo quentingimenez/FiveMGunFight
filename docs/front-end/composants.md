@@ -441,8 +441,9 @@ aucun pictogramme de souris.
 
 ## Filigrane de scène
 
-Texte centré qui signale ce qu'on voit derrière l'interface
-(« [ JEU EN ARRIÈRE-PLAN — FL OU ] »).
+Texte centré qui signale ce qu'on voit derrière l'interface. Une annotation
+de maquette (« [ JEU EN ARRIÈRE-PLAN — FL OU ] ») ne s'affiche jamais en jeu :
+derrière le menu pause, la scène vide laisse simplement voir le jeu.
 
 - `--gf-font-label` 11, `--gf-text-3`, interlettrage `0.22em`, capitales ;
 - jamais au-dessus d'une zone cliquable : `pointer-events: none` ;
