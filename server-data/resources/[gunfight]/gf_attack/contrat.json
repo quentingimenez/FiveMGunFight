@@ -9,7 +9,6 @@
   ],
   "consomme": [
     "gf_admin:LogAction",
-    "gf_core:DeleteVehicle",
     "gf_core:RegisterMode",
     "gf_lobby:ForceLaunchQueue",
     "gf_maps:GetActiveMaps"
