@@ -5,6 +5,8 @@
 --  serveur qui horodate les échantillons et construit le clip de killcam.
 -- =============================================================================
 
+-- luacheck: globals GFKillcamRecord
+
 local lot = {}
 local prochainEchantillon = 0
 local prochainEnvoi = 0
@@ -101,3 +103,9 @@ CreateThread(function()
         end
     end
 end)
+
+-- ---------------------------------------------------------------- Export
+
+-- Etat d'enregistrement partage avec capture.lua : la capture video suit
+-- exactement le critere des echantillons, sans le dupliquer.
+GFKillcamRecord = { peutEnregistrer = peutEnregistrer }

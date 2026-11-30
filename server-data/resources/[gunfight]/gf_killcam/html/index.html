@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gf_killcam</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Calque de lecture : opaque, plein ecran, cache hors lecture. -->
+  <div id="replay" class="hidden" aria-hidden="true">
+    <video id="player" muted playsinline preload="auto"></video>
+    <div class="bar">
+      <span class="label">KILLCAM</span>
+      <span id="killer-name" class="killer"></span>
+      <button id="skip" type="button">Passer <span class="key">Echap</span></button>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="ring.js"></script>
+  <script src="webm.js"></script>
+  <script src="support.js"></script>
+  <script src="capture.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

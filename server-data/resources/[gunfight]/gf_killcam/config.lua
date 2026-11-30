@@ -37,3 +37,36 @@ Config.Modes = {
     attack = true,   -- Attaque : mode principal de prise de zone
     redzone = true,  -- Redzone : chacun pour soi autour d'une zone fixe
 }
+
+-- =============================================================================
+--  Killcam video : la victime revoit les dernieres secondes du point de vue du
+--  tueur, encodees par la page NUI du tueur. Le rejeu de donnees ci-dessus
+--  reste le repli quand le clip video n'arrive pas a temps.
+--  Durees en millisecondes, sauf Width/Height (pixels), Fps (images par
+--  seconde), Bitrate (bits par seconde) et Bps (octets par seconde).
+-- =============================================================================
+Config.Video = {
+    -- Active la capture video et la lecture du clip ; desactivee, seule la
+    -- killcam de donnees est utilisee.
+    Enabled = true,
+    -- Resolution de capture transmise a la page NUI.
+    Width = 854,
+    Height = 480,
+    -- Encodeur : images par seconde et debit vise.
+    Fps = 24,
+    Bitrate = 1500000,
+    -- Anneau conserve par la page (dernieres secondes) et taille d'un segment.
+    RingMs = 30000,
+    SegmentMs = 4000,
+    -- Delai laisse au tueur pour rendre son clip, puis marge ajoutee a
+    -- l'attente de reapparition de la victime.
+    WaitMs = 2500,
+    MarginMs = 2500,
+    -- Duree ou la page de lecture garde le focus apres la fin annoncee du clip :
+    -- la victime ne reapparait pas sous une page NUI encore ouverte.
+    EndMarginMs = 3000,
+    -- Plafond total du clip en caracteres base64, et debit du transfert latent
+    -- en octets par seconde (3e argument de TriggerLatentClientEvent).
+    MaxClipChars = 4 * 1024 * 1024,
+    Bps = 2 * 1024 * 1024,
+}
