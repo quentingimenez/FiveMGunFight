@@ -74,7 +74,11 @@ local function serveur()
         },
     })
 
-    for _, fichier in ipairs({ 'config.lua', 'track.lua', 'server.lua' }) do
+    sb:load(RESSOURCE .. 'config.lua')
+    -- Ce test couvre le flux vidéo : il l'active, quelle que soit la valeur
+    -- par défaut de config.lua (coupée, voir docs/killcam.md).
+    sb.env.Config.Video.Enabled = true
+    for _, fichier in ipairs({ 'track.lua', 'server.lua' }) do
         sb:load(RESSOURCE .. fichier)
     end
 
@@ -350,8 +354,11 @@ local function client()
         },
     })
 
-    -- Ordre du manifeste : record, capture, replay.
-    for _, fichier in ipairs({ 'config.lua', 'record.lua', 'capture.lua', 'replay.lua' }) do
+    -- Ordre du manifeste : record, capture, replay. Flux vidéo testé : activé,
+    -- quelle que soit la valeur par défaut de config.lua.
+    sb:load(RESSOURCE .. 'config.lua')
+    sb.env.Config.Video.Enabled = true
+    for _, fichier in ipairs({ 'record.lua', 'capture.lua', 'replay.lua' }) do
         sb:load(RESSOURCE .. fichier)
     end
 

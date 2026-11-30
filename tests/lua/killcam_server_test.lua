@@ -111,8 +111,11 @@ check(Config.MaxOthers == 6, 'config : MaxOthers=6 au chargement')
 check(Config.OthersRadius == 120.0, 'config : OthersRadius=120.0 au chargement')
 check(Config.Modes and Config.Modes.attack == true and Config.Modes.redzone == true,
     'config : Modes attack et redzone actifs')
-check(type(Config.Video) == 'table' and Config.Video.Enabled == true,
-    'config : bloc Video present et actif au chargement')
+-- Vidéo coupée par défaut : l'encodage du clip chez le tueur faisait planter
+-- son jeu au moment du kill (docs/killcam.md, Limites). Le rejeu de données
+-- prend le relais tant que la cause n'est pas corrigée.
+check(type(Config.Video) == 'table' and Config.Video.Enabled == false,
+    'config : bloc Video present et desactive au chargement')
 check(Config.Video.Width == 854 and Config.Video.Height == 480,
     'config : capture 854x480 (480p minimum)')
 check(Config.Video.RingMs == 30000 and Config.Video.Fps == 24,
