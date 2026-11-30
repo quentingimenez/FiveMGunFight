@@ -154,9 +154,9 @@ mort, dans les deux sens.
 - **Vidéo coupée par défaut** (`Config.Video.Enabled = false`) : en attaque de
   zone, le jeu du tueur plantait au moment du kill, quand le serveur lui demande
   d'encoder le clip. Signalé par les joueurs le 30/11/2026, sans rapport de
-  plantage exploitable. Le rejeu de données est utilisé seul en attendant le
-  correctif ; la réactivation se fait dans `config.lua` après un test à deux
-  joueurs qui s'entretuent et se tuent normalement.
+  plantage exploitable. Le rejeu de données est utilisé seul : une killcam
+  propre sera refaite plus tard
+  ([chantier C25](chantiers-techniques.md#c25--killcam-refaite-proprement)).
 
 - La vidéo est celle de l'**écran de jeu du tueur** : les calques NUI (HUD,
   kill feed) ne sont pas capturés, et le son n'est pas enregistré.

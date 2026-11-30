@@ -50,6 +50,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C22 | Calques NUI possédés par gf_ui | moyenne | 🧪 | C17, C18 | A2, N2 |
 | C23 | gf_core sans connaissance des modes | moyenne | 🧪 | C17, C18, C19 | A1, A2 |
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
+| C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -539,3 +540,19 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : harnais Lua (C18).
 - **Preuve** : mêmes refus aux mêmes cadences qu'avant (tests T2) ; casier
   et accessoires inchangés en jeu.
+
+## C25 — Killcam refaite proprement
+
+- **Constat** : la killcam vidéo (ADR [0006](adr/0006-killcam-video.md)) est
+  coupée (`Config.Video.Enabled = false`, 30 novembre 2026) : en attaque de
+  zone, le jeu du tueur plantait au moment du kill, quand le serveur lui
+  demande d'encoder son clip. Seul le rejeu de données joue, en repli.
+- **Faire** : une killcam refaite proprement, conçue à part (nouvel ADR) :
+  ne jamais charger le jeu du tueur au moment du kill, garder le rejeu de
+  données comme repli. Décision du joueur : la killcam sera refaite plus tard.
+- **Matière brute** : `gf_killcam/capture.lua`, `html/capture.js`, rapports
+  de plantage du tueur (signature `GTA5_b3889.exe+…`) à récupérer en test.
+- **Outils** : test à deux joueurs (T6), journal client
+  (`scripts/journal_client.py`).
+- **Preuve** : deux joueurs s'entretuent et se tuent normalement en attaque et
+  en redzone, sans plantage ni chez le tueur ni chez la victime.
