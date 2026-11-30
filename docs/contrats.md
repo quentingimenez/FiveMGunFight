@@ -44,6 +44,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - StartTestRound
 - Exports consommés
   - gf_admin:LogAction
+  - gf_core:DeleteVehicle
   - gf_core:RegisterMode
   - gf_lobby:ForceLaunchQueue
   - gf_maps:GetActiveMaps
