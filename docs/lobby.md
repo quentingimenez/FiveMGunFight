@@ -679,6 +679,29 @@ Config.Stage = {
   de l'écran (`GFLobbyBackdrop.floorScreenY`). Décaler seulement la caméra ne déplace pas le ped à
   l'écran : il reste au centre tant que le regard le vise.
 
+### Profil Cfx.re
+
+À l'arrivée d'un joueur, `cfx_serveur.lua` lit son identifiant `fivem:` (son
+compte Cfx.re, qui est aussi son compte du forum) et demande sa carte publique
+au forum : `https://forum.cfx.re/user-cards.json?user_ids=…`, une requête pour
+les arrivées des 1,5 s suivantes, cache de 6 h, nouvel essai 5 min après un
+échec. `cfx.lua` (module pur, `tests/lua/lobby_cfx_test.lua`) n'en garde que
+des valeurs vérifiées : photo (`avatar_template` du forum, taille 120), pseudo,
+date d'inscription et titre.
+
+- Sans photo Cfx.re (compte jamais connecté au forum, par exemple), la photo
+  vient du profil Steam public (`steam:`, `steamcommunity.com/profiles/…/?xml=1`,
+  sans clé), sinon de Discord (`discord:`, API `users/{id}`) si la convar
+  secrète `gf_discord_bot_token` contient un jeton de bot. Le profil affiche la
+  source : « Cfx.re », « Steam » ou « Discord ».
+- La photo remplace l'initiale dans le profil du lobby, l'escouade, la liste
+  d'invitation (`html/js/avatar.js`) et la carte de profil du menu Échap
+  (`gf_lobby:GetCfxProfile`, lu par `gf_menu`). Le profil du lobby affiche aussi
+  « Cfx.re · pseudo · depuis AAAA · titre ».
+- Seules les photos du forum Cfx.re, de Steam (`avatars.*steamstatic.com`) et
+  de Discord (`cdn.discordapp.com`) sont affichées ; une photo qui ne charge
+  pas, ou aucun profil trouvé, laissent l'initiale.
+
 ### Fond de scène
 
 Une image CSS ne convient pas : la NUI est dessinée par-dessus le rendu du jeu

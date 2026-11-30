@@ -86,6 +86,17 @@ end
 
 --- Construit l'état complet de la NUI sans effet de bord. Tous les champs de
 --- `ctx` sont facultatifs : un champ manquant donne une valeur neutre.
+--- Photo de profil (fournie par gf_lobby:GetCfxProfile) : seules les photos du
+--- forum Cfx.re, de Steam et de Discord passent ; sinon nil (initiale affichée).
+function GFMenuState.avatar(url)
+    if type(url) ~= 'string' or #url > 260 or url:find('%.%.') then return nil end
+    if url:match('^https://cdn%.discordapp%.com/avatars/%d+/[%w_]+%.png%?size=128$') then return url end
+    if url:match('^https://avatars%.[%w%.]*steamstatic%.com/[%w_/]+%.jpg$') then return url end
+    if not (url:find('^https://forum%.cfx%.re/user_avatar/')
+        or url:find('^https://forum%.cfx%.re/letter_avatar_proxy/')) then return nil end
+    return url:match('^[%w%.:_%-/]+$') and url or nil
+end
+
 function GFMenuState.buildState(ctx)
     local contexte = type(ctx) == 'table' and ctx or {}
     local stats = type(contexte.stats) == 'table' and contexte.stats or nil
@@ -124,6 +135,7 @@ function GFMenuState.buildState(ctx)
             mode = contexte.mode,
             modeLabel = GFMenuState.modeLabel(contexte.mode),
             memberSince = memberSince,
+            avatar = GFMenuState.avatar(contexte.avatar),
         },
         statsAvailable = stats ~= nil,
         stats = {

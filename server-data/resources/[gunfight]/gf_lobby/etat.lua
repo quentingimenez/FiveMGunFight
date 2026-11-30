@@ -180,6 +180,15 @@ local function ensurePlayer(src)
     return player
 end
 
+-- Profil Cfx.re par joueur ([src] = { avatar, pseudo, depuis, titre }),
+-- rempli par cfx_serveur.lua quand le forum a répondu.
+M.Cfx = {}
+
+local function avatarOf(src)
+    local profil = M.Cfx[src]
+    return profil and profil.avatar or nil
+end
+
 local function displayNameOf(src)
     local player = Players[src]
     if player and player.character and player.character.name then
@@ -271,6 +280,7 @@ local function buildState(src)
                 id = member,
                 name = playerName(member),
                 displayName = displayNameOf(member),
+                avatar = avatarOf(member),
                 slot = #members + 1,
                 isLeader = not party or member == party.leader,
                 isSelf = member == src,
@@ -301,6 +311,7 @@ local function buildState(src)
             character = player.character,
             isLeader = not party or party.leader == src,
             inLobby = player.inLobby,
+            cfx = M.Cfx[src],
         },
         party = party and {
             id = party.id,
@@ -355,6 +366,7 @@ M.log = log
 M.notify = notify
 M.ensurePlayer = ensurePlayer
 M.displayNameOf = displayNameOf
+M.avatarOf = avatarOf
 M.findParty = findParty
 M.findIdentifier = findIdentifier
 M.normalizeCharacter = normalizeCharacter

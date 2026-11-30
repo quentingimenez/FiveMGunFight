@@ -300,6 +300,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 
 - Exports fournis
   - ForceLaunchQueue
+  - GetCfxProfile
   - GetLobbyAppearance
 - Exports consommés
   - gf_admin:LogAction
@@ -377,6 +378,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_core:GetMode
   - gf_core:IsAdmin
+  - gf_lobby:GetCfxProfile
   - gf_redzone:CasierAutorise
   - gf_stats:GetPlayerStats
   - gf_thumbs:Get
@@ -406,6 +408,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_stats
   - gf_ui
 - Dépendances optionnelles
+  - gf_lobby
   - gf_redzone
   - gf_thumbs
 - Dette

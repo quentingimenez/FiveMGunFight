@@ -32,6 +32,7 @@ files {
     'html/js/app.js',
     'html/js/catalogue.js',
     'html/js/partie.js',
+    'html/js/profil.js',
     'html/js/crosshair_geo.js',
     'html/js/crosshair.js',
     'html/data/coloris.json',

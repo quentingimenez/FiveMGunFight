@@ -48,6 +48,13 @@ end
 
 --- Lit les statistiques au plus une fois par fenêtre de cache. Le garde-fou
 --- garantit un seul retour même si gf_stats ne répond jamais (ou deux fois).
+-- Photo de profil Cfx.re lue dans gf_lobby (cfx_serveur.lua), si démarré.
+local function photoCfx(src)
+    if GetResourceState('gf_lobby') ~= 'started' then return nil end
+    local ok, profil = pcall(function() return exports.gf_lobby:GetCfxProfile(src) end)
+    return ok and type(profil) == 'table' and profil.avatar or nil
+end
+
 local function lireStats(src, callback)
     local maintenant = GetGameTimer()
     local cached = statsCache[src]
@@ -116,6 +123,7 @@ local function envoyerEtat(src)
             now = GetGameTimer(),
             joinedAt = session.joinedAt,
             isAdmin = isAdmin,
+            avatar = photoCfx(src),
         }
         TriggerClientEvent('gf_menu:state', src, GFMenuState.buildState(ctx))
     end)

@@ -244,14 +244,19 @@
     var hue = (id * 47 + 18) % 360;
 
     var top = el('div', 'profile-top');
-    var avatar = el('div', 'profile-avatar', initial);
-    avatar.style.setProperty('--avatar-hue', String(hue));
-    avatar.setAttribute('aria-hidden', 'true');
-    top.appendChild(avatar);
+    // Photo de profil (Cfx.re, Steam ou Discord) quand le serveur la fournit, sinon l'initiale.
+    var cfx = state.me.cfx && typeof state.me.cfx === 'object' ? state.me.cfx : {};
+    top.appendChild(window.GFAvatar.creer('profile-avatar', initial, hue, cfx.avatar));
     var identity = el('div', 'profile-identity');
     identity.appendChild(el('p', 'eyebrow', 'Profil'));
     identity.appendChild(el('h2', 'profile-name', name));
     identity.appendChild(el('p', 'profile-id', 'JOUEUR #' + id));
+    var compte = [];
+    var sources = { cfx: 'Cfx.re', steam: 'Steam', discord: 'Discord' };
+    if (typeof cfx.pseudo === 'string') compte.push((sources[cfx.source] || 'Cfx.re') + ' · ' + cfx.pseudo);
+    if (typeof cfx.depuis === 'string') compte.push('depuis ' + cfx.depuis.slice(0, 4));
+    if (typeof cfx.titre === 'string') compte.push(cfx.titre);
+    if (compte.length) identity.appendChild(el('p', 'profile-cfx', compte.join(' · ')));
     top.appendChild(identity);
     host.appendChild(top);
 

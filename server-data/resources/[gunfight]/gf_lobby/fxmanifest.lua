@@ -20,6 +20,8 @@ client_scripts {
 server_scripts {
   'queue.lua',
   'etat.lua',
+  'cfx.lua',
+  'cfx_serveur.lua',
   'fichier.lua',
   'escouade.lua',
   'lancement.lua',
@@ -38,6 +40,7 @@ files {
   'html/css/hub.css',
   'html/css/economy.css',
   'html/js/nui.js',
+  'html/js/avatar.js',
   'html/js/app.js',
   'html/js/modes.js',
   'html/js/votes.js',

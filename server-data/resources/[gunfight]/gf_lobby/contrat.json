@@ -2,6 +2,7 @@
   "ressource": "gf_lobby",
   "exports": [
     "ForceLaunchQueue",
+    "GetCfxProfile",
     "GetLobbyAppearance"
   ],
   "consomme": [

@@ -196,6 +196,7 @@ RegisterNetEvent('gf_lobby:requestPlayers', function()
                     list[#list + 1] = {
                         id = other,
                         name = displayNameOf(other),
+                        avatar = Etat.avatarOf(other),
                         partySize = otherParty and #otherParty.members or 1,
                     }
                 end
