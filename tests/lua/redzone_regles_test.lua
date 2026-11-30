@@ -31,15 +31,24 @@ end)
 
 verifier('marges : le client est plus strict que le serveur au bord', function()
     assert(R.MARGE_CLIENT < R.MARGE_SERVEUR)
-    -- 2,5 m dehors : le serveur accepte, le client bloque (pas de fausse mort).
-    assert(R.degatsAutorises(-1, 2.5, false, R.MARGE_SERVEUR))
-    assert(not R.degatsAutorises(-1, 2.5, false, R.MARGE_CLIENT))
+    -- 0,5 m dehors : le serveur accepte (latence), le client bloque (pas de fausse mort).
+    assert(R.degatsAutorises(-1, 0.5, false, R.MARGE_SERVEUR))
+    assert(not R.degatsAutorises(-1, 0.5, false, R.MARGE_CLIENT))
     -- Tout ce que le client accepte, le serveur l'accepte aussi.
     for d = -10, 10, 0.5 do
         if R.degatsAutorises(-1, d, false, R.MARGE_CLIENT) then
             assert(R.degatsAutorises(-1, d, false, R.MARGE_SERVEUR), 'client plus permissif à ' .. d)
         end
     end
+end)
+
+verifier('dehors = intouchable : la marge ne dépasse pas la latence', function()
+    -- Un joueur dehors ne peut pas tirer (tir coupé dès la ligne franchie) :
+    -- il ne doit pas être tué depuis la zone, même à 2 m du bord.
+    assert(R.MARGE_CLIENT == 0, 'le client bloque dès la ligne')
+    assert(R.MARGE_SERVEUR <= 1, 'le serveur ne tolère que la latence')
+    assert(not R.degatsAutorises(-5, 2, false, R.MARGE_SERVEUR), 'victime à 2 m dehors')
+    assert(not R.degatsAutorises(2, -5, false, R.MARGE_SERVEUR), 'tireur à 2 m dehors')
 end)
 
 verifier('anti-écrasement : véhicule proche et en mouvement, en redzone et en attaque', function()
