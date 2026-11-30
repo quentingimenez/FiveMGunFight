@@ -1,0 +1,319 @@
+'use strict';
+// gf_killcam NUI : muxeur WebM, relu par un petit lecteur EBML. Sans DOM.
+// Lancer depuis la racine : node --test tests/js/killcam_webm.test.js
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+  'gf_killcam', 'html');
+const { buildWebm } = require(path.join(HTML, 'webm.js'));
+const { createRing } = require(path.join(HTML, 'ring.js'));
+
+const WIDTH = 854;
+const HEIGHT = 480;
+const FPS = 24;
+
+const ID = {
+  ebml: 0x1A45DFA3,
+  docType: 0x4282,
+  segment: 0x18538067,
+  info: 0x1549A966,
+  timecodeScale: 0x2AD7B1,
+  duration: 0x4489,
+  tracks: 0x1654AE6B,
+  trackEntry: 0xAE,
+  trackNumber: 0xD7,
+  trackType: 0x83,
+  codecId: 0x86,
+  video: 0xE0,
+  pixelWidth: 0xB0,
+  pixelHeight: 0xBA,
+  cluster: 0x1F43B675,
+  timecode: 0xE7,
+  simpleBlock: 0xA3,
+};
+
+/* --- Petit lecteur EBML --------------------------------------------------- */
+
+function lireVint(buf, offset) {
+  const premier = buf[offset];
+  if (premier === undefined) throw new Error('fin de flux a ' + offset);
+  let longueur = 1;
+  let masque = 0x80;
+  while (longueur <= 8 && (premier & masque) === 0) {
+    masque >>= 1;
+    longueur += 1;
+  }
+  if (longueur > 8) throw new Error('VINT invalide a ' + offset);
+  let valeur = premier & (masque - 1);
+  let inconnue = valeur === masque - 1;
+  for (let i = 1; i < longueur; i += 1) {
+    const octet = buf[offset + i];
+    valeur = valeur * 256 + octet;
+    if (octet !== 0xFF) inconnue = false;
+  }
+  return { valeur, longueur, inconnue };
+}
+
+function lireId(buf, offset) {
+  const premier = buf[offset];
+  if (premier === undefined) throw new Error('fin de flux a ' + offset);
+  let longueur = 1;
+  let masque = 0x80;
+  while (longueur <= 4 && (premier & masque) === 0) {
+    masque >>= 1;
+    longueur += 1;
+  }
+  if (longueur > 4) throw new Error('ID EBML invalide a ' + offset);
+  let id = 0;
+  for (let i = 0; i < longueur; i += 1) id = id * 256 + buf[offset + i];
+  return { id, longueur };
+}
+
+function elements(buf, debut, fin) {
+  const liste = [];
+  let curseur = debut;
+  while (curseur < fin) {
+    const id = lireId(buf, curseur);
+    const debutId = curseur;
+    curseur += id.longueur;
+    const taille = lireVint(buf, curseur);
+    curseur += taille.longueur;
+    const debutContenu = curseur;
+    const finContenu = taille.inconnue ? fin : debutContenu + taille.valeur;
+    if (finContenu > fin) throw new Error('element qui depasse son conteneur');
+    liste.push({
+      id: id.id,
+      debutId,
+      debut: debutContenu,
+      fin: finContenu,
+      taille: taille.valeur,
+      inconnue: taille.inconnue,
+      octets: buf.subarray(debutContenu, finContenu),
+    });
+    curseur = finContenu;
+  }
+  return liste;
+}
+
+function enfant(liste, id, nom) {
+  const trouve = liste.find((e) => e.id === id);
+  assert.ok(trouve, nom || ('element 0x' + id.toString(16)));
+  return trouve;
+}
+
+function enfants(liste, id) {
+  return liste.filter((e) => e.id === id);
+}
+
+function lireUInt(el) {
+  let valeur = 0;
+  for (const octet of el.octets) valeur = valeur * 256 + octet;
+  return valeur;
+}
+
+function lireFloat(el) {
+  const vue = new DataView(el.octets.buffer, el.octets.byteOffset, el.octets.byteLength);
+  assert.equal(el.octets.byteLength, 8, 'duree sur 8 octets');
+  return vue.getFloat64(0, false);
+}
+
+function lireString(el) {
+  return Buffer.from(el.octets).toString('utf8');
+}
+
+function lireBloc(buf, el) {
+  const piste = lireVint(buf, el.debut);
+  let curseur = el.debut + piste.longueur;
+  let relatif = (buf[curseur] << 8) | buf[curseur + 1];
+  if (relatif & 0x8000) relatif -= 0x10000;
+  const drapeaux = buf[curseur + 2];
+  curseur += 3;
+  return {
+    piste: piste.valeur,
+    relatif,
+    keyFrame: (drapeaux & 0x80) !== 0,
+    donnees: buf.subarray(curseur, el.fin),
+  };
+}
+
+function analyser(bytes) {
+  const buf = Buffer.from(bytes);
+  const haut = elements(buf, 0, buf.length);
+  const segment = enfant(haut, ID.segment, 'Segment');
+  const enfantsSegment = elements(buf, segment.debut, segment.fin);
+  const info = enfant(enfantsSegment, ID.info, 'Info');
+  const tracks = enfant(enfantsSegment, ID.tracks, 'Tracks');
+  const clusters = enfants(enfantsSegment, ID.cluster);
+  const entrees = elements(buf, tracks.debut, tracks.fin).filter((e) => e.id === ID.trackEntry);
+  return {
+    buf,
+    haut,
+    segment,
+    enfantsSegment,
+    info,
+    infoEnfants: elements(buf, info.debut, info.fin),
+    tracks,
+    entrees,
+    clusters,
+    blocs: clusters.map((cluster) => {
+      const enfantsCluster = elements(buf, cluster.debut, cluster.fin);
+      const timecode = enfant(enfantsCluster, ID.timecode, 'Timecode du cluster');
+      return {
+        timecode: lireUInt(timecode),
+        blocs: enfants(enfantsCluster, ID.simpleBlock).map((el) => lireBloc(buf, el)),
+      };
+    }),
+  };
+}
+
+/* --- Fixtures ------------------------------------------------------------- */
+
+function chunkAt(index) {
+  const data = new Uint8Array([0x10, 0x20, index & 0xFF, 0x80, index & 0x7F]);
+  return {
+    timestampUs: Math.round(index * (1000000 / FPS)),
+    keyFrame: index % FPS === 0,
+    data,
+  };
+}
+
+function serie(nombre) {
+  const liste = [];
+  for (let i = 0; i < nombre; i += 1) liste.push(chunkAt(i));
+  return liste;
+}
+
+function construire(chunks, options) {
+  return buildWebm(chunks, options || { width: WIDTH, height: HEIGHT, fps: FPS });
+}
+
+/* --- Tests ---------------------------------------------------------------- */
+
+test('en-tete EBML : magie et DocType webm', () => {
+  const bytes = construire(serie(4));
+  assert.deepEqual(Array.from(bytes.subarray(0, 4)), [0x1A, 0x45, 0xDF, 0xA3]);
+
+  const vue = analyser(bytes);
+  const ebml = enfant(vue.haut, ID.ebml, 'en-tete EBML');
+  const entete = elements(vue.buf, ebml.debut, ebml.fin);
+  const docType = enfant(entete, ID.docType, 'DocType');
+  assert.equal(lireString(docType), 'webm');
+  assert.equal(docType.octets.byteLength, 4);
+});
+
+test('le Segment annonce une taille inconnue', () => {
+  const vue = analyser(construire(serie(4)));
+  assert.equal(vue.segment.inconnue, true);
+  assert.equal(vue.buf[vue.segment.debutId + 4], 0x01);
+  for (let i = 0; i < 7; i += 1) {
+    assert.equal(vue.buf[vue.segment.debutId + 5 + i], 0xFF);
+  }
+});
+
+test('Info : echelle de temps a 1 ms et duree reelle', () => {
+  const vue = analyser(construire(serie(96)));
+  const echelle = enfant(vue.infoEnfants, ID.timecodeScale, 'TimecodeScale');
+  assert.equal(lireUInt(echelle), 1000000);
+  const duree = enfant(vue.infoEnfants, ID.duration, 'Duration');
+  assert.equal(lireFloat(duree), 4000);
+});
+
+test('Tracks : un seul track video V_VP8 de 854x480', () => {
+  const vue = analyser(construire(serie(96)));
+  assert.equal(vue.entrees.length, 1);
+  const entree = elements(vue.buf, vue.entrees[0].debut, vue.entrees[0].fin);
+  assert.equal(lireUInt(enfant(entree, ID.trackNumber)), 1);
+  assert.equal(lireUInt(enfant(entree, ID.trackType)), 1, 'track video');
+  assert.equal(lireString(enfant(entree, ID.codecId)), 'V_VP8');
+
+  const video = enfant(entree, ID.video, 'Video');
+  const videoEnfants = elements(vue.buf, video.debut, video.fin);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelWidth)), WIDTH);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelHeight)), HEIGHT);
+});
+
+test('un cluster par keyframe, tous les blocs presents', () => {
+  const chunks = serie(96);
+  const vue = analyser(construire(chunks));
+  const attendu = chunks.filter((c) => c.keyFrame).length;
+  assert.equal(vue.clusters.length, attendu);
+  assert.equal(vue.blocs.length, attendu);
+  for (const cluster of vue.blocs) {
+    assert.equal(cluster.blocs[0].keyFrame, true, 'cluster ouvert sur un keyframe');
+  }
+  const total = vue.blocs.reduce((somme, cluster) => somme + cluster.blocs.length, 0);
+  assert.equal(total, chunks.length);
+});
+
+test('SimpleBlocks : piste 1, drapeaux et donnees intacts', () => {
+  const chunks = serie(96);
+  const vue = analyser(construire(chunks));
+  const blocs = vue.blocs.flatMap((cluster) => cluster.blocs);
+  assert.equal(blocs.length, chunks.length);
+  for (let i = 0; i < blocs.length; i += 1) {
+    assert.equal(blocs[i].piste, 1);
+    assert.equal(blocs[i].keyFrame, chunks[i].keyFrame, 'drapeau du bloc ' + i);
+    assert.ok(Buffer.from(blocs[i].donnees).equals(Buffer.from(chunks[i].data)),
+      'donnees du bloc ' + i);
+  }
+});
+
+test('horodatages croissants, premier bloc a zero', () => {
+  const vue = analyser(construire(serie(96)));
+  const absolus = [];
+  for (const cluster of vue.blocs) {
+    for (const bloc of cluster.blocs) absolus.push(cluster.timecode + bloc.relatif);
+  }
+  assert.equal(absolus[0], 0);
+  for (let i = 1; i < absolus.length; i += 1) {
+    assert.ok(absolus[i] > absolus[i - 1],
+      'bloc ' + i + ' : ' + absolus[i] + ' > ' + absolus[i - 1]);
+  }
+});
+
+test('une fenetre demandee demarre sur un keyframe, horodatages relatifs', () => {
+  const chunks = serie(96);
+  const ring = createRing();
+  for (const chunk of chunks) ring.push(chunk);
+
+  const fenetre = ring.select(3500000, 1000000, 30000000);
+  assert.equal(fenetre[0].keyFrame, true);
+  assert.equal(fenetre[0].data, chunks[48].data);
+
+  const vue = analyser(construire(fenetre));
+  const blocs = vue.blocs.flatMap((cluster) => cluster.blocs);
+  assert.equal(blocs.length, fenetre.length);
+  assert.equal(vue.clusters.length, 2);
+  assert.equal(blocs[0].keyFrame, true);
+  assert.equal(vue.blocs[0].timecode, 0);
+  assert.equal(blocs[0].relatif, 0);
+  const duree = lireFloat(enfant(vue.infoEnfants, ID.duration, 'Duration'));
+  assert.ok(duree >= 1990 && duree <= 2010, 'duree de la fenetre : ' + duree);
+});
+
+test('options par defaut et entrees invalides', () => {
+  const vue = analyser(buildWebm(serie(2)));
+  const entree = elements(vue.buf, vue.entrees[0].debut, vue.entrees[0].fin);
+  const video = enfant(entree, ID.video, 'Video');
+  const videoEnfants = elements(vue.buf, video.debut, video.fin);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelWidth)), 854);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelHeight)), 480);
+
+  assert.throws(() => buildWebm([], {}), /aucun chunk/);
+  assert.throws(() => buildWebm([{ timestampUs: 0 }], {}), /donnees absentes/);
+  assert.throws(() => buildWebm([{ data: new Uint8Array([1]) }], {}), /horodatage invalide/);
+  assert.throws(() => buildWebm(null, {}), /aucun chunk/);
+});
+
+test('le prefixe base64 du clip est celui qu attend le serveur', () => {
+  // Contrat gf_killcam:clip : l'ID EBML 1A 45 DF A3 donne « GkXf » en base64.
+  // Le 5e octet est la taille du segment (VINT), il varie : « GkXfow » serait
+  // le prefixe d un fichier vide, jamais celui d un vrai clip.
+  const buf = Buffer.from(buildWebm(serie(1), { width: 854, height: 480, fps: 24 }));
+  assert.deepEqual([...buf.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3]);
+  const base64 = buf.toString('base64');
+  assert.equal(base64.slice(0, 4), 'GkXf');
+  assert.notEqual(base64.slice(0, 6), 'GkXfow');
+});

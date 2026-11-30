@@ -277,6 +277,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - RemainingMs
 - Exports consommés
   - gf_core:GetMode
+  - gf_ui:PopLayer
+  - gf_ui:PushLayer
 - Événements émis
   - Aucun.
 - Événements écoutés
@@ -288,6 +290,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_mode
 - Dépendances dures
   - gf_core
+  - gf_ui
 - Dépendances optionnelles
   - Aucun.
 - Dette

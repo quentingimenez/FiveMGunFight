@@ -13,9 +13,27 @@ shared_scripts {
 
 client_scripts {
     'record.lua',
+    'capture.lua',
     'replay.lua',
 }
 
 server_script 'server.lua'
 
-dependency 'gf_core'
+ui_page 'html/index.html'
+
+files {
+    'html/index.html',
+    'html/style.css',
+    'html/ring.js',
+    'html/webm.js',
+    'html/support.js',
+    'html/capture.js',
+    'html/app.js',
+    'html/vendor/three.min.js',
+    'html/vendor/LICENSE-three.txt',
+}
+
+dependencies {
+    'gf_core',
+    'gf_ui',
+}

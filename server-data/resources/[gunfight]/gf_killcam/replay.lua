@@ -1,6 +1,8 @@
 -- Lecture de la killcam : rejoue le point de vue du tueur a partir du clip recu.
 -- Ce fichier ne fait aucun appel reseau sortant et ne touche pas a gf_core:spawned.
 
+-- luacheck: globals GFKillcamReplay
+
 local etat = nil
 local generation = 0
 
@@ -301,3 +303,9 @@ AddEventHandler('onResourceStop', function(resource)
         terminer()
     end
 end)
+
+-- ---------------------------------------------------------------- Export
+
+-- Arret partage avec capture.lua : lancer une video ferme d'abord le rejeu de
+-- donnees, qui occupe le meme focus NUI.
+GFKillcamReplay = { stop = terminer }

@@ -116,6 +116,24 @@ else
   fi
 fi
 
+# --- 3 bis. Tests JavaScript (modules NUI sans DOM) -------------------------
+titre "Tests JavaScript (node --test)"
+if ! trouver node; then
+  absent "node"
+else
+  shopt -s nullglob
+  suites_js=(tests/js/*.test.js)
+  shopt -u nullglob
+  if [ "${#suites_js[@]}" -eq 0 ]; then
+    ok "aucun test JS"
+  elif sortie="$(node --test "${suites_js[@]}" 2>&1)"; then
+    ok "$(printf '%s\n' "$sortie" | sed -n 's/^[#ℹ][[:space:]]*pass [0-9][0-9]*$/\0/p' | head -n 1)"
+  else
+    echec "tests/js"
+    printf '%s\n' "$sortie" | details
+  fi
+fi
+
 # --- 4. Scripts shell -------------------------------------------------------
 titre "Scripts shell (sh -n / bash -n, shellcheck)"
 shellcheck_disponible=0

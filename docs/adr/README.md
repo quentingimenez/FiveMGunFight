@@ -78,3 +78,4 @@ mots.
 | [0003](0003-methode-de-developpement.md) | méthode de développement en phases et portes | accepté |
 | [0004](0004-architecture-cible.md) | couches, propriétaires et frontières entre ressources | accepté |
 | [0005](0005-charte-graphique-nui.md) | charte graphique des interfaces NUI | accepté |
+| [0006](0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur et repli sur le rejeu de données | proposé |

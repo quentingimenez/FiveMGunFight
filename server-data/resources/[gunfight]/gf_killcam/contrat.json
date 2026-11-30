@@ -4,7 +4,9 @@
     "RemainingMs"
   ],
   "consomme": [
-    "gf_core:GetMode"
+    "gf_core:GetMode",
+    "gf_ui:PopLayer",
+    "gf_ui:PushLayer"
   ],
   "emet": [],
   "ecoute": [
@@ -19,7 +21,8 @@
   },
   "dependances": {
     "dures": [
-      "gf_core"
+      "gf_core",
+      "gf_ui"
     ],
     "optionnelles": []
   },

@@ -30,7 +30,9 @@ local names = {
 local players = {}
 
 local handlers = {}         -- RegisterNetEvent(name, fn) et AddEventHandler(name, fn)
-local clips = {}            -- { { event, target, bytes, clip }, ... }
+local clips = {}            -- { { event, target, bytes, clip, args }, ... }
+local requests = {}         -- TriggerClientEvent : { event, target, args }
+local timers = {}           -- SetTimeout : { echeance, fn } (horloge du test)
 local prints = {}           -- print capturé de l'environnement serveur
 local exported = {}         -- exports('Nom', fn) / exports('Ressource', table)
 
@@ -67,10 +69,16 @@ local env = setmetatable({
     AddEventHandler = function(name, fn)
         if type(fn) == 'function' then handlers[name] = fn end
     end,
-    TriggerLatentClientEvent = function(event, target, bytes, clip)
-        clips[#clips + 1] = { event = event, target = target, bytes = bytes, clip = clip }
+    TriggerLatentClientEvent = function(event, target, bytes, clip, ...)
+        clips[#clips + 1] = { event = event, target = target, bytes = bytes, clip = clip,
+            args = { ... } }
     end,
-    TriggerClientEvent = function() end,
+    TriggerClientEvent = function(event, target, ...)
+        requests[#requests + 1] = { event = event, target = target, args = { ... } }
+    end,
+    SetTimeout = function(delay, fn)
+        timers[#timers + 1] = { echeance = clock + delay, fn = fn }
+    end,
     TriggerEvent = function() end,
     RegisterCommand = function() end,
     CreateThread = function() end,
@@ -103,6 +111,14 @@ check(Config.MaxOthers == 6, 'config : MaxOthers=6 au chargement')
 check(Config.OthersRadius == 120.0, 'config : OthersRadius=120.0 au chargement')
 check(Config.Modes and Config.Modes.attack == true and Config.Modes.redzone == true,
     'config : Modes attack et redzone actifs')
+check(type(Config.Video) == 'table' and Config.Video.Enabled == true,
+    'config : bloc Video present et actif au chargement')
+check(Config.Video.Width == 854 and Config.Video.Height == 480,
+    'config : capture 854x480 (480p minimum)')
+check(Config.Video.RingMs == 30000 and Config.Video.Fps == 24,
+    'config : anneau de 30 s a 24 i/s')
+check(Config.Video.EndMarginMs == 3000 and Config.Video.MaxClipChars == 4 * 1024 * 1024,
+    'config : marge de fin et plafond total du clip')
 
 assert(loadfile(base .. 'track.lua', 't', env))()
 assert(env.GFKillcamTrack, 'GFKillcamTrack absent de track.lua')
@@ -113,6 +129,7 @@ local samplesHandler = assert(handlers['gf_killcam:samples'],
 local killedHandler = assert(handlers['gf:playerKilled'], 'handler gf:playerKilled absent')
 local droppedHandler = assert(handlers['playerDropped'], 'handler playerDropped absent')
 local modeLeftHandler = assert(handlers['gf:modeLeft'], 'handler gf:modeLeft absent')
+local clipHandler = assert(handlers['gf_killcam:clip'], 'handler gf_killcam:clip absent')
 
 local RemainingMs = exported.RemainingMs
 if type(RemainingMs) ~= 'function' and type(exported.gf_killcam) == 'table' then
@@ -145,10 +162,47 @@ local function lastClip()
     return clips[#clips]
 end
 
+local function lastRequest()
+    return requests[#requests]
+end
+
+-- Segment WebM factice : prefixe EBML en base64 puis du remplissage.
+local function segment(taille)
+    -- Prefixe reel du muxeur : base64 de l'ID EBML 1A 45 DF A3.
+    return 'GkXf' .. string.rep('A', taille - 4)
+end
+
+-- Rend un clip comme le client du tueur (handler latent).
+local function rendreClip(src, ticket, segments)
+    env.source = src
+    clipHandler(ticket, segments)
+end
+
+-- Avance l'horloge du test et declenche les delais echus, dans l'ordre de pose.
+local function avancer(ms)
+    clock = clock + ms
+    local encore = true
+    while encore do
+        encore = false
+        for i = #timers, 1, -1 do
+            local timer = timers[i]
+            if timer.echeance <= clock then
+                table.remove(timers, i)
+                timer.fn()
+                encore = true
+            end
+        end
+    end
+end
+
 local function reset()
     -- Horloge strictement croissante entre les scénarios (le rate-limit est interne).
     clock = clock + 10000
     clips = {}
+    requests = {}
+    timers = {}
+    -- Les cas du rejeu de donnees n'attendent aucun clip video.
+    Config.Video.Enabled = false
     modes = {}
     players = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11' }
     for src in pairs(names) do modes[src] = 'attack' end
@@ -384,6 +438,135 @@ do
     env.source = 2
     droppedHandler('déconnexion')
     check(RemainingMs(2) == 0, 'cas 10 : RemainingMs=0 après playerDropped')
+end
+
+-- 11. Video active : le clip est demande au tueur, pas le rejeu de donnees.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 555, 'attack')
+
+    check(#clips == 0, 'cas 11 : aucun rejeu de donnees envoye immediatement')
+    local demande = lastRequest()
+    check(demande ~= nil and demande.event == 'gf_killcam:clipRequest',
+        'cas 11 : demande gf_killcam:clipRequest')
+    check(demande and demande.target == 1, 'cas 11 : demande adressee au tueur')
+    local ticket = demande and demande.args[1]
+    check(type(ticket) == 'string' and #ticket > 0 and #ticket <= 48,
+        'cas 11 : ticket transmis')
+    check(ticket ~= nil and ticket:find('^k%d+%-%x+$') ~= nil, 'cas 11 : forme du ticket')
+    check(demande and demande.args[2] == 8000, 'cas 11 : duree demandee = 8000 ms')
+    check(RemainingMs(2) == 8000 + Config.Video.MarginMs,
+        'cas 11 : marge de transfert ajoutee a l attente')
+end
+
+-- 12. Clip valide : la victime recoit la video, une seule fois par ticket.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 556, 'attack')
+    local ticket = lastRequest().args[1]
+    local segments = { segment(32), segment(64) }
+    rendreClip(1, ticket, segments)
+
+    local envoye = lastClip()
+    check(envoye ~= nil and envoye.event == 'gf_killcam:playVideo',
+        'cas 12 : clip video envoye a la victime')
+    check(envoye and envoye.target == 2, 'cas 12 : destinataire = victime')
+    check(envoye and envoye.bytes == Config.Video.Bps, 'cas 12 : debit latent du contrat')
+    check(envoye and type(envoye.clip) == 'table' and #envoye.clip == 2,
+        'cas 12 : segments transmis')
+    check(envoye and envoye.args[1] == 8000, 'cas 12 : duree transmise')
+    check(envoye and envoye.args[2] == 'Tueur', 'cas 12 : nom du tueur transmis')
+    -- Transfert latent estime (96 caracteres a 2 Mio/s) plus 200 ms de garde.
+    local transfert = math.ceil((32 + 64) * 1000 / Config.Video.Bps) + 200
+    check(RemainingMs(2) == 8000 + Config.Video.EndMarginMs + transfert,
+        'cas 12 : attente = duree + EndMarginMs + transfert')
+
+    local avant = #clips
+    rendreClip(1, ticket, segments)
+    check(#clips == avant, 'cas 12 : un ticket ne rend qu un clip')
+    avancer(Config.Video.WaitMs)
+    check(#clips == avant, 'cas 12 : le repli par timeout ne joue plus')
+end
+
+-- 13. Clip refuse quand il ne vient pas du tueur : le repli joue.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 557, 'attack')
+    local ticket = lastRequest().args[1]
+    rendreClip(2, ticket, { segment(32) })
+    check(#clips == 0, 'cas 13 : clip d une autre source refuse')
+    avancer(Config.Video.WaitMs)
+    local envoye = lastClip()
+    check(envoye ~= nil and envoye.event == 'gf_killcam:play',
+        'cas 13 : repli de donnees apres le delai')
+    check(envoye and envoye.target == 2, 'cas 13 : repli adresse a la victime')
+end
+
+-- 14. Segments invalides : prefixe, nombre, poids unitaire, poids total.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 558, 'attack')
+    local ticket = lastRequest().args[1]
+
+    rendreClip(1, ticket, { 'pas-du-webm' })
+    check(#clips == 0, 'cas 14 : prefixe EBML exige')
+    rendreClip(1, ticket, { segment(16), segment(16), segment(16), segment(16), segment(16) })
+    check(#clips == 0, 'cas 14 : 5 segments refuses')
+    rendreClip(1, ticket, { segment(4 * 1024 * 1024 + 1) })
+    check(#clips == 0, 'cas 14 : segment au-dela du plafond unitaire refuse')
+    rendreClip(1, ticket, { segment(3 * 1024 * 1024), segment(3 * 1024 * 1024) })
+    check(#clips == 0, 'cas 14 : total au-dela de MaxClipChars refuse')
+    rendreClip(1, ticket, { segment(16), segment(16), segment(16), segment(16) })
+    check(#clips == 1 and lastClip().event == 'gf_killcam:playVideo',
+        'cas 14 : 4 segments valides acceptes')
+end
+
+-- 14 bis. Un VP8 qui depasse le debit vise garde sa marge : un segment de 12 s
+-- sous traite (~3,2 M de caracteres) reste accepte sous le plafond total.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 559, 'attack')
+    local ticket = lastRequest().args[1]
+    local gros = 3 * 1024 * 1024 + 200000
+    rendreClip(1, ticket, { segment(gros) })
+    check(#clips == 1 and lastClip().event == 'gf_killcam:playVideo',
+        'cas 14 bis : clip au-dessus du debit vise mais sous le plafond accepte')
+    check(RemainingMs(2) == 8000 + Config.Video.EndMarginMs
+            + math.ceil(gros * 1000 / Config.Video.Bps) + 200,
+        'cas 14 bis : attente couvrant aussi le transfert du clip lourd')
+end
+
+-- 15. Ticket expire ou inconnu : aucun clip video, repli joue.
+do
+    reset()
+    Config.Video.Enabled = true
+    send(1, { sample(0, 1) })
+    send(2, { sample(0, 2) })
+    kill(2, 1, 559, 'attack')
+    local ticket = lastRequest().args[1]
+    avancer(Config.Video.WaitMs)
+    local avant = #clips
+    check(avant == 1 and lastClip().event == 'gf_killcam:play',
+        'cas 15 : repli envoye apres expiration')
+    rendreClip(1, ticket, { segment(32) })
+    check(#clips == avant, 'cas 15 : clip rendu trop tard ignore')
+    rendreClip(1, 'k-inconnu', { segment(32) })
+    check(#clips == avant, 'cas 15 : ticket inconnu ignore')
 end
 
 -- Confidentialité : aucun identifiant ni adresse IP dans les logs serveur.
