@@ -8,12 +8,13 @@
 
 GFRedzoneRegles = {}
 
--- Marge (m) au bord de la zone : le serveur accepte jusqu'à 3 m dehors. Le
--- client est plus strict d'un mètre, car sa position des autres joueurs peut
--- différer un peu de celle du serveur : mieux vaut un tir bloqué au ras du bord
--- qu'une fausse mort.
-GFRedzoneRegles.MARGE_SERVEUR = 3.0
-GFRedzoneRegles.MARGE_CLIENT = 2.0
+-- Marge (m) au bord de la zone. Un joueur dehors ne peut pas tirer (le tir est
+-- coupé dès la ligne franchie, client.lua) : il ne doit pas non plus pouvoir
+-- être tué depuis la zone. Le client bloque donc dès la ligne ; le serveur ne
+-- tolère qu'un mètre, l'écart de position dû à la latence (le client reste plus
+-- strict : mieux vaut un tir bloqué au ras du bord qu'une fausse mort).
+GFRedzoneRegles.MARGE_SERVEUR = 1.0
+GFRedzoneRegles.MARGE_CLIENT = 0.0
 
 --- Dégâts autorisés entre deux joueurs. distTireur / distVictime : distance
 --- au bord de la zone (négative dedans). tireurEnVehicule : tir depuis un
