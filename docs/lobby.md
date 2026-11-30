@@ -685,7 +685,7 @@ Une image CSS ne convient pas : la NUI est dessinée par-dessus le rendu du jeu
 et cacherait le personnage. Le fond est donc dessiné dans le monde 3D, derrière
 le ped :
 
-- `img/backdrop.jpg` (2560 × 1440, déclarée dans `files`) est chargée une fois
+- `img/backdrop.jpg` (2560 × 1440, vue de Vinewood depuis un toit, déclarée dans `files`) est chargée une fois
   en texture runtime : `CreateRuntimeTxd('gf_lobby_backdrop')`, puis
   `CreateRuntimeTextureFromImage(txd, 'image', 'img/backdrop.jpg')`. Le premier
   argument est le handle renvoyé par `CreateRuntimeTxd` ; lui passer le nom du

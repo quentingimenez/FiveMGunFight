@@ -638,8 +638,8 @@ button {
   z-index: 22;
   min-height: 232px;
   padding: 16px 36px 26px;
-  border-top: 1px solid var(--gf-line);
-  background: linear-gradient(to top, rgba(4, 7, 5, 0.97), rgba(4, 7, 5, 0.78) 62%, transparent);
+  /* Pas de filet en haut : il traçait une ligne en travers du personnage. */
+  background: linear-gradient(to top, rgba(4, 7, 5, 0.97), rgba(4, 7, 5, 0.78) 45%, transparent);
   pointer-events: auto;
 }
 
@@ -1329,8 +1329,8 @@ body {
 #modes-bar {
   min-height: 212px;
   padding: 20px var(--gf-margin) 22px;
-  border-top: 1px solid var(--gf-line);
-  background: linear-gradient(to top, rgba(4, 7, 5, 0.97), rgba(4, 7, 5, 0.82) 62%, transparent);
+  /* Fondu sans filet ni bord net : le fond de scène se voit derrière. */
+  background: linear-gradient(to top, rgba(4, 7, 5, 0.97), rgba(4, 7, 5, 0.8) 45%, transparent);
   box-shadow: none;
 }
 
