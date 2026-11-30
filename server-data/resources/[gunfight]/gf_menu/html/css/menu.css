@@ -320,15 +320,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   align-items: center;
   justify-content: center;
 }
-/* Scène vide : on garde la trace du jeu en arrière-plan, comme la maquette. */
-#stage:empty::after {
-  content: "[ JEU EN ARRIÈRE-PLAN — FL OU ]";
-  color: var(--gf-text-3);
-  font-family: var(--gf-font-label);
-  font-size: var(--gf-micro);
-  letter-spacing: 0.22em;
-  opacity: 0.55;
-}
 .stage-panel {
   position: relative;
   width: min(880px, 100%);
