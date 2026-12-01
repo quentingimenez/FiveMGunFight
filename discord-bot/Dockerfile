@@ -17,7 +17,8 @@ RUN npm ci --omit=dev --no-audit --no-fund \
 COPY src ./src
 
 # Dossier de l'état (volume discordbot) : appartient à l'utilisateur node.
-RUN mkdir -p /app/data && chown node:node /app/data
-USER node
+RUN mkdir -p /app/data && chown 1000:1000 /app/data
+# Utilisateur « node » de l'image officielle (uid 1000), en numérique.
+USER 1000:1000
 
 CMD ["node", "src/index.js"]
