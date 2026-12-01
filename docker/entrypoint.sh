@@ -43,8 +43,14 @@ secret() {
 # ni visibles avec `docker exec ... env` (le jeu lit secrets.cfg, pas l'environnement).
 CLE_LICENCE="$(secret license_key "${LICENSE_KEY:-}")"
 CLE_STEAM="$(secret steam_web_api_key "${STEAM_WEB_API_KEY:-}")"
+# Jeton du bot Discord (discord-bot/) : accès réservé aux membres du serveur
+# Discord (gf_discord) et photo Discord du lobby (gf_lobby). Peut rester vide.
+JETON_DISCORD="$(secret discord_bot_token "${DISCORD_BOT_TOKEN:-}")"
 DB_PASS="$(secret db_password "${MARIADB_PASSWORD:-}")"
-unset LICENSE_KEY STEAM_WEB_API_KEY MARIADB_PASSWORD
+unset LICENSE_KEY STEAM_WEB_API_KEY MARIADB_PASSWORD DISCORD_BOT_TOKEN
+DISCORD_GUILD_ID="$(propre "${DISCORD_GUILD_ID:-}")"
+DISCORD_INVITE="$(propre "${DISCORD_INVITE:-}")"
+DISCORD_REQUIRED="$(propre "${DISCORD_REQUIRED:-true}")"
 
 SERVER_NAME="$(propre "${SERVER_NAME:-Gunfight}")"
 MAX_PLAYERS="$(propre "${MAX_PLAYERS:-48}")"
@@ -118,6 +124,32 @@ esac
   echo "set mysql_connection_string \"mysql://$DB_USER:$DB_PASS@$DB_HOST/$DB_NAME?charset=utf8mb4\""
   if [ -n "$CLE_STEAM" ]; then
     echo "set steam_webApiKey \"$CLE_STEAM\""
+  fi
+  # Discord (gf_discord, gf_lobby) : sans jeton ni serveur, le contrôle d'accès
+  # reste coupé et la photo vient de Cfx.re ou de Steam.
+  # Jeton limité aux caractères d'un jeton Discord : rien ne peut s'échapper
+  # des guillemets et injecter une commande dans secrets.cfg.
+  case "$JETON_DISCORD" in
+    '') ;;
+    *[!A-Za-z0-9._-]*) echo "AVERTISSEMENT : jeton Discord ignoré (caractères inattendus)" >&2 ;;
+    *) echo "set gf_discord_bot_token \"$JETON_DISCORD\"" ;;
+  esac
+  case "$DISCORD_GUILD_ID" in
+    ''|*[!0-9]*) ;;
+    *) echo "set gf_discord_guild_id \"$DISCORD_GUILD_ID\"" ;;
+  esac
+  case "$DISCORD_INVITE" in
+    https://discord.gg/*|https://discord.com/invite/*)
+      case "$DISCORD_INVITE" in
+        *[\"\ ]*) echo "AVERTISSEMENT : DISCORD_INVITE ignorée (espace ou guillemet)" >&2 ;;
+        *) echo "set gf_discord_invite \"$DISCORD_INVITE\"" ;;
+      esac
+      ;;
+    '') ;;
+    *) echo "AVERTISSEMENT : DISCORD_INVITE ignorée (https://discord.gg/... attendu)" >&2 ;;
+  esac
+  if [ "$DISCORD_REQUIRED" = "false" ]; then
+    echo "set gf_discord_required \"false\""
   fi
   # Administrateurs : ADMIN_IDENTIFIERS=fivem:123456,license:abcdef...
   # Une entrée est ignorée si elle ne ressemble pas à un identifiant (type:valeur),

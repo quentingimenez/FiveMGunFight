@@ -113,6 +113,7 @@ et que le fichier manque, il copie le modèle de l'image depuis
 | `docker-compose.prod.yml` | utilise `${IMAGE_REF}` par digest, monte les quatre secrets, active l'amorçage des maps et renomme les volumes en `gunfight-prod-*` |
 | `docker/entrypoint.sh` | lit les secrets dans `/run/secrets` (repli sur les variables en développement), valide `LICENSE_KEY`, génère `server-data/secrets.cfg` sous `umask 077`, remet le fichier en `chmod 600`, retire les variables secrètes de l'environnement, amorce `maps.json` si demandé, puis lance FXServer |
 | `server-data/server.cfg` | endpoints réseau, `exec secrets.cfg`, `sv_scriptHookAllowed 0`, ordre de démarrage des ressources, permissions admin |
+| `discord-bot/` | bot Discord (Node.js, discord.js) : bienvenue, tickets avec transcript en MP, giveaways ; service Compose `discord-bot` du profil `discord`, voir [`discord.md`](discord.md) |
 | `.env.example` | modèle de configuration, copié en `.env` au premier `start.bat` |
 
 Le fichier `secrets.cfg` est **généré**, jamais édité à la main : il contient la
@@ -180,6 +181,7 @@ modifiées, démarrées avant nos ressources.
 | `gf_ui` | interface NUI : HUD, kill feed, dégâts, annonces, classement, menu de choix des armes ; **pile des calques NUI** : une ressource qui ouvre une page appelle `exports.gf_ui:PushLayer(GetCurrentResourceName())`, puis `PopLayer` à la fermeture, et gf_lobby masque sa page tant qu'un calque est ouvert | `html/` (page `ui_page`), `layers.lua` (module pur), `client.lua` |
 | `gf_inventory` | armes possédées et équipées par joueur, casier, accessoires | `accessories.lua`, `server.lua` ; dépend de `oxmysql`, `gf_db`, `gf_core` et `gf_weapons` |
 | `gf_lobby` | lobby : création de personnage, profil Cfx.re (photo, pseudo), escouade, invitations, file d'attente, vote de la map d'Attaque, onglets du haut (Inventaire, Caisses, Boutique, Pass de combat, Leaderboard) et icônes Amis / Paramètres | `config.lua`, `appearance_schema.lua` (partagés), `queue.lua`, `cfx.lua` + `cfx_serveur.lua` (profil Cfx.re), `server.lua`, `appearance.lua`, `backdrop.lua`, `client.lua`, `hub.lua` (onglets : casier, classement, amis), `html/`, `data/` ; dépend de `gf_core` |
+| `gf_discord` | accès au serveur réservé aux membres du serveur Discord : à la connexion (`playerConnecting`, report), l'identifiant `discord:` est vérifié auprès de l'API Discord avec le jeton du bot ; refus avec le lien d'invitation, accès laissé ouvert si Discord est en panne, admins exemptés ; coupé sans jeton ni serveur configurés. Voir [`discord.md`](discord.md) | `acces.lua` (module pur, `tests/lua/discord_acces_test.lua`), `server.lua` |
 | `gf_maps` | éditeur de maps en jeu (`/editor`), liste (`/maps`), stockage `data/maps.json` ; caméra orbitale (cap et inclinaison) dans le module pur `camera.lua`, réglages dans `config.lua` | `html/`, `config.lua`, `camera.lua`, `server.lua`, `client.lua` |
 | `gf_attack` | mode Attaque de zone : deux équipes, manches en 3 phases (choix des armes, placement, combat), voitures, spectateur sur les alliés | `config.lua`, `server.lua`, `client.lua` |
 | `gf_redzone` | mode Redzone : zone libre, prise de véhicule, voiture et corps retirés à la mort, podium | `config.lua`, `regles.lua` (règle de dégâts partagée serveur / client), `server.lua`, `client.lua` |
@@ -199,7 +201,7 @@ Ordre de démarrage imposé par `server.cfg` (les dépendances vont dans ce sens
 
 ```text
 mapmanager · spawnmanager · baseevents
-oxmysql · gf_db · gf_journal · gf_thumbs · gf_weapons · gf_vehicles · gf_ui · gf_core · gf_killcam · gf_inventory · gf_lobby · gf_maps · gf_attack · gf_redzone · gf_audit · gf_stats · gf_menu · gf_admin · gf_screen
+oxmysql · gf_db · gf_journal · gf_thumbs · gf_weapons · gf_vehicles · gf_ui · gf_core · gf_killcam · gf_inventory · gf_lobby · gf_discord · gf_maps · gf_attack · gf_redzone · gf_audit · gf_stats · gf_menu · gf_admin · gf_screen
 ```
 
 La page NUI de `gf_screen` embarque `html/vendor/three.min.js`, une copie

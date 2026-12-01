@@ -28,6 +28,8 @@ globals = {
   "AuditVie",
   "Base64",
   "GFAdminCommands",
+  -- Règle d'accès Discord (gf_discord/acces.lua).
+  "GFDiscordAcces",
   -- Module partagé de suivi des échantillons de la killcam (gf_killcam).
   "GFKillcamTrack",
   -- Règle des coloris de gf_inventory (coloris.lua).

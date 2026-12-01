@@ -1,11 +1,13 @@
 -- =============================================================================
---  gf_lobby - PROFIL DU JOUEUR : CFX.RE, SINON STEAM, SINON DISCORD (serveur)
+--  gf_lobby - PROFIL DU JOUEUR : DISCORD, SINON CFX.RE, SINON STEAM (serveur)
 --  À l'arrivée d'un joueur :
---   1. compte Cfx.re (`fivem:`) : carte publique du forum Cfx.re (photo,
+--   0. profil Discord (`discord:`) d'abord, si la convar gf_discord_bot_token
+--      contient un jeton de bot (secret, hors Git) : Discord est requis pour
+--      jouer (gf_discord, ADR 0008) ;
+--   1. sans photo Discord : carte publique du forum Cfx.re (`fivem:`, photo,
 --      pseudo, inscription, titre), arrivées proches groupées en une requête ;
 --   2. sans photo Cfx.re : profil Steam public (`steam:`), sans clé d'API ;
---   3. sinon : profil Discord (`discord:`), seulement si la convar
---      gf_discord_bot_token contient un jeton de bot (secret, hors Git).
+--   3. sinon : profil Discord, s'il n'a pas déjà été essayé.
 --  Profils gardés en cache. Rien trouvé : le lobby garde l'initiale.
 --  Règles et vérifications : cfx.lua. docs/lobby.md § Profil Cfx.re.
 -- =============================================================================
@@ -46,24 +48,34 @@ local function disponible(source)
     return os.time() - (echecs[source] or 0) >= ECHEC_S
 end
 
--- 3. Discord, si un jeton de bot est configuré.
-local function essayerDiscord(src, identifiants)
+local function jetonDiscord()
+    return GetConvar('gf_discord_bot_token', '')
+end
+
+-- Discord, si un jeton de bot est configuré. `suite` est appelée quand
+-- Discord ne donne pas de photo (absent, sans photo, injoignable).
+local function essayerDiscord(src, identifiants, suite)
+    suite = suite or function() end
     local id = Cfx.idDiscord(identifiants)
-    local jeton = GetConvar('gf_discord_bot_token', '')
-    if not id or jeton == '' or not disponible('discord') then return end
+    local jeton = jetonDiscord()
+    if not id or jeton == '' or not disponible('discord') then return suite() end
     local cle = 'discord:' .. id
-    if depuisCache(src, cle) then return end
+    local connu, trouve = depuisCache(src, cle)
+    if connu then
+        if not trouve then suite() end
+        return
+    end
     local entetes = { ['Authorization'] = 'Bot ' .. jeton, ['User-Agent'] = ENTETES['User-Agent'] }
     PerformHttpRequest(Cfx.urlDiscord(id), function(code, corps)
         if code ~= 200 then
-            if code ~= 404 then echecs.discord = os.time() end
+            if code ~= 404 then echecs.discord = os.time() else noter(cle, nil) end
             Etat.log(('profil Discord indisponible (HTTP %s)'):format(tostring(code)))
-            return
+            return suite()
         end
         local ok, donnees = pcall(json.decode, corps or '')
         local profil = ok and Cfx.lireDiscord(donnees) or nil
         noter(cle, profil)
-        if profil then attribuer(src, profil) end
+        if profil then attribuer(src, profil) else suite() end
     end, 'GET', '', entetes)
 end
 
@@ -123,9 +135,8 @@ local function envoyerCfx()
     end, 'GET', '', ENTETES)
 end
 
-local function demander(src)
-    src = tonumber(src)
-    if not src or not GetPlayerName(src) then return end
+local function demanderCfx(src)
+    if not GetPlayerName(src) then return end
     local id = Cfx.idCfx(GetPlayerIdentifiers(src))
     if not id or not disponible('cfx') then return secours(src) end
     local connu, profil = depuisCache(src, 'cfx:' .. id)
@@ -139,6 +150,16 @@ local function demander(src)
         envoiPrevu = true
         SetTimeout(REGROUPEMENT_MS, envoyerCfx)
     end
+end
+
+local function demander(src)
+    src = tonumber(src)
+    if not src or not GetPlayerName(src) then return end
+    local identifiants = GetPlayerIdentifiers(src)
+    if Cfx.premiereSource(identifiants, jetonDiscord() ~= '') == 'discord' then
+        return essayerDiscord(src, identifiants, function() demanderCfx(src) end)
+    end
+    demanderCfx(src)
 end
 
 AddEventHandler('playerJoining', function()

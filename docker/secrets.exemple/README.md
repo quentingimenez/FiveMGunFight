@@ -9,7 +9,8 @@ secrets/
 ├── license_key           clé de licence Cfx.re (sv_licenseKey)
 ├── db_password           mot de passe de l'utilisateur MariaDB gunfight
 ├── db_root_password      mot de passe root MariaDB
-└── steam_web_api_key     clé Steam Web API (peut rester vide)
+├── steam_web_api_key     clé Steam Web API (peut rester vide)
+└── discord_bot_token     jeton du bot Discord (peut rester vide, docs/discord.md)
 ```
 
 ## Création (Linux / VPS)
@@ -20,6 +21,7 @@ printf '%s\n' 'ta-cle-de-licence' > secrets/license_key
 printf '%s\n' 'mot-de-passe-gunfight' > secrets/db_password
 printf '%s\n' 'mot-de-passe-root' > secrets/db_root_password
 printf '%s\n' 'ta-cle-steam' > secrets/steam_web_api_key
+printf '%s\n' 'jeton-du-bot' > secrets/discord_bot_token
 
 chmod 600 secrets/*
 chown root:root secrets/*
@@ -38,8 +40,11 @@ Puis `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
   `.dockerignore`.
 - Le mot de passe de la base doit rester **alphanumérique** : les caractères
   `@ : / ? #` cassent la chaîne `mysql://` construite par l'entrypoint.
-- `steam_web_api_key` peut être un fichier vide ; l'entrypoint ne l'ajoute pas à
-  `secrets.cfg` s'il est vide.
+- `steam_web_api_key` et `discord_bot_token` peuvent être des fichiers vides ;
+  l'entrypoint ne les ajoute pas à `secrets.cfg` s'ils sont vides. Un
+  `discord_bot_token` vide coupe le contrôle d'accès Discord et la photo
+  Discord du lobby. Le fichier doit **exister** (même vide) : Compose refuse de
+  démarrer sans lui.
 - Rotation : mettre le conteneur à l'arrêt, remplacer le fichier, relancer.
   MariaDB ne relit le mot de passe root que lors de l'initialisation du volume ;
   après une rotation, le mot de passe root doit être changé aussi en SQL.

@@ -28,6 +28,7 @@ décrivent le fonctionnement interne et l'exploitation.
 | [`front-end/README.md`](front-end/README.md) | tu touches à une page NUI : charte graphique, composants, écrans de référence et ordre de migration |
 | [`panneau-admin.md`](panneau-admin.md) | tu travailles sur le panneau admin (F10) ou ses actions |
 | [`killcam.md`](killcam.md) | tu travailles sur la killcam |
+| [`discord.md`](discord.md) | tu configures le bot Discord (bienvenue, tickets, giveaways) ou l'accès au jeu réservé aux membres du Discord |
 | [`equilibrage-armes.md`](equilibrage-armes.md) | tu touches aux dégâts ou à l'équilibre des armes |
 | [`must-have.md`](must-have.md) | tu veux connaître les fonctionnalités prévues et l'ordre dans lequel les construire |
 | [`regles-de-code.md`](regles-de-code.md) | tu écris ou relis du code : les règles à respecter (autorité du serveur, performance, données, tests et preuve) |

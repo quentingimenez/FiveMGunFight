@@ -120,7 +120,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
         texte = lire(COMPOSE)
         fxserver = environnement(bloc_service(texte, "fxserver"))
         mariadb = environnement(bloc_service(texte, "mariadb"))
-        for cle in ("LICENSE_KEY", "MARIADB_PASSWORD", "STEAM_WEB_API_KEY"):
+        for cle in ("LICENSE_KEY", "MARIADB_PASSWORD", "STEAM_WEB_API_KEY", "DISCORD_BOT_TOKEN"):
             self.assertNotIn(cle, fxserver, f"{cle} ne doit pas être dans le socle")
         for cle in ("MARIADB_PASSWORD", "MARIADB_ROOT_PASSWORD"):
             self.assertNotIn(cle, mariadb, f"{cle} ne doit pas être dans le socle")
@@ -170,6 +170,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
         self.assertEqual(fxserver.get("LICENSE_KEY"), "${LICENSE_KEY:-}")
         self.assertEqual(fxserver.get("MARIADB_PASSWORD"), "${MARIADB_PASSWORD:-}")
         self.assertEqual(fxserver.get("STEAM_WEB_API_KEY"), "${STEAM_WEB_API_KEY:-}")
+        self.assertEqual(fxserver.get("DISCORD_BOT_TOKEN"), "${DISCORD_BOT_TOKEN:-}")
         mariadb = environnement(bloc_service(texte, "mariadb"))
         self.assertEqual(mariadb.get("MARIADB_ROOT_PASSWORD"), "${MARIADB_ROOT_PASSWORD:-}")
         self.assertEqual(mariadb.get("MARIADB_PASSWORD"), "${MARIADB_PASSWORD:-}")
@@ -178,7 +179,13 @@ class SecretsHorsEnvironnement(unittest.TestCase):
 
     def test_prod_declare_les_secrets_compose(self) -> None:
         section = section_racine(lire(COMPOSE_PROD), "secrets")
-        for nom in ("license_key", "db_password", "db_root_password", "steam_web_api_key"):
+        for nom in (
+            "license_key",
+            "db_password",
+            "db_root_password",
+            "steam_web_api_key",
+            "discord_bot_token",
+        ):
             trouve = re.search(
                 rf"(?m)^  {nom}:\s*$\n    file:\s*\$\{{SECRETS_DIR:-\./secrets\}}/{nom}\s*$",
                 section,
@@ -189,7 +196,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
     def test_prod_neutralise_les_secrets_dans_l_environnement(self) -> None:
         texte = lire(COMPOSE_PROD)
         fxserver = environnement(bloc_service(texte, "fxserver"))
-        for cle in ("LICENSE_KEY", "MARIADB_PASSWORD", "STEAM_WEB_API_KEY"):
+        for cle in ("LICENSE_KEY", "MARIADB_PASSWORD", "STEAM_WEB_API_KEY", "DISCORD_BOT_TOKEN"):
             self.assertEqual(fxserver.get(cle), '""', f"{cle} doit être neutralisée")
         mariadb = environnement(bloc_service(texte, "mariadb"))
         self.assertEqual(mariadb.get("MARIADB_ROOT_PASSWORD"), '""')
@@ -208,7 +215,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
         texte = lire(COMPOSE_PROD)
         self.assertEqual(
             set(liste(bloc_service(texte, "fxserver"), "secrets")),
-            {"license_key", "db_password", "steam_web_api_key"},
+            {"license_key", "db_password", "steam_web_api_key", "discord_bot_token"},
         )
         self.assertEqual(
             set(liste(bloc_service(texte, "mariadb"), "secrets")),
@@ -221,7 +228,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
     def test_entrypoint_lit_run_secrets_avant_l_environnement(self) -> None:
         texte = lire(ENTRYPOINT)
         self.assertIn("/run/secrets", texte)
-        for nom in ("license_key", "db_password", "steam_web_api_key"):
+        for nom in ("license_key", "db_password", "steam_web_api_key", "discord_bot_token"):
             self.assertIn(f"secret {nom}", texte, f"secret {nom} non lu")
         # Priorité fichier : la lecture de /run/secrets précède le repli ${...}.
         self.assertLess(texte.index('if [ -r "$_secret_fichier" ]'), texte.index("${LICENSE_KEY:-}"))
@@ -397,7 +404,13 @@ class DocumentationSecrets(unittest.TestCase):
 
     def test_modele_decrit_les_fichiers(self) -> None:
         texte = lire(SECRETS_EXEMPLE)
-        for nom in ("license_key", "db_password", "db_root_password", "steam_web_api_key"):
+        for nom in (
+            "license_key",
+            "db_password",
+            "db_root_password",
+            "steam_web_api_key",
+            "discord_bot_token",
+        ):
             self.assertIn(nom, texte)
         self.assertIn("chmod 600", texte)
         self.assertIn("SECRETS_DIR", texte)

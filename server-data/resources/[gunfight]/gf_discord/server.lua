@@ -1,0 +1,92 @@
+-- =============================================================================
+--  gf_discord - CONTRÔLE D'ACCÈS À LA CONNEXION (serveur)
+--  À chaque connexion (playerConnecting, avec report) : lit l'identifiant
+--  `discord:` du joueur et demande à l'API Discord s'il est membre du serveur
+--  Discord. La règle est dans acces.lua.
+--
+--  Convars (posées par docker/entrypoint.sh dans secrets.cfg) :
+--    gf_discord_bot_token   jeton du bot (secret, partagé avec discord-bot/) ;
+--    gf_discord_guild_id    identifiant du serveur Discord ;
+--    gf_discord_invite      lien d'invitation affiché au joueur refusé ;
+--    gf_discord_required    "false" pour couper le contrôle (défaut : "true").
+--  Sans jeton ou sans serveur, le contrôle est coupé (développement, CI).
+--  docs/discord.md § Accès au serveur.
+-- =============================================================================
+
+local A = GFDiscordAcces
+
+local DELAI_MS = 8000      -- pas de réponse de Discord : accès laissé ouvert
+local CACHE_S = 300        -- un membre accepté n'est pas redemandé pendant 5 min
+local membres = {}         -- [idDiscord] = os.time() de la dernière réponse 200
+
+local function journal(texte)
+    print(('[gf_discord] %s'):format(texte))
+end
+
+local function reglages()
+    return {
+        jeton = GetConvar('gf_discord_bot_token', ''),
+        guilde = GetConvar('gf_discord_guild_id', ''),
+        invitation = GetConvar('gf_discord_invite', ''),
+        requis = GetConvar('gf_discord_required', 'true') ~= 'false',
+    }
+end
+
+local function demanderMembre(r, id, suite)
+    local fini = false
+    local function terminer(code, corps)
+        if fini then return end
+        fini = true
+        suite(code, A.codeErreur(corps))
+    end
+    SetTimeout(DELAI_MS, function() terminer(-1) end)
+    PerformHttpRequest(A.urlMembre(r.guilde, id), function(code, corps)
+        terminer(tonumber(code) or 0, corps)
+    end, 'GET', '', { ['Authorization'] = 'Bot ' .. r.jeton, ['User-Agent'] = 'GunfightServer' })
+end
+
+AddEventHandler('playerConnecting', function(nom, _, deferrals)
+    local src = source
+    local r = reglages()
+    if not A.actif(r) then return end
+
+    deferrals.defer()
+    Wait(0)
+    deferrals.update('Vérification de ton compte Discord...')
+
+    local id = A.idDiscord(GetPlayerIdentifiers(src))
+    local admin = IsPlayerAceAllowed(src, 'gunfight.admin')
+
+    local function conclure(code, erreurDiscord)
+        local d = A.decider({
+            idDiscord = id, admin = admin, code = code, erreurDiscord = erreurDiscord, invitation = r.invitation,
+        })
+        if d.panne then
+            journal(('Discord injoignable ou mal configuré (HTTP %s, code %s) : %s accepté sans vérification')
+                :format(tostring(code), tostring(erreurDiscord), nom))
+        end
+        if d.accepte then
+            if code == 200 then membres[id] = os.time() end
+            deferrals.done()
+        else
+            journal(('accès refusé à %s (%s)'):format(nom, id and ('HTTP ' .. tostring(code)) or 'Discord non lié'))
+            deferrals.done(d.message)
+        end
+    end
+
+    if admin or not id then return conclure(nil) end
+    if membres[id] and os.time() - membres[id] < CACHE_S then return conclure(200) end
+    demanderMembre(r, id, conclure)
+end)
+
+AddEventHandler('onResourceStart', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    local r = reglages()
+    if A.actif(r) then
+        journal('accès réservé aux membres du serveur Discord ' .. r.guilde)
+    elseif not r.requis then
+        journal('contrôle Discord désactivé (gf_discord_required = false)')
+    else
+        journal('contrôle Discord inactif : jeton ou serveur Discord non configuré')
+    end
+end)
