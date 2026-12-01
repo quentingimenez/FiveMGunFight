@@ -82,7 +82,9 @@ local function lockerData(src, entry)
         weapon.accessories = WeaponAccessories.catalog(weapon.name)
         weapon.selections = WeaponAccessories.validate(weapon.accessories, entry.accessories[weapon.id] or {}) or {}
     end
-    return { weapons = weapons, slot1 = entry.slots[1], slot2 = entry.slots[2] }
+    -- Onglet VOITURES du casier : véhicules du garage (garage.lua).
+    local vehicles = GFGarage and GFGarage.possedes(src) or {}
+    return { weapons = weapons, slot1 = entry.slots[1], slot2 = entry.slots[2], vehicles = vehicles }
 end
 
 exports('GetWeaponAccessories', function(src, weaponId, weaponName)

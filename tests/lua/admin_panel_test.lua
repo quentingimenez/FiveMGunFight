@@ -54,10 +54,26 @@ local core = {
 -- gf_inventory : GiveWeaponToLocker(cible, arme, origine) -> ok, statut.
 local dons = {}
 local statutDon = 'granted'
+local donsVoiture = {}
+local statutVoiture = 'granted'
 local inventaire = {
     GiveWeaponToLocker = function(_, cible, arme, origine)
         dons[#dons + 1] = { cible = cible, arme = arme, origine = origine }
         return statutDon == 'granted' or statutDon == 'already', statutDon
+    end,
+    GiveVehicleToLocker = function(_, cible, modele, origine)
+        donsVoiture[#donsVoiture + 1] = { cible = cible, modele = modele, origine = origine }
+        return statutVoiture == 'granted' or statutVoiture == 'already', statutVoiture
+    end,
+}
+
+-- gf_vehicles : GetVehicles() -> liste déclarée (dépôt et pack carspack).
+local vehicules = {
+    GetVehicles = function()
+        return {
+            { model = 'gbbisonhf', label = 'Bison HF' },
+            { model = 'senna', label = 'McLaren SENNA', marque = 'McLaren', rarete = 'epique', caisse = true },
+        }
     end,
 }
 
@@ -72,7 +88,7 @@ local stats = {
 
 local env = setmetatable({
     source = 1,
-    exports = { gf_core = core, gf_inventory = inventaire, gf_stats = stats },
+    exports = { gf_core = core, gf_inventory = inventaire, gf_stats = stats, gf_vehicles = vehicules },
     GetResourceState = function() return 'started' end,
     GetPlayers = function() return { '3', '1', '2' } end,
     GetPlayerName = function(id) return names[id] end,
@@ -384,6 +400,9 @@ check(#notices == 0, 'admin : aucune notification')
 local data = dataEvent and dataEvent.data
 check(type(data) == 'table' and type(data.players) == 'table', 'admin : structure data.players')
 check(#data.players == 3, 'admin : trois joueurs')
+check(type(data.vehicles) == 'table' and #data.vehicles == 2 and data.vehicles[2].model == 'senna'
+    and data.vehicles[2].label == 'McLaren SENNA' and data.vehicles[2].marque == 'McLaren',
+    'admin : voitures déclarées envoyées au panneau (modèle, nom, marque)')
 
 local attendus = {
     { id = 1, name = 'Alpha', mode = 'attack', team = 'A', ping = 11 },
@@ -529,6 +548,46 @@ reinitialiser(); offres = {}
 env.source = 2
 offrirTrefles('tous', 100)
 check(#offres == 0 and evenement('gf_admin:trefleResult', 2) == nil, 'trèfles : non-admin ignoré')
+env.source = 1
+
+-- ---------------------------------------------------------------------------
+-- Don de voiture (onglet OUTILS, ex-« véhicule de base ») : à un joueur ou à soi.
+-- ---------------------------------------------------------------------------
+local donnerVoiture = assert(handlers['gf_admin:giveVehicle'], 'event gf_admin:giveVehicle absent')
+local function resultatVoiture()
+    local e = evenement('gf_admin:vehicleResult', 1)
+    return e and e.data or {}
+end
+
+reinitialiser(); donsVoiture = {}; statutVoiture = 'granted'
+env.source = 1
+donnerVoiture(3, 'senna')
+check(#donsVoiture == 1 and donsVoiture[1].cible == 3 and donsVoiture[1].modele == 'senna'
+    and donsVoiture[1].origine == 'admin', 'voiture : donnée au joueur choisi, origine admin')
+check(resultatVoiture().ok == true and resultatVoiture().message:find('McLaren SENNA', 1, true)
+    and resultatVoiture().message:find('Charlie', 1, true), 'voiture : réussite affichée au panneau')
+local voiturePrevenu = false
+for _, n in ipairs(notices) do if n.src == 3 and n.message:find('SENNA', 1, true) then voiturePrevenu = true end end
+check(voiturePrevenu, 'voiture : le joueur est prévenu')
+
+reinitialiser(); donsVoiture = {}
+donnerVoiture('moi', 'senna')
+check(#donsVoiture == 1 and donsVoiture[1].cible == 1, 'voiture : « moi » vise l’admin lui-même')
+
+reinitialiser(); statutVoiture = 'already'
+donnerVoiture(3, 'senna')
+check(resultatVoiture().ok == false and resultatVoiture().message:find('déjà', 1, true), 'voiture : déjà possédée signalée')
+statutVoiture = 'granted'
+
+reinitialiser(); donsVoiture = {}
+donnerVoiture(3, 'inconnue')
+donnerVoiture(99, 'senna')
+check(#donsVoiture == 0 and resultatVoiture().ok == false, 'voiture : modèle inconnu ou joueur absent refusé sans appel')
+
+reinitialiser(); donsVoiture = {}
+env.source = 2
+donnerVoiture(3, 'senna')
+check(#donsVoiture == 0 and evenement('gf_admin:vehicleResult', 2) == nil, 'voiture : non-admin ignoré')
 env.source = 1
 
 print(('%d test(s) réussi(s), 0 échec(s)'):format(ok))

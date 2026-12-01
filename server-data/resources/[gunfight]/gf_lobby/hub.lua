@@ -12,6 +12,7 @@
 local lockerOuvert = false -- la page attend le casier (onglet Armes affiché)
 local colorisEnvoyes = false
 local photosEnvoyees = {}  -- [nom d'arme] = true : la page les garde, inutile de les renvoyer
+local photosVoitures = {}  -- [modèle] = true : idem pour l'onglet VOITURES
 
 -- Familles de coloris du menu Échap (gf_menu/html/data/coloris.json, déclaré
 -- dans ses files) : lues ici, car la page ne peut pas les charger elle-même.
@@ -64,8 +65,23 @@ RegisterNetEvent('gf_inventory:locker', function(data)
                 for nom in pairs(resultat) do photosEnvoyees[nom] = true end
             end
         end
+        -- Photos des voitures du garage (famille « vehicles » de gf_thumbs).
+        local modeles = {}
+        for _, car in ipairs(type(data.vehicles) == 'table' and data.vehicles or {}) do
+            if type(car) == 'table' and type(car.model) == 'string' and not photosVoitures[car.model] then
+                modeles[#modeles + 1] = car.model
+            end
+        end
+        local vehiclePhotos = {}
+        if #modeles > 0 and GetResourceState('gf_thumbs') == 'started' then
+            local ok, resultat = pcall(function() return exports.gf_thumbs:Get('vehicles', modeles) end)
+            if ok and type(resultat) == 'table' then
+                vehiclePhotos = resultat
+                for modele in pairs(resultat) do photosVoitures[modele] = true end
+            end
+        end
         if lockerOuvert then
-            local message = { locker = data, photos = photos }
+            local message = { locker = data, photos = photos, vehiclePhotos = vehiclePhotos }
             if not colorisEnvoyes then
                 message.coloris = lireColoris()
                 colorisEnvoyes = true -- la page garde les familles

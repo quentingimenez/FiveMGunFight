@@ -38,6 +38,7 @@
     ]
   },
   "dette": [
+    "cycle:gf_admin",
     "cycle:gf_thumbs"
   ]
 }

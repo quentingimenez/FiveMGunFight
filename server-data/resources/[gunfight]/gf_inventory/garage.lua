@@ -54,8 +54,9 @@ exports('GiveVehicleToLocker', function(cible, model, origine)
     return resultat, statut
 end)
 
---- Garage d'un joueur : { { model, label }, ... } (véhicules encore déclarés).
-exports('GetOwnedVehicles', function(src)
+--- Garage d'un joueur : { { model, label, marque?, rarete? }, ... } (véhicules
+--- encore déclarés). Partagé avec server.lua (onglet VOITURES du casier).
+local function possedes(src)
     local id = identifiant(src)
     if not id then return {} end
     local ok, lignes = pcall(function()
@@ -65,7 +66,13 @@ exports('GetOwnedVehicles', function(src)
     local garage = {}
     for _, ligne in ipairs(ok and type(lignes) == 'table' and lignes or {}) do
         local v = connus[ligne.model]
-        if v then garage[#garage + 1] = { model = v.model, label = v.label or v.model } end
+        if v then
+            garage[#garage + 1] = { model = v.model, label = v.label or v.model, marque = v.marque, rarete = v.rarete }
+        end
     end
     return garage
-end)
+end
+
+GFGarage = { possedes = possedes }
+
+exports('GetOwnedVehicles', possedes)

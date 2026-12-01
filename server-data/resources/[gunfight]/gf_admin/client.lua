@@ -89,6 +89,20 @@ RegisterNetEvent('gf_admin:trefleResult', function(resultat)
     SendNUIMessage({ type = 'trefleResult', ok = resultat.ok == true, message = tostring(resultat.message or '') })
 end)
 
+-- Don de voiture (html/vehicules.js) : à un joueur ou à soi ('moi').
+RegisterNUICallback('giveVehicle', function(data, cb)
+    if type(data) == 'table' and ouvert and type(data.model) == 'string' then
+        local cible = data.cible == 'moi' and 'moi' or tonumber(data.cible)
+        if cible then TriggerServerEvent('gf_admin:giveVehicle', cible, data.model) end
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNetEvent('gf_admin:vehicleResult', function(resultat)
+    if not ouvert or type(resultat) ~= 'table' then return end
+    SendNUIMessage({ type = 'vehicleResult', ok = resultat.ok == true, message = tostring(resultat.message or '') })
+end)
+
 -- Résultat du don d'arme, affiché sous le bouton DONNER ARME (html/don.js).
 RegisterNetEvent('gf_admin:giveResult', function(resultat)
     if not ouvert or type(resultat) ~= 'table' then return end
@@ -103,6 +117,7 @@ RegisterNetEvent('gf_admin:data', function(data)
 
     local players = type(data.players) == 'table' and data.players or {}
     local weapons = type(data.weapons) == 'table' and data.weapons or {}
+    local vehicles = type(data.vehicles) == 'table' and data.vehicles or {}
 
     local noms = {}
     for _, weapon in ipairs(weapons) do
@@ -123,7 +138,7 @@ RegisterNetEvent('gf_admin:data', function(data)
         if ouvert then
             SendNUIMessage({
                 type = 'data',
-                data = { players = players, weapons = weapons },
+                data = { players = players, weapons = weapons, vehicles = vehicles },
                 photos = photos,
             })
         end

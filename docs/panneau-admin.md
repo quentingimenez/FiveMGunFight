@@ -63,7 +63,11 @@ Commandes de partie :
 
 - `editor` : éditeur de maps en jeu ;
 - `maps` : liste des maps ;
-- `customveh` : personnalisation du véhicule de base ;
+- **DONNER UNE VOITURE** : choix d'un joueur connecté (ou « Moi ») et d'une
+  voiture déclarée (dépôt et pack `carspack`, avec recherche) ; la voiture va au
+  garage du joueur, visible dans l'onglet VOITURES du casier. Événement serveur
+  `gf_admin:giveVehicle`. Le menu du véhicule de base reste accessible par la
+  commande `/customveh` ;
 - `announce <texte...>` : annonce à tous les joueurs (titre **ANNONCE**,
   8 secondes). Le texte est nettoyé et doit faire entre 1 et 120 caractères ;
   l'auteur et le texte sont journalisés côté serveur.

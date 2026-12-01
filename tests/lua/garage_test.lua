@@ -9,7 +9,7 @@ local exportes = {}
 local lignes = {} -- [identifier .. '|' .. model] = origin
 local declares = {
     { model = 'base', label = 'Base' },
-    { model = 'gt', label = 'GT', caisse = true },
+    { model = 'gt', label = 'GT', caisse = true, marque = 'Ford', rarete = 'epique' },
 }
 
 local env = setmetatable({
@@ -56,5 +56,7 @@ verifier(ok == false and statut == 'offline', 'joueur absent refusé')
 local liste = garage(1)
 verifier(#liste == 1 and liste[1].model == 'gt' and liste[1].label == 'GT', 'garage : véhicules possédés avec leur nom')
 verifier(#garage(2) == 0, 'garage vide pour un inconnu')
+verifier(liste[1].marque == 'Ford' and liste[1].rarete == 'epique', 'garage : marque et rareté pour le casier')
+verifier(env.GFGarage and env.GFGarage.possedes(1)[1].model == 'gt', 'GFGarage.possedes partagé avec server.lua')
 
 print('Garage : véhicules possédés vérifiés')
