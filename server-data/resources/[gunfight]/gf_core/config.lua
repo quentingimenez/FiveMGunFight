@@ -411,6 +411,7 @@ Config.Weapons = {
     dragunov = { name = 'WEAPON_DRAGUNOV', label = 'Dragunov4', category = 'Précision', ammo = 60, thumbVersion = '2e3c9aaa31c34151' },
     famas = { name = 'WEAPON_FAMAS', label = 'Famas4', category = 'Fusil d\'assaut', ammo = 300, thumbVersion = '80a3faf5f3fc466e' },
     resonant = { name = 'WEAPON_RESONANT', label = 'Resonant4', category = 'Fusil d\'assaut', ammo = 300, thumbVersion = '0ebc6efd6aff95b9' },
+    sunchasereaster = { name = 'WEAPON_SUNCHASEREASTER', label = 'Pompepaque', category = 'Fusil à pompe', ammo = 60, thumbVersion = 'e25c8320abe0b449' },
 }
 
 -- Armes que tout le monde possède dès le départ (identifiants de Config.Weapons)
