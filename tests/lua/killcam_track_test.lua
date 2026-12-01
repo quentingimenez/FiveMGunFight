@@ -178,4 +178,14 @@ do
         'sample : borne haute tenue (dernier échantillon)')
 end
 
+-- Échange de kills : le tueur est mort lui aussi. Cloner son ped pendant
+-- l'animation de mort (ou sa réapparition) fait planter le jeu : modèle de base.
+do
+    check(type(Track.peutCloner) == 'function', 'peutCloner absent')
+    check(Track.peutCloner(true, false) == true, 'tueur vivant : clone')
+    check(Track.peutCloner(true, true) == true, 'soi-même mort : clone (cas courant de la victime)')
+    check(Track.peutCloner(false, false) == true, 'joueur distant vivant : clone')
+    check(Track.peutCloner(false, true) == false, 'joueur distant mort : pas de clone')
+end
+
 print(('%d test(s) réussi(s), 0 échec(s)'):format(ok))

@@ -149,6 +149,15 @@ function GFKillcamTrack.slice(buffer, finMs, secondes)
     return resultat
 end
 
+--- Le clone d'un acteur peut-il copier son ped (ClonePed) ? Pas celui d'un
+--- joueur distant mort : en échange de kills, le tueur meurt aussi et son ped
+--- est en animation de mort ou recréé par sa réapparition ; le cloner fait
+--- planter le jeu. La killcam prend alors le modèle de base. Son propre ped
+--- mort (la victime) reste clonable : c'est le cas de chaque killcam.
+function GFKillcamTrack.peutCloner(estLocal, estMort)
+    return estLocal == true or estMort ~= true
+end
+
 --- Interpole un échantillon à l'instant `t` (horloge de la fenêtre).
 --- Positions et cap en linéaire ; angles du plus court chemin en degrés ;
 --- booléens, arme et véhicule pris sur l'échantillon précédent (celui dont

@@ -77,7 +77,8 @@ local function creerClone(acteur, estTueur, arme, session, courant)
     local joueur = GetPlayerFromServerId(acteur.id)
     if joueur ~= -1 then
         local ped = GetPlayerPed(joueur)
-        if ped ~= 0 and DoesEntityExist(ped) then
+        if ped ~= 0 and DoesEntityExist(ped)
+            and GFKillcamTrack.peutCloner(joueur == PlayerId(), IsEntityDead(ped) or IsPedDeadOrDying(ped, true)) then
             -- Clone local : pas de reseau, pas d'hote de script, blend copie.
             clone = ClonePed(ped, false, false, true)
         end
