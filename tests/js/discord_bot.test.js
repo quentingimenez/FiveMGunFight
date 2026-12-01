@@ -267,4 +267,7 @@ test('règlement : embed vert, liens officiels Discord, consigne de la coche', (
   assert.ok(texte.includes('https://discord.com/guidelines'), 'Règles de la communauté');
   assert.ok(texte.includes('✅'), 'consigne de la coche');
   assert.ok(e.fields.length >= 4, 'règles présentées en sections');
+  const avecRole = JSON.stringify(embeds.reglement({ ...reglages, roleMembre: ID2 }));
+  assert.ok(avecRole.includes(`<@&${ID2}>`), 'cite le rôle configuré');
+  assert.ok(!avecRole.includes('**Membre**'), 'plus de nom de rôle en dur');
 });

@@ -171,7 +171,7 @@ function reglement(reglages) {
         { name: '📢 Spam et arnaques', value: "Pas de spam, de pub non autorisée, de liens malveillants, d'arnaques ou de faux comptes." },
         { name: '🎮 Triche', value: 'Pas de partage de cheats, de comptes volés ou de moyens de contourner un bannissement.' },
         { name: '📚 Textes officiels', value: "[Conditions d'utilisation](https://discord.com/terms) · [Règles de la communauté](https://discord.com/guidelines)" },
-        { name: '✅ Accès au serveur', value: 'Clique sur la réaction ✅ sous ce message pour accepter le règlement et obtenir le rôle **Membre**.' },
+        { name: '✅ Accès au serveur', value: `Clique sur la réaction ✅ sous ce message pour accepter le règlement et obtenir le rôle ${reglages.roleMembre ? `<@&${reglages.roleMembre}>` : 'des membres'}.` },
       ],
       footer: { text: `${reglages.nomServeur} · le staff peut sanctionner tout manquement` },
     }],
