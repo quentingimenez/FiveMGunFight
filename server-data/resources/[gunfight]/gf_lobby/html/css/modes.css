@@ -442,10 +442,6 @@
   color: rgba(255, 77, 94, 0.8);
 }
 
-body.map-voting #center-hint {
-  display: none;
-}
-
 /* Écrans étroits : mêmes paliers que les panneaux latéraux (base.css). */
 @media (max-width: 1500px) {
   #map-vote {

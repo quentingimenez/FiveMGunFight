@@ -385,13 +385,6 @@
     var bootMark = $('#boot-mark');
     if (bootMark) bootMark.appendChild(icon('logo'));
 
-    var hint = $('#center-hint');
-    if (hint) {
-      hint.appendChild(el('p', 'hint-eyebrow', 'GUNFIGHT LOBBY'));
-      hint.appendChild(el('p', 'hint-title', 'Ton escouade. Ton terrain.'));
-      hint.appendChild(el('p', 'hint-sub', 'Invite tes amis, choisis un mode, lance la partie.'));
-    }
-
     var retry = $('#boot-retry');
     if (retry) {
       retry.addEventListener('click', function () {
