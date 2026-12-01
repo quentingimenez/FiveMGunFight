@@ -19,10 +19,12 @@
     "ecrit": [
       "gf_vehicle_base",
       "gf_vehicle_customs",
+      "gf_vehicle_pack",
       "gf_vehicle_versions"
     ],
     "lit": [
       "gf_vehicle_customs",
+      "gf_vehicle_pack",
       "gf_vehicle_versions"
     ]
   },

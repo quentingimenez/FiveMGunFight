@@ -237,6 +237,30 @@ il remet seulement le conteneur dans son état antérieur.
 | `server.cfg` personnalisé perdu après la migration | modifications faites à la main dans l'ancien `server-data` | porte-les dans `server-data/server.cfg` du dépôt par une pull request : un conteneur mis à jour ne lit plus l'ancien fichier |
 | Erreur de licence au démarrage | variable `LICENSE_KEY` retirée par erreur pendant l'édition | conserve toutes les variables existantes ; la valeur est à saisir dans l'UI Unraid, jamais dans un fichier versionné |
 
+## Voitures du pack
+
+Les voitures du pack (ADR [0009](../adr/0009-pack-voitures-hors-git.md)) ne sont
+ni dans le dépôt ni dans l'image : elles se copient une fois sur Unraid, puis à
+chaque changement de `scripts/carspack_selection.txt`.
+
+1. Sur le poste de développement, installer le pack
+   (`py scripts/installer_carspack.py <archive>`, voir
+   [`ajouter-un-modele.md`](../ajouter-un-modele.md)).
+2. Copier le dossier `server-data/resources/carspack/` vers
+   `/mnt/user/appdata/fivemgunfight/carspack` (partage réseau ou `scp -r`),
+   puis `chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/carspack`.
+3. Dans le modèle du conteneur `Gunfight-FXServer`, ajouter un chemin
+   (*Add another Path*) en lecture seule :
+   `/mnt/user/appdata/fivemgunfight/carspack` →
+   `/opt/fivem/server-data/resources/carspack`.
+   Avec Compose, c'est la variable `CARSPACK_DIR` de `docker-compose.prod.yml`.
+4. Redémarrer le conteneur et vérifier
+   `docker logs Gunfight-FXServer 2>&1 | grep -E "Started resource (carspack|gf_vehicles)"`.
+
+Sans ce dossier, le serveur démarre quand même (« Couldn't find resource
+carspack ») : les voitures du pack manquent seulement dans les menus et la
+caisse.
+
 ## Ce que cette migration ne couvre pas
 
 - Les personnalisations faites directement dans l'appdata (`server.cfg` édité à

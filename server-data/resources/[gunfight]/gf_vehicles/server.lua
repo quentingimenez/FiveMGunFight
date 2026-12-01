@@ -70,14 +70,32 @@ end
 local function modelVersions()
     local versions = {}
     for _, v in ipairs(Config.Vehicles) do
-        local raw = LoadResourceFile(RES, ('stream/%s.yft'):format(v.model))
-        versions[v.model] = raw and tostring(#raw) or '0'
+        if v.version then
+            -- voiture du pack : taille du .yft notée par l'installateur (pas de
+            -- relecture de centaines de Mo au démarrage)
+            versions[v.model] = v.version
+        else
+            local raw = LoadResourceFile(RES, ('stream/%s.yft'):format(v.model))
+            versions[v.model] = raw and tostring(#raw) or '0'
+        end
     end
     return versions
 end
 
+-- Voitures du pack hors Git, pour les clients (voir config.lua).
+local function packList()
+    local list = {}
+    for _, v in ipairs(Config.Vehicles) do
+        if v.pack then
+            list[#list + 1] = { model = v.model, label = v.label, caisse = v.caisse, rarete = v.rarete, version = v.version }
+        end
+    end
+    return list
+end
+
 local function publish()
     -- répliqués à tous les clients
+    GlobalState:set('gf_vehicle_pack', packList(), true)
     GlobalState:set('gf_vehicle_versions', modelVersions(), true)
     GlobalState:set('gf_vehicle_base', Data.base, true)
     GlobalState:set('gf_vehicle_customs', Data.customs, true)

@@ -104,6 +104,35 @@ bon `<modelName>`, des réglages déclarés dans `files {}` et aucun lien dans s
 noms. Au déploiement suivant, la photo est ajoutée au volume de production sans
 écraser celles prises sur le serveur.
 
+## Gros pack de voitures (hors Git)
+
+Un pack de plusieurs Go ne peut pas entrer dans le dépôt (ADR
+[0009](adr/0009-pack-voitures-hors-git.md)). Ses voitures vivent dans la
+ressource `carspack` (`server-data/resources/carspack/`), ignorée par Git et par
+Docker, que `gf_vehicles` lit au démarrage.
+
+1. Choisir les voitures dans `scripts/carspack_selection.txt` (un modèle par
+   mot, `#` pour un commentaire), par une PR comme tout fichier du dépôt.
+2. Installer depuis l'archive d'origine, gardée hors du dépôt :
+
+   ```powershell
+   py scripts/installer_carspack.py "C:\chemin\carspack1.zip" --essai
+   py scripts/installer_carspack.py "C:\chemin\carspack1.zip"
+   ```
+
+   Le script ne garde que les voitures listées et les sons qu'elles utilisent.
+   Il écrit un `fxmanifest.lua` explicite et `vehicules.json` (nom, marque,
+   rareté). Il ne copie aucun script du pack. Il ne remplace qu'un dossier
+   qu'il a lui-même écrit.
+3. Recréer le serveur (`docker compose ... up -d --force-recreate fxserver`).
+   Vérifier « Started resource carspack » puis « Started resource gf_vehicles ».
+4. Production : copier le dossier `server-data/resources/carspack/` sur l'hôte
+   ([runbook Unraid](runbooks/deploiement-unraid.md), « Voitures du pack »).
+
+Toutes ces voitures entrent dans la caisse Voitures. Leur rareté dépend de la
+marque (voir l'ADR). Leur photo se prend toute seule, comme pour les autres
+véhicules.
+
 ## Photos des menus : comment ça marche
 
 La ressource `gf_thumbs` est commune à tous les menus :
