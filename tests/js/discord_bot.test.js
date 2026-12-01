@@ -271,3 +271,10 @@ test('règlement : embed vert, liens officiels Discord, consigne de la coche', (
   assert.ok(avecRole.includes(`<@&${ID2}>`), 'cite le rôle configuré');
   assert.ok(!avecRole.includes('**Membre**'), 'plus de nom de rôle en dur');
 });
+
+test('tempmute : seulement un membre de rang inférieur (pas un fondateur par un modo)', () => {
+  assert.equal(moderation.peutModerer({ position: 11, proprietaire: false }, { position: 6 }), true, 'modo sur joueur');
+  assert.equal(moderation.peutModerer({ position: 11, proprietaire: false }, { position: 15 }), false, 'modo sur fondateur');
+  assert.equal(moderation.peutModerer({ position: 11, proprietaire: false }, { position: 11 }), false, 'même rang');
+  assert.equal(moderation.peutModerer({ position: 0, proprietaire: true }, { position: 15 }), true, 'propriétaire');
+});

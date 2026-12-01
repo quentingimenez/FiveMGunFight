@@ -17,8 +17,14 @@ function nombreClear(n) {
   return Number.isInteger(n) && n >= 1 && n <= CLEAR_MAX ? n : null;
 }
 
+// Le bot est placé tout en haut : sans ce contrôle, un modérateur pourrait,
+// par le bot, mute un membre plus haut que lui (un fondateur).
+function peutModerer(auteur, cible) {
+  return auteur.proprietaire === true || auteur.position > cible.position;
+}
+
 function valideReglement(etat, messageId, emoji) {
   return Boolean(etat && etat.reglementMessage) && etat.reglementMessage === messageId && emoji === COCHE;
 }
 
-module.exports = { dureeMute, nombreClear, valideReglement, COCHE, MUTE_MAX, CLEAR_MAX };
+module.exports = { dureeMute, nombreClear, peutModerer, valideReglement, COCHE, MUTE_MAX, CLEAR_MAX };

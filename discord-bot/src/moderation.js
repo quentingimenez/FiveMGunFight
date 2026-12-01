@@ -14,6 +14,13 @@ async function journaliser(client, reglages, texte) {
   }
 }
 
+function rangSuffisant(interaction, membre) {
+  return M.peutModerer(
+    { position: interaction.member.roles.highest.position, proprietaire: interaction.guild.ownerId === interaction.user.id },
+    { position: membre.roles.highest.position },
+  );
+}
+
 async function tempmute(interaction, reglages, journal) {
   const membre = interaction.options.getMember('membre');
   const ms = M.dureeMute(interaction.options.getString('duree', true));
@@ -21,6 +28,9 @@ async function tempmute(interaction, reglages, journal) {
   if (!membre) return interaction.reply({ content: 'Membre introuvable sur le serveur.', flags: MessageFlags.Ephemeral });
   if (!ms) return interaction.reply({ content: 'Durée invalide : 10m, 2h, 1j… (28 jours au plus).', flags: MessageFlags.Ephemeral });
   if (membre.id === interaction.user.id) return interaction.reply({ content: 'Tu ne peux pas te mute toi-même.', flags: MessageFlags.Ephemeral });
+  if (!rangSuffisant(interaction, membre)) {
+    return interaction.reply({ content: 'Tu ne peux mute que des membres dont le rôle est en dessous du tien.', flags: MessageFlags.Ephemeral });
+  }
   if (!membre.moderatable) {
     return interaction.reply({ content: 'Je ne peux pas mute ce membre (rôle au-dessus du mien ou administrateur).', flags: MessageFlags.Ephemeral });
   }
@@ -35,6 +45,9 @@ async function unmute(interaction, reglages, journal) {
   const membre = interaction.options.getMember('membre');
   if (!membre) return interaction.reply({ content: 'Membre introuvable sur le serveur.', flags: MessageFlags.Ephemeral });
   if (!membre.isCommunicationDisabled()) return interaction.reply({ content: 'Ce membre n\'est pas mute.', flags: MessageFlags.Ephemeral });
+  if (!rangSuffisant(interaction, membre)) {
+    return interaction.reply({ content: 'Tu ne peux unmute que des membres dont le rôle est en dessous du tien.', flags: MessageFlags.Ephemeral });
+  }
   if (!membre.moderatable) return interaction.reply({ content: 'Je ne peux pas modifier ce membre.', flags: MessageFlags.Ephemeral });
   await membre.timeout(null, `Unmute par ${interaction.user.tag}`);
   journal(`unmute de ${membre.user.tag} par ${interaction.user.tag}`);
