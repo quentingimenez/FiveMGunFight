@@ -1,5 +1,7 @@
 # Voitures gardées du pack carspack1 (scripts/installer_carspack.py).
 # Un modèle par mot ; « # » commente la fin de la ligne.
+# Variantes retirées : déclarées par le pack sans modèle 3D (488nlargosp, manso488sp,
+# 488lbspider, 488sp2, w463as, w463a, g5502019, g632019x, g634x4, gt2rs2).
 vantage23
 ikx3abt20
 mansrs6
@@ -46,12 +48,8 @@ HELLCATF9
 hellcatlb
 HellcatMagnum21
 488animated
-488nlargosp
-manso488sp
 488mishasp
-488lbspider
 488sp
-488sp2
 812mnsry
 f12rp
 f812
@@ -102,12 +100,7 @@ neonp1
 p1lbwk
 rmodp1gtr
 senna
-W463AS
-W463A
-g5502019
 G632019
-G632019X
-G634X4
 G63Sam
 g65
 g700brabusretuned
@@ -139,7 +132,6 @@ carrera19
 cayen19
 cayennemecqq
 gt2rs
-gt2rs2
 gt3demon
 gt3hycade
 manspana

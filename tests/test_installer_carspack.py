@@ -49,6 +49,9 @@ FICHIERS = {
     "pack/stream/[Audi]/rs6/stream/rs6.ytd": "t",
     "pack/stream/[Audi]/rs6/stream/rs6_hi.yft": "h",
     "pack/stream/[Audi]/rs6/piege.lua": "os.execute('rm -rf /')",
+    # Variante déclarée dans le même vehicles.meta, sans son modèle 3D : le jeu
+    # ne peut pas la charger (la photo échouerait en boucle).
+    "pack/stream/[Audi]/rs6/stream/rs6_extra.ytd": "t",
     "pack/stream/[BMW]/m3/vehicles.meta": meta("m3", "bmw"),
     "pack/stream/[BMW]/m3/stream/m3.yft": "m",
     "pack/stream/[Bugatti]/chiron/vehicles.meta": meta("chiron", "adder"),
@@ -114,6 +117,18 @@ class InstallerCarspack(unittest.TestCase):
         self.assertIn("'vehicules.json'", manifeste)
         self.assertNotIn("bmw", manifeste)
         self.assertFalse((self.cible / "sfx" / "dlc_bmw").exists(), "son d'une voiture non gardée")
+
+    def test_variante_sans_modele_3d_ignoree(self) -> None:
+        texte = meta("RS6", "AUD1").replace("</Item></InitDatas>",
+                                             "</Item><Item><modelName>rs6fantome</modelName></Item></InitDatas>")
+        with zipfile.ZipFile(self.zip, "w") as z:
+            for nom, contenu in FICHIERS.items():
+                z.writestr(nom, texte if nom == "pack/stream/[Audi]/rs6/vehicles.meta" else contenu)
+        self.selection.write_text("rs6 rs6fantome chiron", encoding="utf-8")
+        self.assertEqual(0, self.installer())
+        liste = json.loads((self.cible / "vehicules.json").read_text(encoding="utf-8"))
+        self.assertEqual(["rs6", "chiron"], [v["model"] for v in liste],
+                         "une variante sans son .yft n'est pas proposée en jeu")
 
     def test_voiture_inconnue_refusee(self) -> None:
         self.selection.write_text("rs6 inexistante\n", encoding="utf-8")
