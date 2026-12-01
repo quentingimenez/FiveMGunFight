@@ -60,6 +60,8 @@ local function takeVehicle(g)
 end
 
 local intouchables = {} -- [joueur] = true : rendu intouchable sur ce jeu (règle de zone)
+local mortTraitee = false -- mort courante déjà nettoyée (voiture et corps)
+local CORPS_DELAI_MS = 1500 -- le tueur voit la chute avant que le corps disparaisse
 
 local function clear()
     map = nil
@@ -115,6 +117,7 @@ end)
 -- À chaque réapparition (à pied), l'ancien véhicule a été supprimé
 AddEventHandler('gf_core:spawned', function()
     myVehicle = nil
+    mortTraitee = false
 end)
 
 --- Casier du menu Échap (gf_menu) : ouvert seulement hors de la zone, à pied et
@@ -126,6 +129,21 @@ exports('CasierAutorise', function()
     return distToZone(GetEntityCoords(ped)) > GFRedzoneRegles.MARGE_SERVEUR
 end)
 
+-- Mort en redzone : la voiture disparaît tout de suite, le corps peu après
+-- (invisible pour tous jusqu'à la réapparition, que gf_core rend visible).
+local function nettoyerMort()
+    mortTraitee = true
+    myVehicle = nil
+    if exports.gf_core:GetModeVehicle() then exports.gf_core:DeleteModeVehicle() end
+    SetTimeout(CORPS_DELAI_MS, function()
+        local moi = PlayerPedId()
+        if map and IsEntityDead(moi) then
+            SetEntityVisible(moi, false, false)
+            SetEntityCollision(moi, false, false)
+        end
+    end)
+end
+
 -- ---------------------------------------------------------------- Boucle
 CreateThread(function()
     while true do
@@ -136,6 +154,7 @@ CreateThread(function()
             local pid = PlayerId()
             local pos = GetEntityCoords(ped)
             local outside = distToZone(pos) > 0.0
+            if not mortTraitee and IsEntityDead(ped) then nettoyerMort() end
 
             -- Cercle rouge au sol
             local c = map.center
