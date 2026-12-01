@@ -49,7 +49,7 @@ TAILLES_TOLEREES = {
     "server-data/resources/[gunfight]/gf_attack/server.lua": 775,
     "server-data/resources/[gunfight]/gf_core/server.lua": 913,
     "server-data/resources/[gunfight]/gf_lobby/client.lua": 1171,
-    "server-data/resources/[gunfight]/gf_lobby/html/js/creator.js": 1781,
+    "server-data/resources/[gunfight]/gf_lobby/html/js/creator.js": 1803,
     "server-data/resources/[gunfight]/gf_lobby/html/js/modes.js": 790,
     "server-data/resources/[gunfight]/gf_lobby/html/js/squad.js": 681,
     "server-data/resources/[gunfight]/gf_menu/html/js/app.js": 620,

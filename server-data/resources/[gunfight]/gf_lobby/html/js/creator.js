@@ -426,6 +426,29 @@
     return node;
   }
 
+  // Compteurs : nombres.js (testé sous Node). Si la page ne l'a pas chargé, on
+  // garde la même règle ici plutôt que de bloquer l'éditeur, et on le signale.
+  var nombresSecours = {
+    boucler: function (v, d, min, max) {
+      if (max <= min) return min;
+      var n = v + d;
+      return n > max ? min : (n < min ? max : n);
+    },
+    lireSaisie: function (texte, min, max) {
+      if (typeof texte !== 'string' || texte.trim() === '' || !isFinite(Number(texte))) return null;
+      return Math.min(max, Math.max(min, Math.trunc(Number(texte))));
+    }
+  };
+  var nombresSignale = false;
+  function nombres() {
+    if (window.GFNombres) return window.GFNombres;
+    if (!nombresSignale) {
+      nombresSignale = true;
+      if (window.console) window.console.error('[gf_lobby] nombres.js absent : compteurs de secours');
+    }
+    return nombresSecours;
+  }
+
   function makeStepper(label, getValue, setValue, getMin, getMax, format) {
     var row = el('div', 'editor-row');
     var head = el('div', 'editor-row-head');
@@ -463,10 +486,10 @@
 
     // − et + bouclent : de la première valeur on passe à la dernière (nombres.js).
     minus.addEventListener('click', function () {
-      appliquer(window.GFNombres.boucler(getValue(), -1, getMin(), getMax()));
+      appliquer(nombres().boucler(getValue(), -1, getMin(), getMax()));
     });
     plus.addEventListener('click', function () {
-      appliquer(window.GFNombres.boucler(getValue(), 1, getMin(), getMax()));
+      appliquer(nombres().boucler(getValue(), 1, getMin(), getMax()));
     });
 
     // Clic sur le nombre : saisie directe (Entrée ou sortie du champ valide,
@@ -488,7 +511,7 @@
       function terminer(garder) {
         if (fini) return;
         fini = true;
-        var valeur = garder ? window.GFNombres.lireSaisie(champ.value, getMin(), getMax()) : null;
+        var valeur = garder ? nombres().lireSaisie(champ.value, getMin(), getMax()) : null;
         if (valeur !== null && valeur !== getValue()) appliquer(valeur);
         else render();
       }
