@@ -194,6 +194,7 @@ class Plan:
     fichiers_audio: list[str]
     lourds: list[tuple[str, int]]
     collisions: list[str]
+    sans_modele: list[str] = field(default_factory=list)
 
 
 def dossier_cible(nom: str) -> str:
@@ -254,7 +255,12 @@ def planifier(pack: Pack, voitures: list[Voiture]) -> Plan:
                 audio.append((AUDIO_DATA[t], f"audioconfig/{nom}_{t}.dat"))
         if "wave" in types[nom]:
             audio.append(("AUDIO_WAVEPACK", f"sfx/dlc_{nom}"))
-    return Plan(voitures, copies, reglages, audio, fichiers_audio, lourds, collisions)
+    # Variante déclarée par un vehicles.meta sans son modèle 3D dans le pack : le
+    # jeu ne peut pas la charger (photo du studio en échec, en boucle). Ignorée.
+    modeles_3d = {PurePosixPath(c).name for c in copies.values() if c.startswith("stream/")}
+    sans_modele = [v.modele for v in voitures if f"{v.modele}.yft" not in modeles_3d]
+    gardees = [v for v in voitures if v.modele not in sans_modele]
+    return Plan(gardees, copies, reglages, audio, fichiers_audio, lourds, collisions, sans_modele)
 
 
 # ---------------------------------------------------------------- Écriture
@@ -343,6 +349,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{sum(1 for t, _ in plan.audio if t == 'AUDIO_WAVEPACK')} sons de moteur")
     if plan.lourds:
         print(f"! {len(plan.lourds)} fichiers de plus de 16 Mo (FXServer les signale « oversized »)")
+    if plan.sans_modele:
+        print(f"! {len(plan.sans_modele)} voitures sans modèle 3D dans le pack, ignorées : " + ", ".join(plan.sans_modele))
     for collision in plan.collisions:
         print(f"! fichier en double, seule la première copie est gardée : {collision}")
     if args.essai:
