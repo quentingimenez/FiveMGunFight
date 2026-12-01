@@ -23,3 +23,13 @@ assert(choisir('mode', nil, 'plante', versions, mauvais) == 'mode', 'base inutil
 assert(choisir('mode', 'senna', 'gbbisonhf', nil, mauvais) == 'mode', 'gf_vehicles absent : modèle du mode')
 
 print('Voiture des modes : équipée, puis base, puis modèle du mode')
+
+-- Custom du joueur (bouton CUSTOM) : seulement sur sa voiture équipée (ou celle
+-- d'origine s'il n'en a pas équipé), sinon la custom par défaut de gf_vehicles.
+local custom = assert(env.GFVehiculeMode.custom, 'GFVehiculeMode.custom absent')
+local perso = { primary = { r = 1, g = 2, b = 3 } }
+assert(custom('senna', 'senna', 'gbbisonhf', perso) == perso, 'voiture équipée : custom du joueur')
+assert(custom('gbbisonhf', nil, 'gbbisonhf', perso) == perso, 'voiture d’origine : custom du joueur')
+assert(custom('gbbisonhf', 'senna', 'gbbisonhf', perso) == nil, 'autre voiture : custom par défaut')
+assert(custom('senna', 'senna', 'gbbisonhf', 'pas une table') == nil, 'custom invalide ignorée')
+print('Custom des modes : celle du joueur sur sa voiture équipée')

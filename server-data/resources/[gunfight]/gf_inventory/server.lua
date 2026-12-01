@@ -152,6 +152,10 @@ exports('GetEquipped', function(src)
     return result
 end)
 
+-- Menu CUSTOM de l'onglet VOITURES (voir gf_inventory:customVehicle).
+local MONDE_CUSTOM = 6000 -- monde privé = MONDE_CUSTOM + id du joueur
+local sessionsCustom = {}  -- [src] = { modele, monde }
+
 local function preload(src)
     CreateThread(function()
         for _ = 1, 60 do
@@ -171,6 +175,7 @@ AddEventHandler('playerJoining', function() preload(source) end)
 AddEventHandler('playerDropped', function()
     cache[source], busy[source], lastAction[source] = nil, nil, nil
     if GFGarage and GFGarage.oublier then GFGarage.oublier(source) end
+    sessionsCustom[source] = nil
 end)
 AddEventHandler('onResourceStart', function(res)
     if res ~= GetCurrentResourceName() then return end
@@ -206,6 +211,62 @@ RegisterNetEvent('gf_inventory:equipVehicle', function(modele)
         end
         TriggerClientEvent('gf_inventory:locker', src, lockerData(src, entry))
     end)
+end)
+
+-- Bouton CUSTOM de l'onglet VOITURES : le joueur passe dans un monde privé (ni
+-- autres joueurs ni leurs voitures) et gf_vehicles ouvre son menu de custom sur
+-- le toit de la Maze Bank, limité à cette voiture. Seule cette voiture peut
+-- être enregistrée tant que le menu est ouvert ; à la fermeture, le joueur
+-- retrouve le monde d'avant (celui de son groupe au lobby).
+local function fermerCustom(src)
+    local session = sessionsCustom[src]
+    if not session then return end
+    sessionsCustom[src] = nil
+    if GetPlayerName(src) then SetPlayerRoutingBucket(src, session.monde) end
+end
+
+local function possedeVoiture(src, modele)
+    for _, v in ipairs(GFGarage and GFGarage.possedes(src) or {}) do
+        if v.model == modele then return true end
+    end
+    return false
+end
+
+RegisterNetEvent('gf_inventory:customVehicle', function(modele)
+    local src = source
+    if type(modele) ~= 'string' or #modele > 32 or sessionsCustom[src] then return end
+    withInventory(src, function()
+        if not possedeVoiture(src, modele) then
+            core:Notify(src, MESSAGES_VOITURE.not_owned)
+            return
+        end
+        local monde = MONDE_CUSTOM + src
+        sessionsCustom[src] = { modele = modele, monde = GetPlayerRoutingBucket(src) }
+        SetRoutingBucketPopulationEnabled(monde, false)
+        SetRoutingBucketEntityLockdownMode(monde, 'strict')
+        SetPlayerRoutingBucket(src, monde)
+        TriggerClientEvent('gf_vehicles:openMenu', src, {
+            joueur = true,
+            base = modele,
+            customs = { [modele] = GFGarage.custom(src, modele) },
+        })
+    end)
+end)
+
+RegisterNetEvent('gf_inventory:saveVehicleCustom', function(modele, props)
+    local src = source
+    local session = sessionsCustom[src]
+    if not session or modele ~= session.modele or type(props) ~= 'table' then return end
+    local ok, statut = GFGarage.enregistrerCustom(src, modele, props)
+    if ok then
+        core:Notify(src, 'Custom enregistrée : elle s’applique à cette voiture en redzone et en attaque.')
+    else
+        core:Notify(src, MESSAGES_VOITURE[statut] or MESSAGES_VOITURE.unavailable)
+    end
+end)
+
+RegisterNetEvent('gf_inventory:customClosed', function()
+    fermerCustom(source)
 end)
 
 RegisterNetEvent('gf_inventory:equip', function(slot, weaponId)

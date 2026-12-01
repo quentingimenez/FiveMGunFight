@@ -21,3 +21,13 @@ function GFVehiculeMode.choisir(demande, equipee, base, versions, estMauvais)
     if utilisable(base, versions, estMauvais) then return base end
     return demande
 end
+
+--- Custom à appliquer à la voiture créée : celle du joueur (état
+--- gf_vehicle_custom, bouton CUSTOM du casier) si c'est sa voiture équipée, ou
+--- celle d'origine (véhicule de base) s'il n'en a pas équipé. Sinon nil : gf_vehicles
+--- applique sa custom par défaut.
+function GFVehiculeMode.custom(modele, equipee, base, customJoueur)
+    if type(customJoueur) ~= 'table' then return nil end
+    if modele == (equipee or base) then return customJoueur end
+    return nil
+end

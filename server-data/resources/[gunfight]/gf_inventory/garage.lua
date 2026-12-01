@@ -7,7 +7,10 @@
 --  réglage. La voiture d'origine (véhicule de base des modes, le Bison HF) est
 --  possédée par tous, sans ligne en base. La voiture équipée (table
 --  gf_player_vehicle_equipped) est publiée dans Player(src).state.gf_vehicle :
---  gf_core la fait apparaître dans les modes. Testé par tests/lua/garage_test.lua.
+--  gf_core la fait apparaître dans les modes. La custom de chaque voiture
+--  (bouton CUSTOM, table gf_player_vehicle_customs) est nettoyée par gf_vehicles ;
+--  celle de la voiture équipée est publiée dans Player(src).state.gf_vehicle_custom.
+--  Testé par tests/lua/garage_test.lua.
 -- =============================================================================
 
 local ORIGINES = { admin = true, crate = true }
@@ -84,6 +87,24 @@ end
 
 local equipees = {} -- [src] = modèle équipé (nil : voiture d'origine)
 
+--- Custom enregistrée d'une voiture pour ce joueur, ou nil.
+local function lireCustom(id, modele)
+    local ok, lignes = pcall(function()
+        return MySQL.query.await('SELECT props FROM gf_player_vehicle_customs WHERE identifier = ? AND model = ?',
+            { id, modele })
+    end)
+    local brut = ok and type(lignes) == 'table' and lignes[1] and lignes[1].props
+    if brut == nil then return nil end
+    local okJson, props = pcall(json.decode, brut)
+    return okJson and type(props) == 'table' and props or nil
+end
+
+-- Publie la voiture équipée et sa custom (lues par gf_core dans les modes).
+local function publier(src, id, modele)
+    Player(src).state:set('gf_vehicle', modele, true)
+    Player(src).state:set('gf_vehicle_custom', lireCustom(id, modele or origine()), true)
+end
+
 --- Garage d'un joueur : voiture d'origine, puis véhicules gagnés ou donnés,
 --- encore déclarés : { { model, label, marque?, rarete?, origine?, equipped? } }.
 --- Partagé avec server.lua (onglet VOITURES du casier).
@@ -119,7 +140,7 @@ local function equiper(src, modele)
         { id, modele })
     if ecrit == nil then return false, 'unavailable' end
     equipees[src] = modele
-    Player(src).state:set('gf_vehicle', modele, true)
+    publier(src, id, modele)
     return true
 end
 
@@ -134,12 +155,42 @@ local function charger(src)
     local modele = ok and type(lignes) == 'table' and lignes[1] and lignes[1].model
     if type(modele) ~= 'string' or not declares()[modele] or not possede(id, modele) then modele = nil end
     equipees[src] = modele
-    Player(src).state:set('gf_vehicle', modele, true)
+    publier(src, id, modele)
+end
+
+--- Custom d'une voiture possédée, pour le menu CUSTOM (nil sans custom).
+local function custom(src, modele)
+    local id = identifiant(src)
+    if not id or type(modele) ~= 'string' then return nil end
+    return lireCustom(id, modele)
+end
+
+--- Enregistre la custom d'une voiture possédée, nettoyée par gf_vehicles. Rend
+--- true, ou false, 'unknown' | 'not_owned' | 'unavailable'.
+local function enregistrerCustom(src, modele, props)
+    if type(modele) ~= 'string' or #modele > 32 or not declares()[modele] then return false, 'unknown' end
+    local id = identifiant(src)
+    if not id then return false, 'unavailable' end
+    if not possede(id, modele) then return false, 'not_owned' end
+    local ok, propre = pcall(function() return exports.gf_vehicles:SanitizeCustom(props) end)
+    if not ok or type(propre) ~= 'table' then return false, 'unavailable' end
+    local ecrit = MySQL.update.await(
+        'INSERT INTO gf_player_vehicle_customs (identifier, model, props) VALUES (?, ?, ?) '
+            .. 'ON DUPLICATE KEY UPDATE props = VALUES(props)',
+        { id, modele, json.encode(propre) })
+    if ecrit == nil then return false, 'unavailable' end
+    if modele == (equipees[src] or origine()) then
+        Player(src).state:set('gf_vehicle_custom', propre, true)
+    end
+    return true
 end
 
 -- Départ du joueur : la voiture équipée reste en base, seule la copie en mémoire part.
 local function oublier(src) equipees[src] = nil end
 
-GFGarage = { possedes = possedes, equiper = equiper, charger = charger, oublier = oublier }
+GFGarage = {
+    possedes = possedes, equiper = equiper, charger = charger, oublier = oublier,
+    custom = custom, enregistrerCustom = enregistrerCustom,
+}
 
 exports('GetOwnedVehicles', possedes)

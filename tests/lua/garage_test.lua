@@ -10,6 +10,8 @@ local exportes = {}
 local lignes = {}    -- [identifier .. '|' .. model] = origin
 local equipees = {}  -- [identifier] = model
 local etats = {}     -- [src] = valeur de Player(src).state.gf_vehicle
+local customsEtat = {} -- [src] = valeur de Player(src).state.gf_vehicle_custom
+local customs = {}   -- [identifier .. '|' .. model] = props (JSON simulé)
 local declares = {
     { model = 'base', label = 'Base' },
     { model = 'gt', label = 'GT', caisse = true, marque = 'Ford', rarete = 'epique' },
@@ -18,20 +20,37 @@ local declares = {
 
 local env = setmetatable({
     exports = setmetatable({
-        gf_vehicles = { GetVehicles = function() return declares end },
+        gf_vehicles = {
+            GetVehicles = function() return declares end,
+            -- Nettoyage de gf_vehicles : ne garde que les champs connus.
+            SanitizeCustom = function(_, p)
+                if type(p) ~= 'table' then return nil end
+                return { primary = p.primary, mods = p.mods or {} }
+            end,
+        },
     }, { __call = function(_, nom, fn) exportes[nom] = fn end }),
     GlobalState = { gf_vehicle_base = 'base' },
     Player = function(src)
         return { state = { set = function(_, cle, valeur, replique)
-            assert(cle == 'gf_vehicle' and replique == true, 'état répliqué gf_vehicle')
-            etats[src] = valeur
+            assert(replique == true, 'état répliqué')
+            if cle == 'gf_vehicle' then etats[src] = valeur
+            elseif cle == 'gf_vehicle_custom' then customsEtat[src] = valeur
+            else error('état inattendu ' .. tostring(cle)) end
         end } }
     end,
     GetResourceState = function() return 'started' end,
     GetPlayerName = function(src) return src == 1 and 'Joueur' or nil end,
     GetPlayerIdentifiers = function(src) return src == 1 and { 'license:abc' } or {} end,
+    json = {
+        encode = function(v) return v end,
+        decode = function(v) return v end,
+    },
     MySQL = {
         update = { await = function(requete, params)
+            if requete:find('gf_player_vehicle_customs', 1, true) then
+                customs[params[1] .. '|' .. params[2]] = params[3]
+                return 1
+            end
             if requete:find('gf_player_vehicle_equipped', 1, true) then
                 equipees[params[1]] = params[2]
                 return 1
@@ -42,6 +61,10 @@ local env = setmetatable({
             return 1
         end },
         query = { await = function(requete, params)
+            if requete:find('gf_player_vehicle_customs', 1, true) then
+                local p = customs[params[1] .. '|' .. params[2]]
+                return p and { { props = p } } or {}
+            end
             if requete:find('gf_player_vehicle_equipped', 1, true) then
                 local m = equipees[params[1]]
                 return m and { { model = m } } or {}
@@ -107,4 +130,22 @@ equipees['license:abc'] = 'autre'
 G.charger(1)
 verifier(etats[1] == nil, 'voiture plus possédée : retour au véhicule de base')
 
-print('Garage : voiture d\'origine, possession et équipement vérifiés')
+-- Custom par joueur et par voiture (bouton CUSTOM, toit de la Maze Bank).
+ok, statut = G.enregistrerCustom(1, 'autre', { primary = { r = 1, g = 2, b = 3 } })
+verifier(ok == false and statut == 'not_owned', 'custom d’une voiture non possédée refusée')
+ok = G.enregistrerCustom(1, 'gt', { primary = { r = 9, g = 9, b = 9 }, pirate = true })
+verifier(ok == true, 'custom enregistrée')
+local enregistree = customs['license:abc|gt']
+verifier(enregistree and enregistree.primary.r == 9 and enregistree.pirate == nil,
+    'custom nettoyée par gf_vehicles avant la base')
+verifier(G.custom(1, 'gt').primary.r == 9, 'custom relue')
+verifier(G.custom(1, 'autre') == nil, 'pas de custom : nil')
+ok = G.enregistrerCustom(1, 'base', { primary = { r = 5, g = 5, b = 5 } })
+verifier(ok == true and customsEtat[1] and customsEtat[1].primary.r == 5,
+    'custom de la voiture équipée publiée tout de suite (gf_vehicle_custom)')
+G.equiper(1, 'gt')
+verifier(customsEtat[1] and customsEtat[1].primary.r == 9, 'équiper publie la custom de cette voiture')
+G.charger(1)
+verifier(etats[1] == 'gt' and customsEtat[1].primary.r == 9, 'connexion : voiture et custom rechargées')
+
+print('Garage : voiture d’origine, possession, équipement et custom vérifiés')

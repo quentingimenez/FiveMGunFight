@@ -163,3 +163,9 @@ end)
 exports('GetVehicles', function()
     return Config.Vehicles
 end)
+
+--- Nettoie la custom d'un joueur (bouton CUSTOM du casier, gf_inventory) avec
+--- les mêmes bornes que celle de l'admin : propriétés connues seulement.
+exports('SanitizeCustom', function(props)
+    return sanitize(props)
+end)

@@ -9,12 +9,14 @@ local root = os.getenv('GF_ROOT') or '.'
 local base = root .. '/server-data/resources/[gunfight]/gf_vehicles/'
 
 local commandes = {}
+local exportes = {}
 
 local function serveur(fichier)
     local global = {}
     local env = setmetatable({
         GetCurrentResourceName = function() return 'gf_vehicles' end,
-        exports = setmetatable({}, { __call = function() end, __index = function() return {} end }),
+        exports = setmetatable({}, { __call = function(_, nom, fn) exportes[nom] = fn end,
+            __index = function() return {} end }),
         LoadResourceFile = function(_, chemin)
             if chemin == 'custom/custom.json' then return fichier end
             return nil
@@ -53,5 +55,15 @@ assert(choisi.gf_vehicle_customs.gbbisonhf.primary.r == 200, 'custom choisie par
 
 -- Le menu admin du véhicule de base n'a plus de commande (F10 donne des voitures).
 assert(not commandes.customveh, 'commande /customveh retirée')
+
+-- Custom d'un joueur (bouton CUSTOM, gf_inventory) : même nettoyage que l'admin.
+local nettoyer = assert(exportes.SanitizeCustom, 'export SanitizeCustom absent')
+local propre = nettoyer({ primary = { r = 300, g = 1, b = 2 }, secondary = { r = 1, g = 2, b = 3 },
+    windowTint = 1, mods = { ['0'] = 2, ['99'] = 1 }, pirate = 'x' })
+assert(propre.primary == nil, 'couleur hors bornes retirée')
+assert(propre.secondary.r == 1 and propre.windowTint == 1, 'réglages valides gardés')
+assert(propre.mods['0'] == 2 and propre.mods['99'] == nil, 'pièces limitées aux types connus')
+assert(propre.pirate == nil, 'champ inconnu retiré')
+assert(nettoyer('pas une table') == nil, 'entrée invalide refusée')
 
 print('Véhicule de base : Bison HF noir par défaut, choix admin respecté')

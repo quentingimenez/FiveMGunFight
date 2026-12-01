@@ -13,13 +13,17 @@
     "gf_db:Pret",
     "gf_redzone:CanChangeWeapons",
     "gf_vehicles:GetVehicles",
+    "gf_vehicles:SanitizeCustom",
     "gf_weapons:GetWeaponMeta"
   ],
-  "emet": [],
+  "emet": [
+    "gf_vehicles:openMenu"
+  ],
   "ecoute": [],
   "state_bags": {
     "ecrit": [
-      "gf_vehicle"
+      "gf_vehicle",
+      "gf_vehicle_custom"
     ],
     "lit": [
       "gf_vehicle_base"

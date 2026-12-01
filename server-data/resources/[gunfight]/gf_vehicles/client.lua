@@ -93,6 +93,9 @@ local previewHash, previewPos = nil, nil
 local props = {}
 local menu = nil          -- { vehicles, base, customs } envoyé par le serveur
 local currentModel = nil  -- modèle affiché dans l'aperçu
+-- Mode joueur (bouton CUSTOM du casier, gf_inventory) : la voiture est posée sur
+-- le toit de la Maze Bank, dans un monde privé ; le ped reste au lobby.
+local MAZE_BANK = { x = -75.0, y = -818.6, z = 326.2, heading = 300.0 }
 local thumbs = {}         -- [modèle] = data URL de la photo
 
 local function label(text, fallback)
@@ -133,10 +136,14 @@ local function buildOptions()
         vehicles = (function()
             local list = {}
             for _, v in ipairs(Config.Vehicles) do
-                list[#list + 1] = { model = v.model, label = v.label, thumb = thumbs[v.model] }
+                -- Mode joueur : seulement la voiture ouverte depuis le casier.
+                if not (menu and menu.joueur) or v.model == menu.base then
+                    list[#list + 1] = { model = v.model, label = v.label, thumb = thumbs[v.model] }
+                end
             end
             return list
         end)(),
+        joueur = menu and menu.joueur == true or nil,
         model = currentModel,
         base = menu and menu.base,
     }
@@ -156,8 +163,15 @@ local function closeMenu()
     end
     preview = nil
     SetModelAsNoLongerNeeded(previewHash or 0)
+    local joueur = menu and menu.joueur
     previewHash, currentModel, menu = nil, nil, nil
-    FreezeEntityPosition(PlayerPedId(), false)
+    if joueur then
+        -- Retour au lobby : streaming rendu au ped, monde d'avant (gf_inventory).
+        ClearFocus()
+        TriggerServerEvent('gf_inventory:customClosed')
+    else
+        FreezeEntityPosition(PlayerPedId(), false)
+    end
     -- En dernier : le lobby reprend le focus après nous.
     exports.gf_ui:PopLayer(GetCurrentResourceName())
 end
@@ -214,10 +228,29 @@ RegisterNetEvent('gf_vehicles:openMenu', function(data)
     menu = data
     thumbs = vehicleThumbs()
     local ped = PlayerPedId()
-    previewPos = GetOffsetFromEntityInWorldCoords(ped, 0.0, 7.0, 0.0)
-    heading = GetEntityHeading(ped) + 140.0
-    if not showModel(data.base or Config.DefaultModel) then return end
-    FreezeEntityPosition(ped, true)
+    if data.joueur then
+        -- Toit de la Maze Bank : on y charge la carte sans déplacer le ped.
+        previewPos = vector3(MAZE_BANK.x, MAZE_BANK.y, MAZE_BANK.z)
+        heading = MAZE_BANK.heading
+        SetFocusPosAndVel(previewPos.x, previewPos.y, previewPos.z, 0.0, 0.0, 0.0)
+        NewLoadSceneStartSphere(previewPos.x, previewPos.y, previewPos.z, 60.0, 0)
+        local limite = GetGameTimer() + 5000
+        while not IsNewLoadSceneLoaded() and GetGameTimer() < limite do Wait(0) end
+        NewLoadSceneStop()
+        RequestCollisionAtCoord(previewPos.x, previewPos.y, previewPos.z)
+    else
+        previewPos = GetOffsetFromEntityInWorldCoords(ped, 0.0, 7.0, 0.0)
+        heading = GetEntityHeading(ped) + 140.0
+    end
+    if not showModel(data.base or Config.DefaultModel) then
+        if data.joueur then
+            menu = nil
+            ClearFocus()
+            TriggerServerEvent('gf_inventory:customClosed')
+        end
+        return
+    end
+    if not data.joueur then FreezeEntityPosition(ped, true) end
 
     local vpos = GetEntityCoords(preview)
     cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
@@ -254,6 +287,7 @@ end)
 -- Onglet Véhicule : changer de véhicule dans l'aperçu
 RegisterNUICallback('selectVehicle', function(data, cb)
     if not preview or type(data) ~= 'table' or type(data.model) ~= 'string' then return cb({}) end
+    if menu and menu.joueur and data.model ~= menu.base then return cb({}) end
     if not showModel(data.model) then return cb({}) end
     cb({ options = buildOptions(), props = props })
 end)
@@ -267,7 +301,11 @@ RegisterNUICallback('rotate', function(data, cb)
 end)
 
 RegisterNUICallback('save', function(_, cb)
-    TriggerServerEvent('gf_vehicles:saveCustom', currentModel, props)
+    if menu and menu.joueur then
+        TriggerServerEvent('gf_inventory:saveVehicleCustom', currentModel, props)
+    else
+        TriggerServerEvent('gf_vehicles:saveCustom', currentModel, props)
+    end
     closeMenu()
     cb({})
 end)

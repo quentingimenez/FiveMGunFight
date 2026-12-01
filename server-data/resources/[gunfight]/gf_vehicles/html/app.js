@@ -234,10 +234,26 @@ $('.reset').onclick = () => post('reset').then(res => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') post('close'); });
 
+// Mode joueur (bouton CUSTOM du casier) : une seule voiture, pas d'onglet Véhicule.
+function modeJoueur(actif) {
+    const onglet = $('.tabs button[data-tab=vehicle]');
+    onglet.classList.toggle('hidden', actif);
+    const voiture = (options.vehicles || [])[0];
+    $('#titre').textContent = actif ? (voiture ? voiture.label : 'Ma voiture') : 'Véhicule de base';
+    $('#sous-titre').textContent = actif
+        ? 'Enregistrer = ta custom de cette voiture, en redzone et en attaque'
+        : 'Enregistrer = ce véhicule et sa custom pour tous les joueurs (attaque et redzone)';
+    const premier = actif ? $('.tabs button[data-tab=paint]') : onglet;
+    document.querySelectorAll('.tabs button, .body section').forEach(x => x.classList.remove('on'));
+    premier.classList.add('on');
+    $(`section[data-tab=${premier.dataset.tab}]`).classList.add('on');
+}
+
 window.addEventListener('message', e => {
     const msg = e.data || {};
     if (msg.type === 'open') {
         options = msg.options;
+        modeJoueur(options && options.joueur === true);
         props = msg.props && typeof msg.props === 'object' && !Array.isArray(msg.props) ? JSON.parse(JSON.stringify(msg.props)) : {};
         if (Array.isArray(props.mods)) props.mods = {};
         render();

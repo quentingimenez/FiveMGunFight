@@ -330,6 +330,10 @@
     });
     equip.disabled = car.equipped === true;
     actions.appendChild(equip);
+    // Custom de cette voiture, sur le toit de la Maze Bank (monde privé).
+    actions.appendChild(button('btn small ghost', 'CUSTOM', function () {
+      Lobby.send('hubCustomVehicle', { model: car.model });
+    }));
     card.appendChild(actions);
     return card;
   }
