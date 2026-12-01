@@ -81,3 +81,4 @@ mots.
 | [0006](0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur et repli sur le rejeu de données | proposé |
 | [0007](0007-genre-modifiable.md) | genre du personnage modifiable en édition | accepté |
 | [0008](0008-bot-discord.md) | bot Discord dans le dépôt et accès au jeu réservé aux membres du serveur Discord | accepté |
+| [0009](0009-pack-voitures-hors-git.md) | gros pack de voitures hors du dépôt Git, monté en production | accepté |

@@ -7,12 +7,50 @@ Config = {}
 -- caisse = true : véhicule gagnable dans la caisse Voitures du lobby (gf_stats),
 -- puis rangé au garage du casier (gf_inventory). rarete = commun, rare (défaut),
 -- epique ou legendaire. Le script d'ajout pose caisse = true.
+-- Le Bison HF, véhicule de base des modes, reste hors de la caisse.
 Config.Vehicles = {
-    { model = 'gstbisxl3', label = 'Bison XL Hellfire' },
-    { model = 'keyhawk',   label = 'Jeep Trackhawk' },
+    { model = 'gstbisxl3', label = 'Bison XL Hellfire', caisse = true },
+    { model = 'keyhawk',   label = 'Jeep Trackhawk', caisse = true },
     { model = 'gbbisonhf', label = 'Bison HF' },
-    { model = 'astronmans', label = 'Astron Mansory' },
+    { model = 'astronmans', label = 'Astron Mansory', caisse = true },
 }
+
+-- Voitures d'un gros pack, hors Git (ADR 0009) : ressource carspack écrite par
+-- py scripts/installer_carspack.py <pack.zip>. Sa liste (vehicules.json) s'ajoute
+-- ici ; sans la ressource, rien ne change. Un modèle déjà déclaré au-dessus garde
+-- sa ligne. Le serveur republie la liste (GlobalState.gf_vehicle_pack) pour le
+-- client qui n'aurait pas encore les fichiers de carspack.
+local RARETES_PACK = { commun = true, rare = true, epique = true, legendaire = true }
+
+function Config.AjouterPack(liste)
+    if type(liste) ~= 'table' then return 0 end
+    local connus, ajoutes = {}, 0
+    for _, v in ipairs(Config.Vehicles) do connus[v.model] = true end
+    for _, v in ipairs(liste) do
+        local modele = type(v) == 'table' and v.model
+        if type(modele) == 'string' and modele:match('^[%w_]+$') and not connus[modele] then
+            Config.Vehicles[#Config.Vehicles + 1] = {
+                model = modele,
+                label = type(v.label) == 'string' and v.label:sub(1, 48) or modele,
+                caisse = v.caisse == true,
+                rarete = RARETES_PACK[v.rarete] and v.rarete or nil,
+                version = type(v.version) == 'string' and v.version or nil,
+                pack = 'carspack',
+            }
+            connus[modele] = true
+            ajoutes = ajoutes + 1
+        end
+    end
+    return ajoutes
+end
+
+do
+    local brut = LoadResourceFile('carspack', 'vehicules.json')
+    if brut and brut ~= '' then
+        local ok, liste = pcall(json.decode, brut)
+        if ok then Config.AjouterPack(liste) end
+    end
+end
 
 -- Véhicule de base des modes (redzone, attaque de zone) tant qu'aucun admin
 -- n'en a choisi un autre avec /customveh.

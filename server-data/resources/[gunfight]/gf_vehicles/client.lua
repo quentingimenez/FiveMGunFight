@@ -5,6 +5,10 @@
 --  - Menu /customveh (admin) : aperçu local du véhicule, caméra, réglages en direct.
 -- =============================================================================
 
+-- Voitures du pack hors Git : si les fichiers de carspack n'étaient pas encore
+-- là au chargement de config.lua, la liste publiée par le serveur les complète.
+Config.AjouterPack(GlobalState.gf_vehicle_pack)
+
 -- Noms affichés des véhicules (au lieu de « NULL ») et modèle -> nom
 local MODEL_BY_HASH = {}
 for _, v in ipairs(Config.Vehicles) do

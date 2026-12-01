@@ -1,0 +1,147 @@
+"""scripts/installer_carspack.py : voitures d'un gros pack, hors du dépôt Git.
+
+Le script lit un pack (archive .zip ou dossier), ne garde que les voitures de la
+sélection et écrit la ressource `carspack` : modèles dans stream/, réglages dans
+data/<dossier>/, sons utilisés par ces voitures, fxmanifest.lua explicite et
+vehicules.json lu par gf_vehicles. Il ne copie jamais de script du pack.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parents[1]
+SCRIPT = RACINE / "scripts" / "installer_carspack.py"
+
+
+def charger():
+    spec = importlib.util.spec_from_file_location("installer_carspack", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module  # dataclasses le demande
+    spec.loader.exec_module(module)
+    return module
+
+
+def meta(modele: str, son: str) -> str:
+    return (
+        "<CVehicleModelInfo__InitDataList><InitDatas><Item>"
+        f"<modelName>{modele}</modelName><gameName>{modele.upper()}</gameName>"
+        f"<audioNameHash>{son}</audioNameHash>"
+        "</Item></InitDatas></CVehicleModelInfo__InitDataList>"
+    )
+
+
+FICHIERS = {
+    "pack/fxmanifest.lua": "fx_version 'cerulean'",
+    "pack/stream/[Audi]/rs6/vehicles.meta": meta("RS6", "AUD1"),
+    "pack/stream/[Audi]/rs6/handling.meta": "<h/>",
+    "pack/stream/[Audi]/rs6/carcols.meta": "<c/>",
+    "pack/stream/[Audi]/rs6/dlctext.meta": "<d/>",
+    "pack/stream/[Audi]/rs6/vehiclelayouts_rs6.meta": "<l/>",
+    "pack/stream/[Audi]/rs6/stream/rs6.yft": "x" * 1234,
+    "pack/stream/[Audi]/rs6/stream/rs6.ytd": "t",
+    "pack/stream/[Audi]/rs6/stream/rs6_hi.yft": "h",
+    "pack/stream/[Audi]/rs6/piege.lua": "os.execute('rm -rf /')",
+    "pack/stream/[BMW]/m3/vehicles.meta": meta("m3", "bmw"),
+    "pack/stream/[BMW]/m3/stream/m3.yft": "m",
+    "pack/stream/[Bugatti]/chiron/vehicles.meta": meta("chiron", "adder"),
+    "pack/stream/[Bugatti]/chiron/stream/chiron.yft": "c",
+    "pack/stream/[Bugatti]/chiron/stream/chiron.ytd": "c",
+    "pack/audioconfig/aud1_game.dat151.rel": "g",
+    "pack/audioconfig/aud1_sounds.dat54.rel": "s",
+    "pack/audioconfig/aud1_amp.dat10.rel": "a",
+    "pack/audioconfig/bmw_game.dat151.rel": "b",
+    "pack/sfx/dlc_aud1/aud1.awc": "w",
+    "pack/sfx/dlc_bmw/bmw.awc": "w",
+}
+
+
+class InstallerCarspack(unittest.TestCase):
+    def setUp(self) -> None:
+        self.module = charger()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.zip = self.tmp / "pack.zip"
+        with zipfile.ZipFile(self.zip, "w") as z:
+            for nom, contenu in FICHIERS.items():
+                z.writestr(nom, contenu)
+        self.selection = self.tmp / "selection.txt"
+        self.selection.write_text("# voitures gardées\nrs6, CHIRON\n", encoding="utf-8")
+        self.cible = self.tmp / "carspack"
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def installer(self, *extra: str) -> int:
+        return self.module.main([str(self.zip), "--selection", str(self.selection),
+                                 "--cible", str(self.cible), *extra])
+
+    def test_ne_garde_que_la_selection(self) -> None:
+        self.assertEqual(0, self.installer())
+        liste = json.loads((self.cible / "vehicules.json").read_text(encoding="utf-8"))
+        modeles = {v["model"]: v for v in liste}
+        self.assertEqual({"rs6", "chiron"}, set(modeles))
+        self.assertEqual("Audi", modeles["rs6"]["marque"])
+        self.assertTrue(modeles["rs6"]["caisse"])
+        self.assertEqual("rare", modeles["rs6"]["rarete"])
+        self.assertEqual("legendaire", modeles["chiron"]["rarete"])
+        self.assertEqual("1234", modeles["rs6"]["version"], "taille du .yft, sans relire le modèle en jeu")
+        self.assertTrue((self.cible / "stream" / "audi" / "rs6" / "rs6.yft").is_file())
+        self.assertFalse(any(self.cible.rglob("m3.yft")), "voiture hors sélection copiée")
+
+    def test_ne_copie_ni_script_ni_meta_inutile(self) -> None:
+        self.installer()
+        scripts = sorted(p.relative_to(self.cible).as_posix() for p in self.cible.rglob("*.lua"))
+        self.assertEqual(["fxmanifest.lua"], scripts, "seul le manifeste généré est du Lua")
+        self.assertFalse(any(self.cible.rglob("dlctext.meta")))
+
+    def test_manifeste_explicite_et_sons_utilises_seulement(self) -> None:
+        self.installer()
+        manifeste = (self.cible / "fxmanifest.lua").read_text(encoding="utf-8")
+        self.assertIn("data_file 'HANDLING_FILE' 'data/rs6/handling.meta'", manifeste)
+        self.assertIn("data_file 'VEHICLE_METADATA_FILE' 'data/rs6/vehicles.meta'", manifeste)
+        self.assertIn("data_file 'VEHICLE_LAYOUTS_FILE' 'data/rs6/vehiclelayouts_rs6.meta'", manifeste)
+        self.assertIn("data_file 'AUDIO_SYNTHDATA' 'audioconfig/aud1_amp.dat'", manifeste)
+        self.assertIn("data_file 'AUDIO_GAMEDATA' 'audioconfig/aud1_game.dat'", manifeste)
+        self.assertIn("data_file 'AUDIO_WAVEPACK' 'sfx/dlc_aud1'", manifeste)
+        self.assertIn("'vehicules.json'", manifeste)
+        self.assertNotIn("bmw", manifeste)
+        self.assertFalse((self.cible / "sfx" / "dlc_bmw").exists(), "son d'une voiture non gardée")
+
+    def test_voiture_inconnue_refusee(self) -> None:
+        self.selection.write_text("rs6 inexistante\n", encoding="utf-8")
+        self.assertEqual(1, self.installer())
+        self.assertFalse(self.cible.exists(), "rien ne doit être écrit")
+
+    def test_chemin_qui_sort_du_pack_refuse(self) -> None:
+        with zipfile.ZipFile(self.zip, "a") as z:
+            z.writestr("pack/stream/[Audi]/rs6/stream/../../../../../evade.yft", "x")
+        self.assertEqual(1, self.installer())
+        self.assertFalse((self.tmp / "evade.yft").exists())
+
+    def test_essai_n_ecrit_rien(self) -> None:
+        self.assertEqual(0, self.installer("--essai"))
+        self.assertFalse(self.cible.exists())
+
+    def test_reinstallation_remplace_seulement_un_dossier_genere(self) -> None:
+        self.assertEqual(0, self.installer())
+        self.selection.write_text("chiron\n", encoding="utf-8")
+        self.assertEqual(0, self.installer())
+        self.assertFalse(any(self.cible.rglob("rs6.yft")), "ancienne voiture restée")
+        autre = self.tmp / "autre"
+        autre.mkdir()
+        (autre / "important.txt").write_text("à garder", encoding="utf-8")
+        code = self.module.main([str(self.zip), "--selection", str(self.selection), "--cible", str(autre)])
+        self.assertEqual(1, code, "un dossier non généré par le script ne doit jamais être vidé")
+        self.assertTrue((autre / "important.txt").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -608,9 +608,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - State bags écrits
   - gf_vehicle_base
   - gf_vehicle_customs
+  - gf_vehicle_pack
   - gf_vehicle_versions
 - State bags lus
   - gf_vehicle_customs
+  - gf_vehicle_pack
   - gf_vehicle_versions
 - Dépendances dures
   - gf_ui

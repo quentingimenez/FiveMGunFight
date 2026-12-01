@@ -201,7 +201,7 @@ Ordre de démarrage imposé par `server.cfg` (les dépendances vont dans ce sens
 
 ```text
 mapmanager · spawnmanager · baseevents
-oxmysql · gf_db · gf_journal · gf_thumbs · gf_weapons · gf_vehicles · gf_ui · gf_core · gf_killcam · gf_inventory · gf_lobby · gf_discord · gf_maps · gf_attack · gf_redzone · gf_audit · gf_stats · gf_menu · gf_admin · gf_screen
+oxmysql · gf_db · gf_journal · carspack · gf_thumbs · gf_weapons · gf_vehicles · gf_ui · gf_core · gf_killcam · gf_inventory · gf_lobby · gf_discord · gf_maps · gf_attack · gf_redzone · gf_audit · gf_stats · gf_menu · gf_admin · gf_screen
 ```
 
 La page NUI de `gf_screen` embarque `html/vendor/three.min.js`, une copie

@@ -52,6 +52,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
 | C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
 | C26 | Image du bot Discord publiée et suivie | basse | ⬜ | — | E3 |
+| C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -572,3 +573,18 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : `scripts/verifier-docker.sh` (hadolint lit déjà le Dockerfile).
 - **Preuve** : une PR Dependabot `npm` ouverte pour `discord-bot/` ; le
   déploiement de production tire l'image du bot sans dossier `discord-bot/`.
+
+## C27 — Poids du pack de voitures pour les joueurs
+
+- **Constat** : les 168 voitures de `carspack` (ADR
+  [0009](adr/0009-pack-voitures-hors-git.md)) font télécharger environ 3,3 Go
+  à chaque joueur à sa première connexion. Au démarrage, FXServer signale 489
+  modèles de plus de 16 Mo en mémoire (`Asset carspack/… uses … MiB`).
+- **Faire** : mesurer en jeu le temps de connexion et les chargements de
+  modèles (voitures invisibles quelques secondes) ; si besoin, alléger les
+  textures les plus lourdes (`.ytd` en 2K/1K) ou retirer des voitures de
+  `scripts/carspack_selection.txt`.
+- **Matière brute** : journal de démarrage de FXServer, `vehicules.json`.
+- **Outils** : `scripts/journal_client.py`, `scripts/mesurer_flux.py`.
+- **Preuve** : connexion d'un joueur neuf chronométrée, et aucune voiture
+  invisible ou plantage au chargement en redzone.
