@@ -3,13 +3,16 @@
   "exports": [
     "GetEquipped",
     "GetObtained",
+    "GetOwnedVehicles",
     "GetWeaponAccessories",
+    "GiveVehicleToLocker",
     "GiveWeaponToLocker"
   ],
   "consomme": [
     "gf_admin:LogAction",
     "gf_db:Pret",
     "gf_redzone:CanChangeWeapons",
+    "gf_vehicles:GetVehicles",
     "gf_weapons:GetWeaponMeta"
   ],
   "emet": [],
@@ -28,7 +31,8 @@
     "optionnelles": [
       "gf_admin",
       "gf_db",
-      "gf_redzone"
+      "gf_redzone",
+      "gf_vehicles"
     ]
   },
   "dette": [

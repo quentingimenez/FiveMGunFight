@@ -152,30 +152,31 @@ RegisterNetEvent('gf_stats:economy', function()
     envoyerEtat(src)
 end)
 
-local function catalogue()
-    local parId = {}
-    local ok, liste = pcall(function() return exports.gf_core:GetWeaponCatalog() end)
-    for _, arme in ipairs(ok and type(liste) == 'table' and liste or {}) do parId[arme.id] = arme end
-    return parId
+-- Contenu de chaque caisse, recalculé à chaque demande : une arme ou un
+-- véhicule ajouté au serveur entre de lui-même dans sa caisse.
+local function contenu(caisse)
+    if caisse.type == 'arme' then
+        local okC, liste = pcall(function() return exports.gf_core:GetWeaponCatalog() end)
+        local okD, depart = pcall(function() return exports.gf_core:GetStarterWeapons() end)
+        return GFEconomie.contenuArmes(okC and liste or {}, okD and depart or {})
+    end
+    if GetResourceState('gf_vehicles') ~= 'started' then return {} end
+    local ok, vehicules = pcall(function() return exports.gf_vehicles:GetVehicles() end)
+    return GFEconomie.contenuVehicules(ok and vehicules or {})
 end
 
 RegisterNetEvent('gf_stats:crates', function()
     local src = source
     if trop(src, 'crates') then return end
-    local parId = catalogue()
     local caisses = {}
     for _, caisse in ipairs(GFEconomie.CAISSES) do
-        local chances = GFEconomie.chances(caisse)
-        local armes = {}
-        for i, arme in ipairs(caisse.armes) do
-            local info = parId[arme.id]
-            if info then
-                armes[#armes + 1] = { id = arme.id, name = info.name, label = info.label,
-                    rarity = arme.rarete, chance = chances[i] }
-            end
+        local items = {}
+        for _, item in ipairs(contenu(caisse)) do
+            items[#items + 1] = { id = item.id, name = item.name, label = item.label, kind = item.kind,
+                rarity = item.rarete }
         end
-        caisses[#caisses + 1] = { id = caisse.id, label = caisse.label, price = caisse.prix,
-            description = caisse.description, weapons = armes }
+        caisses[#caisses + 1] = { id = caisse.id, kind = caisse.type, label = caisse.label, price = caisse.prix,
+            description = caisse.description, items = items, soon = #items == 0 }
     end
     envoyer(src, 'crates', caisses)
 end)
@@ -186,40 +187,56 @@ local function fin(src, donnees)
     envoyerEtat(src)
 end
 
-RegisterNetEvent('gf_stats:openCrate', function(caisseId)
+-- Remet l'objet gagné : arme au casier (tous ses coloris) ou véhicule au garage.
+-- Rend 'granted', 'already' (déjà possédé) ou 'failed'.
+local function remettre(src, item)
+    local ok, _, statut = pcall(function()
+        if item.kind == 'arme' then return exports.gf_inventory:GiveWeaponToLocker(src, item.id, 'crate') end
+        return exports.gf_inventory:GiveVehicleToLocker(src, item.id, 'crate')
+    end)
+    if ok and (statut == 'granted' or statut == 'already') then return statut end
+    return 'failed'
+end
+
+-- Ouverture de `nombre` caisses (1 ou 5) : débit atomique du total, tirages
+-- par le serveur, remise de chaque gain ; un doublon rend la moitié du prix,
+-- un échec le prix entier.
+RegisterNetEvent('gf_stats:openCrate', function(caisseId, nombre)
     local src = source
     if ouverture[src] or trop(src, 'openCrate') then return end
     local caisse = type(caisseId) == 'string' and GFEconomie.caisse(caisseId)
+    nombre = GFEconomie.nombreOuvertures(nombre or 1)
     local id = GFStats.identifierOf(src)
-    if not caisse or not id then return end
+    if not caisse or not nombre or not id then return end
+    local items = contenu(caisse)
+    if #items == 0 then return envoyer(src, 'error', 'Cette caisse arrive bientôt.') end
+    local total = caisse.prix * nombre
     ouverture[src] = true
-    -- Débit atomique : la ligne n'est modifiée que si le solde suffit.
     requete('update', [[
         UPDATE gf_trefles SET balance = balance - ?, spent = spent + ?
         WHERE identifier = ? AND balance >= ?
-    ]], { caisse.prix, caisse.prix, id, caisse.prix }, function(lignes)
+    ]], { total, total, id, total }, function(lignes)
         soldes[id] = nil
         if (tonumber(lignes) or 0) < 1 then
             ouverture[src] = nil
-            envoyer(src, 'error', 'Pas assez de trèfles pour cette caisse.')
+            envoyer(src, 'error', 'Pas assez de trèfles pour cette ouverture.')
             return envoyerEtat(src)
         end
         CreateThread(function()
-            local tiree = GFEconomie.tirer(caisse, math.random())
-            local ok, _, statut = pcall(function()
-                return exports.gf_inventory:GiveWeaponToLocker(src, tiree.id, 'crate')
-            end)
-            local rembourse = 0
-            if ok and statut == 'already' then rembourse = GFEconomie.remboursement(caisse.prix)
-            elseif not ok or statut ~= 'granted' then rembourse = caisse.prix end
-            local info = catalogue()[tiree.id] or {}
-            local resultat = { crate = caisse.id, weapon = { id = tiree.id, name = info.name,
-                label = info.label or tiree.id, rarity = tiree.rarete },
-                duplicate = ok and statut == 'already', refund = rembourse,
-                failed = not ok or (statut ~= 'granted' and statut ~= 'already') }
-            requete('insert', [[
-                INSERT INTO gf_crate_openings (identifier, crate_id, weapon_id, price, refund) VALUES (?, ?, ?, ?, ?)
-            ]], { id, caisse.id, tiree.id, caisse.prix, rembourse }, function() end)
+            local gains, rembourse = {}, 0
+            for _, tire in ipairs(GFEconomie.tirages(items, nombre, math.random)) do
+                local statut = remettre(src, tire)
+                local retour = statut == 'already' and GFEconomie.remboursement(caisse.prix)
+                    or statut == 'failed' and caisse.prix or 0
+                rembourse = rembourse + retour
+                gains[#gains + 1] = { id = tire.id, name = tire.name, label = tire.label, kind = tire.kind,
+                    rarity = tire.rarete, duplicate = statut == 'already', failed = statut == 'failed',
+                    refund = retour }
+                requete('insert', [[
+                    INSERT INTO gf_crate_openings (identifier, crate_id, weapon_id, price, refund) VALUES (?, ?, ?, ?, ?)
+                ]], { id, caisse.id, tire.id, caisse.prix, retour }, function() end)
+            end
+            local resultat = { crate = caisse.id, items = gains, refund = rembourse }
             if rembourse <= 0 then return fin(src, resultat) end
             requete('execute', 'UPDATE gf_trefles SET balance = balance + ?, spent = spent - ? WHERE identifier = ?',
                 { rembourse, rembourse, id }, function()

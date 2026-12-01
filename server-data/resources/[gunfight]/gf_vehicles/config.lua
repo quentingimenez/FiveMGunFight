@@ -4,6 +4,9 @@ Config = {}
 -- Pour en ajouter un : py scripts/ajouter_vehicule.py <pack> --nom "Nom" (voir
 -- docs/ajouter-un-modele.md) : il copie les fichiers, les déclare et ajoute la ligne ici.
 -- Photo du menu : /thumbs vehicles <modèle> en jeu (gf_thumbs) ; sans photo, une silhouette.
+-- caisse = true : véhicule gagnable dans la caisse Voitures du lobby (gf_stats),
+-- puis rangé au garage du casier (gf_inventory). rarete = commun, rare (défaut),
+-- epique ou legendaire. Le script d'ajout pose caisse = true.
 Config.Vehicles = {
     { model = 'gstbisxl3', label = 'Bison XL Hellfire' },
     { model = 'keyhawk',   label = 'Jeep Trackhawk' },

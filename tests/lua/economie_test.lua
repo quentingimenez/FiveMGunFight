@@ -72,34 +72,59 @@ verifier('don admin : montant entier de 1 à 1 000 000, sinon refusé', function
     assert(E.montantOffert(1000001) == nil and E.montantOffert('abc') == nil and E.montantOffert(nil) == nil)
 end)
 
--- Catalogue réel : chaque arme des caisses existe, n'est pas une arme de départ
--- et vient d'une famille de coloris différente (sinon elle serait déjà possédée).
-local function lire(chemin)
-    local f = assert(io.open(chemin, 'r'))
-    local texte = f:read('a')
-    f:close()
-    return texte
-end
-local config = lire(base .. 'gf_core/config.lua')
-local coloris = lire(base .. 'gf_menu/html/data/coloris.json')
-
-verifier('caisses : armes connues, hors armes de départ, une par famille', function()
-    local depart = config:match('Config%.StarterWeapons%s*=%s*(%b{})')
-    for _, caisse in ipairs(E.CAISSES) do
-        assert(caisse.prix > 0 and #caisse.armes >= 3, caisse.id)
-        assert(E.caisse(caisse.id) == caisse)
-        local familles = {}
-        for _, arme in ipairs(caisse.armes) do
-            local nom = config:match('\n    ' .. arme.id .. "%s*=%s*{%s*name%s*=%s*'([%w_]+)'")
-            assert(nom, 'arme inconnue : ' .. arme.id)
-            assert(not depart:find("'" .. arme.id .. "'", 1, true), 'arme de départ : ' .. arme.id)
-            local famille = coloris:match('"' .. nom .. '"%s*:%s*{[^}]-"famille"%s*:%s*"([%w_]+)"') or nom
-            assert(not familles[famille], 'deux coloris de ' .. famille .. ' dans ' .. caisse.id)
-            familles[famille] = true
-            assert(({ commun = true, rare = true, epique = true, legendaire = true })[arme.rarete], arme.rarete)
-        end
-    end
+-- Caisses Armes et Voitures : contenu tiré du catalogue (aléatoire en attendant
+-- un contenu choisi), rareté par catégorie, ouverture par 1 ou par 5.
+verifier('caisses : deux caisses, armes et voitures, à 1 000 trèfles', function()
+    assert(#E.CAISSES == 2)
+    assert(E.caisse('armes').type == 'arme' and E.caisse('voitures').type == 'vehicule')
+    assert(E.caisse('armes').prix == 1000 and E.caisse('voitures').prix == 1000)
     assert(E.caisse('inconnue') == nil)
+end)
+
+verifier('ouverture : par 1 ou par 5 seulement', function()
+    assert(E.nombreOuvertures(1) == 1 and E.nombreOuvertures(5) == 5 and E.nombreOuvertures('5') == 5)
+    assert(E.nombreOuvertures(2) == nil and E.nombreOuvertures(0) == nil and E.nombreOuvertures(nil) == nil)
+end)
+
+verifier('armes : catalogue sans les armes de départ, rareté par catégorie', function()
+    local catalogue = {
+        { id = 'p1', name = 'WEAPON_P1', label = 'P1', category = 'Pistolet' },
+        { id = 'p2', name = 'WEAPON_P2', label = 'P2', category = 'Pistolet' },
+        { id = 'm1', name = 'WEAPON_M1', label = 'M1', category = 'Mitraillette' },
+        { id = 'f1', name = 'WEAPON_F1', label = 'F1', category = "Fusil d'assaut" },
+        { id = 's1', name = 'WEAPON_S1', label = 'S1', category = 'Précision' },
+        { id = 'special', name = 'WEAPON_SP', label = 'Spé', category = 'Spéciale' },
+    }
+    local contenu = E.contenuArmes(catalogue, { 'special' })
+    local parId = {}
+    for _, item in ipairs(contenu) do parId[item.id] = item end
+    assert(parId.special == nil, 'arme de départ exclue')
+    assert(parId.p1.rarete == 'commun' and parId.m1.rarete == 'rare')
+    assert(parId.f1.rarete == 'epique' and parId.s1.rarete == 'legendaire')
+    -- Chaque rareté garde sa part, quel que soit le nombre d'armes : 2 pistolets
+    -- se partagent la part commune, le fusil seul a toute la part épique.
+    assert(math.abs(parId.p1.poids * 2 - parId.f1.poids * E.RARETES.commun / E.RARETES.epique) < 1e-6)
+    assert(parId.p1.label == 'P1' and parId.p1.name == 'WEAPON_P1' and parId.p1.kind == 'arme')
+end)
+
+verifier('voitures : seuls les véhicules marqués « caisse » entrent', function()
+    local contenu = E.contenuVehicules({
+        { model = 'base', label = 'Base' },
+        { model = 'gt', label = 'GT', caisse = true },
+        { model = 'hyper', label = 'Hyper', caisse = true, rarete = 'legendaire' },
+    })
+    assert(#contenu == 2 and contenu[1].id == 'gt' and contenu[1].kind == 'vehicule')
+    assert(contenu[1].rarete == 'rare' and contenu[2].rarete == 'legendaire')
+    assert(#E.contenuVehicules({}) == 0 and #E.contenuVehicules(nil) == 0)
+end)
+
+verifier('tirages : n résultats pris dans le contenu', function()
+    local contenu = { { id = 'a', poids = 1 }, { id = 'b', poids = 1 } }
+    local suite = { 0.1, 0.9, 0.4, 0.6, 0.0 }
+    local i = 0
+    local res = E.tirages(contenu, 5, function() i = i + 1 return suite[i] end)
+    assert(#res == 5 and res[1].id == 'a' and res[2].id == 'b' and res[5].id == 'a')
+    assert(#E.tirages({}, 5, math.random) == 0)
 end)
 
 print(('Économie : %d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))

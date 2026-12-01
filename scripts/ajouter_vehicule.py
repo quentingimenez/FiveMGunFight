@@ -373,7 +373,10 @@ def ajouter_config(config: str, modele: str, nom: str) -> str:
     debut = config.index("Config.Vehicles = {")
     fin = config.index("\n}", debut)
     largeur = max(len(m) for m in re.findall(r"model = '([^']+)'", config[debut:fin]) + [modele])
-    ligne = f"\n    {{ model = '{modele}',{' ' * (largeur - len(modele) + 1)}label = '{nom.replace(chr(39), ' ')}' }},"
+    # caisse = true : le véhicule entre dans la caisse Voitures (gf_stats) et
+    # s'affiche au garage du casier dès qu'un joueur le gagne.
+    ligne = (f"\n    {{ model = '{modele}',{' ' * (largeur - len(modele) + 1)}"
+             f"label = '{nom.replace(chr(39), ' ')}', caisse = true }},")
     return config[:fin] + ligne + config[fin:]
 
 

@@ -115,9 +115,11 @@ RegisterNUICallback('hubCrates', function(_, cb)
     repondre(cb)
 end)
 
+-- Ouverture d'une caisse, par 1 ou par 5 (le serveur valide le nombre).
 RegisterNUICallback('hubOpenCrate', function(data, cb)
     local id = type(data) == 'table' and type(data.id) == 'string' and data.id:sub(1, 32)
-    if id then TriggerServerEvent('gf_stats:openCrate', id) end
+    local nombre = type(data) == 'table' and tonumber(data.count) == 5 and 5 or 1
+    if id then TriggerServerEvent('gf_stats:openCrate', id, nombre) end
     repondre(cb)
 end)
 
@@ -126,17 +128,27 @@ RegisterNetEvent('gf_core:modeChanged', function(mode)
     if mode == 'lobby' then TriggerServerEvent('gf_stats:economy') end
 end)
 
--- Photos des armes des caisses (gf_thumbs), ajoutées avant l'envoi à la page.
-local function avecPhotos(armes, suite)
+-- Photos du contenu des caisses (gf_thumbs : armes et véhicules), ajoutées
+-- avant l'envoi à la page, indexées par nom d'arme ou modèle de véhicule.
+local function avecPhotos(items, suite)
     CreateThread(function()
-        local noms = {}
-        for _, arme in ipairs(armes) do
-            if type(arme) == 'table' and type(arme.name) == 'string' then noms[#noms + 1] = arme.name end
+        local parFamille = { weapons = {}, vehicles = {} }
+        for _, item in ipairs(items) do
+            if type(item) == 'table' and type(item.name) == 'string' then
+                local famille = item.kind == 'vehicule' and parFamille.vehicles or parFamille.weapons
+                famille[#famille + 1] = item.name
+            end
         end
         local photos = {}
-        if #noms > 0 and GetResourceState('gf_thumbs') == 'started' then
-            local ok, resultat = pcall(function() return exports.gf_thumbs:Get('weapons', noms) end)
-            if ok and type(resultat) == 'table' then photos = resultat end
+        if GetResourceState('gf_thumbs') == 'started' then
+            for famille, noms in pairs(parFamille) do
+                if #noms > 0 then
+                    local ok, resultat = pcall(function() return exports.gf_thumbs:Get(famille, noms) end)
+                    if ok and type(resultat) == 'table' then
+                        for nom, url in pairs(resultat) do photos[nom] = url end
+                    end
+                end
+            end
         end
         suite(photos)
     end)
@@ -148,13 +160,13 @@ local TYPES = {
 }
 RegisterNetEvent('gf_stats:hub', function(kind, donnees)
     if kind == 'crates' and type(donnees) == 'table' then
-        local armes = {}
+        local items = {}
         for _, caisse in ipairs(donnees) do
-            for _, arme in ipairs(type(caisse) == 'table' and type(caisse.weapons) == 'table' and caisse.weapons or {}) do
-                armes[#armes + 1] = arme
+            for _, item in ipairs(type(caisse) == 'table' and type(caisse.items) == 'table' and caisse.items or {}) do
+                items[#items + 1] = item
             end
         end
-        return avecPhotos(armes, function(photos)
+        return avecPhotos(items, function(photos)
             SendNUIMessage({ type = 'hubCrates', data = { crates = donnees, photos = photos } })
         end)
     end

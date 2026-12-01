@@ -11,6 +11,7 @@ server_scripts {
     'accessories.lua',
     'coloris.lua',
     'server.lua',
+    'garage.lua',
 }
 
 dependencies { 'oxmysql', 'gf_db', 'gf_core', 'gf_weapons' }
