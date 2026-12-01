@@ -31,8 +31,8 @@
   var EYE_NAMES = ['Vert', 'Bleu', 'Noisette', 'Ambre', 'Marron', 'Noir'];
 
   var TAB_DEFS = [
-    { id: 'identity', label: 'Identité', icon: 'spark' },
     { id: 'face', label: 'Visage', icon: 'users' },
+    { id: 'details', label: 'Détails', icon: 'spark' },
     { id: 'hair', label: 'Cheveux', icon: 'spark' },
     { id: 'outfit', label: 'Tenue', icon: 'shield' },
     { id: 'props', label: 'Accessoires', icon: 'crown' },
@@ -88,6 +88,9 @@
     12: 'Imperfections supplémentaires'
   };
   var OVERLAY_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  // Détails proposés : barbe, sourcils, âge, maquillage, rouge à lèvres. Les
+  // autres couches (imperfections, teint, taches...) sont retirées (« Aucun »).
+  var OVERLAY_VISIBLES = [1, 2, 3, 4, 8];
   var OVERLAY_COLOR_TYPE = { 1: 1, 2: 1, 10: 1, 4: 2, 5: 2, 8: 2 };
   var OVERLAY_COLORIZED = { 1: true, 2: true, 4: true, 5: true, 8: true, 10: true };
 
@@ -109,7 +112,7 @@
     seed: DEFAULT_SEED,
     skin: 0,
     appearance: null,
-    activeTab: 'identity',
+    activeTab: 'face',
     tattooZone: 'ALL',
     tattooQuery: '',
     catalog: null,
@@ -129,7 +132,6 @@
     tabs: null,
     body: null,
     panes: {},
-    nameInput: null,
     nameCount: null,
     nameError: null,
     genderRow: null,
@@ -205,10 +207,6 @@
     return out;
   }
 
-  function nameValid(value) {
-    var length = nameChars(normalizeName(value)).length;
-    return length >= model.limits.nameMin && length <= model.limits.nameMax;
-  }
 
   function readLimits() {
     var fromState = (Lobby.state && Lobby.state.limits) || {};
@@ -448,31 +446,58 @@
     row.appendChild(controls);
 
     function render() {
-      var value = getValue();
-      var minimum = getMin();
-      var maximum = getMax();
-      var text = format ? format(value) : String(value);
+      var text = format ? format(getValue()) : String(getValue());
       out.textContent = text;
       readout.textContent = text;
-      minus.disabled = value <= minimum;
-      plus.disabled = value >= maximum;
+      var seule = getMax() <= getMin();
+      minus.disabled = seule;
+      plus.disabled = seule;
     }
 
-    minus.addEventListener('click', function () {
-      var value = getValue();
-      if (value <= getMin()) return;
-      setValue(value - 1);
+    function appliquer(valeur) {
+      setValue(valeur);
       render();
       refreshControls();
       schedulePreview(false);
+    }
+
+    // − et + bouclent : de la première valeur on passe à la dernière (nombres.js).
+    minus.addEventListener('click', function () {
+      appliquer(window.GFNombres.boucler(getValue(), -1, getMin(), getMax()));
     });
     plus.addEventListener('click', function () {
-      var value = getValue();
-      if (value >= getMax()) return;
-      setValue(value + 1);
-      render();
-      refreshControls();
-      schedulePreview(false);
+      appliquer(window.GFNombres.boucler(getValue(), 1, getMin(), getMax()));
+    });
+
+    // Clic sur le nombre : saisie directe (Entrée ou sortie du champ valide,
+    // Échap annule). Le champ montre la valeur brute, sans « N° » ni « Aucun ».
+    readout.classList.add('is-editable');
+    readout.title = 'Clique pour saisir un nombre';
+    readout.addEventListener('click', function () {
+      if (readout.querySelector('input')) return;
+      var champ = el('input', 'editor-step-input');
+      champ.type = 'number';
+      champ.min = String(getMin());
+      champ.max = String(getMax());
+      champ.value = String(getValue());
+      readout.textContent = '';
+      readout.appendChild(champ);
+      champ.focus();
+      champ.select();
+      var fini = false;
+      function terminer(garder) {
+        if (fini) return;
+        fini = true;
+        var valeur = garder ? window.GFNombres.lireSaisie(champ.value, getMin(), getMax()) : null;
+        if (valeur !== null && valeur !== getValue()) appliquer(valeur);
+        else render();
+      }
+      champ.addEventListener('keydown', function (event) {
+        event.stopPropagation();
+        if (event.key === 'Enter') terminer(true);
+        if (event.key === 'Escape') terminer(false);
+      });
+      champ.addEventListener('blur', function () { terminer(true); });
     });
 
     render();
@@ -618,57 +643,6 @@
 
   // ------------------------------------------------------------------ identité
   function buildIdentity(pane) {
-    var intro = el('p', 'editor-intro', 'Le nom et le genre sont figés après la création. Tout le reste se règle en direct.');
-    pane.appendChild(intro);
-
-    var nameSection = section('Identité', '3 à 20 caractères, accents acceptés.');
-    var group = el('div', 'editor-field');
-    var label = el('label', 'editor-label', 'Nom du personnage');
-    label.setAttribute('for', 'creator-name');
-    group.appendChild(label);
-    var wrap = el('div', 'editor-input-wrap');
-    var input = el('input', 'editor-input');
-    input.id = 'creator-name';
-    input.type = 'text';
-    input.autocomplete = 'off';
-    input.spellcheck = false;
-    input.placeholder = 'Ex. Vex';
-    input.setAttribute('aria-describedby', 'creator-name-hint creator-name-error');
-    input.setAttribute('aria-invalid', 'false');
-    wrap.appendChild(input);
-    var count = el('span', 'editor-count', '0 / ' + String(model.limits.nameMax));
-    count.setAttribute('aria-hidden', 'true');
-    wrap.appendChild(count);
-    group.appendChild(wrap);
-    var hint = el('p', 'editor-hint', String(model.limits.nameMin) + ' à ' + String(model.limits.nameMax) + ' caractères.');
-    hint.id = 'creator-name-hint';
-    group.appendChild(hint);
-    var error = el('p', 'editor-error', '');
-    error.id = 'creator-name-error';
-    error.setAttribute('aria-live', 'polite');
-    group.appendChild(error);
-    nameSection.appendChild(group);
-
-    input.addEventListener('input', function () {
-      var normalized = normalizeName(input.value);
-      if (input.value !== normalized) input.value = normalized;
-      model.name = normalized;
-      model.nameTouched = true;
-      model.dirty = true;
-      refreshIdentity();
-    });
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        submit();
-      }
-    });
-
-    refs.nameInput = input;
-    refs.nameCount = count;
-    refs.nameError = error;
-    pane.appendChild(nameSection);
-
     var genderSection = section('Genre', 'Le modèle 3D change immédiatement.');
     var genderRow = el('div', 'editor-choice-row');
     var genderDefs = [
@@ -702,26 +676,6 @@
   }
 
   function refreshIdentity() {
-    if (refs.nameInput) {
-      if (document.activeElement !== refs.nameInput) refs.nameInput.value = model.name;
-      refs.nameInput.disabled = model.mode === 'edit' || model.submitting;
-      refs.nameInput.minLength = model.limits.nameMin;
-    }
-    var length = nameChars(model.name).length;
-    if (refs.nameCount) refs.nameCount.textContent = String(length) + ' / ' + String(model.limits.nameMax);
-    var message = '';
-    if (length === 0) message = 'Nom requis (' + String(model.limits.nameMin) + '–' + String(model.limits.nameMax) + ' caractères).';
-    else if (length < model.limits.nameMin) message = 'Trop court : ' + String(model.limits.nameMin) + ' caractères minimum.';
-    else if (length > model.limits.nameMax) message = 'Trop long : ' + String(model.limits.nameMax) + ' caractères maximum.';
-    if (!model.nameTouched && !model.submitting) message = '';
-    if (refs.nameError) {
-      refs.nameError.textContent = message;
-      refs.nameError.classList.toggle('is-visible', !!message);
-    }
-    if (refs.nameInput) {
-      refs.nameInput.setAttribute('aria-invalid', message ? 'true' : 'false');
-      refs.nameInput.classList.toggle('is-invalid', !!message);
-    }
     for (var i = 0; i < genderButtons.length; i += 1) {
       var active = genderButtons[i].getAttribute('data-value') === model.gender;
       genderButtons[i].classList.toggle('is-selected', active);
@@ -729,7 +683,7 @@
       genderButtons[i].disabled = model.submitting;
     }
     if (refs.submitButton) {
-      refs.submitButton.disabled = model.submitting || (model.mode === 'create' && !nameValid(model.name));
+      refs.submitButton.disabled = model.submitting;
     }
   }
 
@@ -851,8 +805,17 @@
     }
     pane.appendChild(traits);
 
-    var details = section('Détails', 'Barbe, maquillage, marques : chaque couche se règle séparément.');
-    for (var o = 0; o < OVERLAY_IDS.length; o += 1) {
+  }
+
+  // ------------------------------------------------------------------ détails
+  function buildDetails(pane) {
+    while (pane.firstChild) pane.removeChild(pane.firstChild);
+    // Couches retirées de l'éditeur : remises à « Aucun ».
+    for (var h = 0; h < OVERLAY_IDS.length; h += 1) {
+      if (OVERLAY_VISIBLES.indexOf(OVERLAY_IDS[h]) < 0) model.appearance.overlays[OVERLAY_IDS[h]].index = 0;
+    }
+    var details = section('Détails', 'Barbe, sourcils, âge et maquillage : chaque couche se règle séparément.');
+    for (var o = 0; o < OVERLAY_VISIBLES.length; o += 1) {
       (function (id) {
         var entry = model.appearance.overlays[id];
         var row = el('div', 'editor-overlay');
@@ -912,7 +875,7 @@
         sync();
         faceSync.push({ sync: sync });
         details.appendChild(row);
-      }(OVERLAY_IDS[o]));
+      }(OVERLAY_VISIBLES[o]));
     }
     pane.appendChild(details);
   }
@@ -1331,7 +1294,7 @@
       submitTimer = null;
     }
     if (refs.submitButton) {
-      refs.submitButton.disabled = model.submitting || (model.mode === 'create' && !nameValid(model.name));
+      refs.submitButton.disabled = model.submitting;
       refs.submitButton.setAttribute('aria-busy', model.submitting ? 'true' : 'false');
     }
     if (refs.submitLabel) {
@@ -1445,12 +1408,6 @@
   function submit() {
     if (model.submitting) return;
     if (model.mode === 'create') {
-      if (!nameValid(model.name)) {
-        model.nameTouched = true;
-        refreshIdentity();
-        if (refs.nameInput) refs.nameInput.focus();
-        return;
-      }
       createHandled = false;
       setSubmitting(true);
       if (submitTimer) window.clearTimeout(submitTimer);
@@ -1461,7 +1418,6 @@
       var result;
       try {
         result = Lobby.send('createCharacter', {
-          name: model.name,
           gender: model.gender,
           seed: model.seed,
           skin: model.skin,
@@ -1511,7 +1467,6 @@
     setSubmitting(false);
     if (!ok) {
       toast(message || 'Opération refusée.', 'error');
-      if (refs.nameInput) refs.nameInput.focus();
     }
   }
 
@@ -1547,10 +1502,6 @@
       model.appearance = model.appearance || defaultAppearance();
     }
     refreshIdentity();
-    if (refs.nameInput) refs.nameInput.minLength = model.limits.nameMin;
-    if (refs.nameInput && model.mode === 'create' && !refs.nameInput.value && model.name) {
-      refs.nameInput.value = model.name;
-    }
   }
 
   function renderMode() {
@@ -1559,7 +1510,7 @@
     if (refs.eyebrow) refs.eyebrow.textContent = editing ? 'PERSONNAGE · APPARENCE' : 'PREMIÈRE CONNEXION';
     if (refs.subtitle) {
       refs.subtitle.textContent = editing
-        ? 'Ajuste la coupe, la tenue et les tatouages. Le nom et le genre restent figés.'
+        ? 'Ajuste le visage, la coupe, la tenue et les tatouages.'
         : 'Compose un visage, une coupe, une tenue et des tatouages. L\'aperçu se met à jour en direct.';
     }
     if (refs.editBanner) refs.editBanner.classList.toggle('hidden', !editing);
@@ -1567,7 +1518,6 @@
     if (refs.submitLabel) {
       refs.submitLabel.textContent = editing ? 'Enregistrer l\'apparence' : 'Créer mon personnage';
     }
-    if (refs.nameInput) refs.nameInput.disabled = editing || model.submitting;
     refreshIdentity();
   }
 
@@ -1613,13 +1563,14 @@
     renderPanes();
     if (model.activeTab === 'tattoos') renderTattooList();
     if (refs.submitButton) {
-      refs.submitButton.disabled = model.submitting || (model.mode === 'create' && !nameValid(model.name));
+      refs.submitButton.disabled = model.submitting;
     }
   }
 
   function rebuildCatalogPanes() {
     if (!built) return;
     if (refs.faceBody) buildFace(refs.faceBody);
+    if (refs.detailsBody) buildDetails(refs.detailsBody);
     if (refs.hairBody) buildHair(refs.hairBody);
     if (refs.outfitBody) buildOutfit(refs.outfitBody);
     if (refs.propsBody) buildProps(refs.propsBody);
@@ -1656,7 +1607,7 @@
 
     refs.editBanner = el('div', 'editor-banner hidden');
     refs.editBanner.appendChild(el('strong', '', 'MODE ÉDITION'));
-    refs.editBanner.appendChild(el('span', '', ' Le nom et le genre sont figés.'));
+    refs.editBanner.appendChild(el('span', '', ' Modifie ton apparence puis enregistre.'));
     panel.appendChild(refs.editBanner);
 
     panel.appendChild(buildTabs());
@@ -1674,11 +1625,15 @@
     refs.body = body;
     panel.appendChild(body);
 
-    buildIdentity(refs.panes.identity);
+    buildIdentity(refs.panes.face);
 
     refs.faceBody = el('div', 'editor-stack');
     refs.panes.face.appendChild(refs.faceBody);
     buildFace(refs.faceBody);
+
+    refs.detailsBody = el('div', 'editor-stack');
+    refs.panes.details.appendChild(refs.detailsBody);
+    buildDetails(refs.detailsBody);
 
     refs.hairBody = el('div', 'editor-stack');
     refs.panes.hair.appendChild(refs.hairBody);

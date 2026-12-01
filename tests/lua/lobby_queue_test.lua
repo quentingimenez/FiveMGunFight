@@ -1146,5 +1146,14 @@ check('aa. annulation par le chef : votes de l escouade effacés', function()
     equal(0, mapVotes(s.queueOf(1), 'b'), 'carte b à 0 après annulation')
 end)
 
+check('personnage sans nom : le pseudo FiveM est affiché partout', function()
+    local s = newServer()
+    s.makePlayer(1)
+    -- Le nom envoyé par le client est ignoré : plus de champ nom dans l'éditeur.
+    equal('Joueur1', s.stateOf(1).me.character.name, 'nom du personnage = pseudo FiveM')
+    equal('Joueur1', s.partyOf(1).members[1].displayName, 'escouade : pseudo FiveM')
+    equal('Joueur1', s.partyOf(1).leaderName, 'chef : pseudo FiveM')
+end)
+
 print(('%d passed, %d failed'):format(passed, failed))
 if failed > 0 then os.exit(1) end

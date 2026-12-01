@@ -995,6 +995,27 @@
   text-align: center;
 }
 
+/* Nombre cliquable : saisie directe (creator.js, makeStepper). */
+.editor-step-readout.is-editable { cursor: text; }
+.editor-step-readout.is-editable:hover { color: var(--gf-accent); }
+.editor-step-input {
+  width: 100%;
+  max-width: 90px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--gf-accent-line);
+  border-radius: 0;
+  background: rgba(4, 7, 5, 0.6);
+  color: var(--gf-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.editor-step-input::-webkit-outer-spin-button,
+.editor-step-input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
+
 .editor-range {
   padding: 8px 10px;
   border: 1px solid var(--gf-line);
