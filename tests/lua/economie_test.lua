@@ -64,6 +64,14 @@ verifier('remboursement : moitié du prix pour une arme déjà possédée', func
     assert(E.remboursement(1000) == 500 and E.remboursement(2500) == 1250)
 end)
 
+verifier('don admin : montant entier de 1 à 1 000 000, sinon refusé', function()
+    assert(E.montantOffert(500) == 500 and E.montantOffert('250') == 250)
+    assert(E.montantOffert(12.9) == 12, 'arrondi vers le bas')
+    assert(E.montantOffert(1000000) == 1000000)
+    assert(E.montantOffert(0) == nil and E.montantOffert(-5) == nil)
+    assert(E.montantOffert(1000001) == nil and E.montantOffert('abc') == nil and E.montantOffert(nil) == nil)
+end)
+
 -- Catalogue réel : chaque arme des caisses existe, n'est pas une arme de départ
 -- et vient d'une famille de coloris différente (sinon elle serait déjà possédée).
 local function lire(chemin)

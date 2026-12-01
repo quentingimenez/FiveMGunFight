@@ -1,7 +1,8 @@
 {
   "ressource": "gf_stats",
   "exports": [
-    "GetPlayerStats"
+    "GetPlayerStats",
+    "OffrirTrefles"
   ],
   "consomme": [
     "gf_core:GetWeaponCatalog",

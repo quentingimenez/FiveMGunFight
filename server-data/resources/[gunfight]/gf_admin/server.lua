@@ -141,6 +141,50 @@ RegisterNetEvent('gf_admin:give', function(cible, arme)
     repondre(false, (MESSAGES_DON[statut] or MESSAGES_DON.unavailable):format(nom, choisie.label))
 end)
 
+-- ------------------------------------------------------------------ Trèfles
+-- Section TRÈFLES du panneau : `cible` = id d'un joueur connecté, ou 'tous'
+-- pour chaque joueur connecté. gf_stats crédite (et revalide le montant),
+-- prévient chaque joueur ; le résultat revient au panneau.
+local DON_TREFLES_MAX = 1000000
+
+RegisterNetEvent('gf_admin:trefles', function(cible, montant)
+    local src = source
+    if not estAdmin(src) then return end
+    local function repondre(ok, message)
+        TriggerClientEvent('gf_admin:trefleResult', src, { ok = ok, message = message })
+    end
+    montant = math.floor(tonumber(montant) or 0)
+    if montant < 1 or montant > DON_TREFLES_MAX then
+        return repondre(false, 'Montant invalide : de 1 à 1 000 000 trèfles.')
+    end
+    local cibles, libelle = {}, nil
+    if cible == 'tous' then
+        for _, id in ipairs(GetPlayers()) do cibles[#cibles + 1] = tonumber(id) end
+    else
+        cible = tonumber(cible)
+        libelle = cible and GetPlayerName(cible)
+        if libelle then cibles[1] = cible end
+    end
+    if #cibles == 0 then return repondre(false, 'Joueur introuvable.') end
+    if GetResourceState('gf_stats') ~= 'started' then return repondre(false, 'Trèfles indisponibles.') end
+    local ok = pcall(function()
+        exports.gf_stats:OffrirTrefles(cibles, montant, function(credites)
+            credites = tonumber(credites) or 0
+            if credites == 0 then return repondre(false, 'Aucun joueur crédité (base indisponible).') end
+            if libelle then
+                repondre(true, ('%d 🍀 trèfles offerts à %s.'):format(montant, libelle))
+            else
+                repondre(true, ('%d 🍀 trèfles offerts à %d joueurs.'):format(montant, credites))
+            end
+            pcall(function()
+                exports.gf_admin:LogAction(src, 'trefles', libelle and cibles[1] or nil,
+                    ('montant=%d cibles=%s'):format(montant, libelle and '1' or tostring(credites)))
+            end)
+        end)
+    end)
+    if not ok then repondre(false, 'Trèfles indisponibles.') end
+end)
+
 -- ------------------------------------------------------------------ Commandes
 -- kick <id> [raison...]
 RegisterCommand('kick', function(src, args)

@@ -61,9 +61,18 @@ local inventaire = {
     end,
 }
 
+-- gf_stats : OffrirTrefles(cibles, montant, suite) -> suite(nbCredites).
+local offres = {}
+local stats = {
+    OffrirTrefles = function(_, cibles, montant, suite)
+        offres[#offres + 1] = { cibles = cibles, montant = montant }
+        suite(#cibles)
+    end,
+}
+
 local env = setmetatable({
     source = 1,
-    exports = { gf_core = core, gf_inventory = inventaire },
+    exports = { gf_core = core, gf_inventory = inventaire, gf_stats = stats },
     GetResourceState = function() return 'started' end,
     GetPlayers = function() return { '3', '1', '2' } end,
     GetPlayerName = function(id) return names[id] end,
@@ -487,6 +496,39 @@ reinitialiser(); dons = {}
 env.source = 2
 donner(3, 'carbine')
 check(#dons == 0 and evenement('gf_admin:giveResult', 2) == nil, 'don : non-admin ignoré')
+env.source = 1
+
+-- ---------------------------------------------------------------------------
+-- Trèfles offerts depuis le panneau : un joueur ou tous les joueurs connectés.
+-- ---------------------------------------------------------------------------
+local offrirTrefles = assert(handlers['gf_admin:trefles'], 'event gf_admin:trefles absent')
+local function resultatTrefles()
+    local e = evenement('gf_admin:trefleResult', 1)
+    return e and e.data or {}
+end
+
+reinitialiser(); offres = {}
+env.source = 1
+offrirTrefles(3, 500)
+check(#offres == 1 and #offres[1].cibles == 1 and offres[1].cibles[1] == 3 and offres[1].montant == 500,
+    'trèfles : 500 offerts au joueur choisi')
+check(resultatTrefles().ok == true and resultatTrefles().message:find('Charlie', 1, true), 'trèfles : réussite affichée')
+
+reinitialiser(); offres = {}
+offrirTrefles('tous', 250)
+check(#offres == 1 and #offres[1].cibles == 3, 'trèfles : offerts à tous les joueurs connectés')
+check(resultatTrefles().message:find('3 joueurs', 1, true), 'trèfles : nombre de joueurs crédités affiché')
+
+reinitialiser(); offres = {}
+offrirTrefles(3, 0)
+offrirTrefles(3, 2000000)
+offrirTrefles(99, 100)
+check(#offres == 0 and resultatTrefles().ok == false, 'trèfles : montant ou joueur invalide refusé sans appel')
+
+reinitialiser(); offres = {}
+env.source = 2
+offrirTrefles('tous', 100)
+check(#offres == 0 and evenement('gf_admin:trefleResult', 2) == nil, 'trèfles : non-admin ignoré')
 env.source = 1
 
 print(('%d test(s) réussi(s), 0 échec(s)'):format(ok))

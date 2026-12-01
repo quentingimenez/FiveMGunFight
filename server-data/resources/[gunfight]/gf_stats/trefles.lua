@@ -230,24 +230,58 @@ RegisterNetEvent('gf_stats:openCrate', function(caisseId)
     end)
 end)
 
--- ---------------------------------------------------------------- commande de test
+-- ---------------------------------------------------------------- dons d'admin
+-- Crédite `montant` trèfles à un joueur connecté ; suite(true|false) une fois
+-- la base à jour. Le joueur est prévenu. Partagé par la commande et l'export.
+local function offrir(cible, montant, suite)
+    suite = suite or function() end
+    local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
+    montant = GFEconomie.montantOffert(montant)
+    if not id or not montant then return suite(false) end
+    requete('execute', [[
+        INSERT INTO gf_trefles (identifier, balance) VALUES (?, ?)
+        ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)
+    ]], { id, montant }, function(resultat)
+        if resultat == nil then return suite(false) end
+        soldes[id] = nil
+        if GetPlayerName(cible) then
+            pcall(function()
+                exports.gf_core:Notify(cible, ('+%d 🍀 trèfles offerts par un administrateur.'):format(montant))
+            end)
+            envoyerEtat(cible)
+        end
+        suite(true)
+    end)
+end
+
+--- Offre `montant` trèfles à chaque joueur de `cibles` (liste d'ids serveur).
+--- suite(nbCredites) quand toutes les écritures sont faites. Appelé par
+--- gf_admin (bouton TRÈFLES du panneau F10), qui vérifie les droits admin.
+exports('OffrirTrefles', function(cibles, montant, suite)
+    suite = type(suite) == 'function' and suite or function() end
+    local liste = type(cibles) == 'table' and cibles or {}
+    if #liste == 0 or not GFEconomie.montantOffert(montant) then return suite(0) end
+    local restants, credites = #liste, 0
+    for _, cible in ipairs(liste) do
+        offrir(tonumber(cible), montant, function(ok)
+            if ok then credites = credites + 1 end
+            restants = restants - 1
+            if restants == 0 then suite(credites) end
+        end)
+    end
+end)
+
 RegisterCommand('trefles', function(src, args)
     local function repondre(texte)
         if src == 0 then print('[gf_stats] ' .. texte) else exports.gf_core:Notify(src, texte) end
     end
     if src ~= 0 and not exports.gf_core:IsAdmin(src) then return repondre('Réservé aux administrateurs.') end
-    local cible, montant = tonumber(args[1]), math.floor(tonumber(args[2]) or 0)
-    local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
-    if not id or montant <= 0 or montant > 1000000 then
+    local cible, montant = tonumber(args[1]), GFEconomie.montantOffert(args[2])
+    if not cible or not GetPlayerName(cible) or not montant then
         return repondre('Usage : trefles <id joueur> <montant> (1 à 1 000 000).')
     end
-    requete('execute', [[
-        INSERT INTO gf_trefles (identifier, balance) VALUES (?, ?)
-        ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance)
-    ]], { id, montant }, function(resultat)
-        if resultat == nil then return repondre('Base indisponible.') end
-        soldes[id] = nil
+    offrir(cible, montant, function(ok)
+        if not ok then return repondre('Base indisponible.') end
         repondre(('%d trèfles ajoutés à %s.'):format(montant, GetPlayerName(cible) or cible))
-        envoyerEtat(cible)
     end)
 end, false)

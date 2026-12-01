@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
   <script src="don.js" defer></script>
+  <script src="trefles.js" defer></script>
 </head>
 <body>
   <div id="app" class="hidden">
@@ -107,6 +108,16 @@
                 </div>
 
                 <div class="detail-section">
+                  <p class="section-label">TRÈFLES</p>
+                  <div class="trefle-row">
+                    <label class="sr-only" for="trefle-joueur">Trèfles à offrir à ce joueur</label>
+                    <input id="trefle-joueur" class="input trefle-input" type="number" min="1" max="1000000" step="1" placeholder="Montant">
+                    <button id="btn-trefle-joueur" class="btn btn-primary" type="button">OFFRIR</button>
+                  </div>
+                  <p id="trefle-joueur-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="detail-section">
                   <p class="section-label">PERSONNAGE</p>
                   <button id="btn-resetchar" class="btn btn-danger" type="button">RÉINITIALISER</button>
                 </div>
@@ -174,6 +185,18 @@
         <section id="panel-tools" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-tools">
           <p class="note">Ces outils ferment le panneau pour s'afficher à l'écran.</p>
           <div class="group-grid tools-grid">
+            <div class="panel action-group">
+              <h2 class="group-title">TRÈFLES</h2>
+              <div class="action">
+                <div class="trefle-row">
+                  <label class="sr-only" for="trefle-tous">Trèfles à offrir à chaque joueur connecté</label>
+                  <input id="trefle-tous" class="input trefle-input" type="number" min="1" max="1000000" step="1" placeholder="Montant">
+                  <button id="btn-trefle-tous" class="btn btn-primary" type="button">OFFRIR À TOUS</button>
+                </div>
+                <p class="action-desc">Chaque joueur connecté reçoit ce montant de trèfles et en est prévenu.</p>
+                <p id="trefle-tous-status" class="give-status hidden" role="status" aria-live="polite"></p>
+              </div>
+            </div>
             <div class="panel action-group">
               <h2 class="group-title">ÉDITEUR</h2>
               <div class="action">

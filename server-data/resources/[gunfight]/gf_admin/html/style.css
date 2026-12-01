@@ -558,6 +558,8 @@ button { color: inherit; cursor: pointer; }
   font-size: var(--gf-label);
   text-align: right;
 }
+.trefle-row { display: flex; gap: 10px; align-items: center; }
+.trefle-input { flex: 1 1 auto; min-width: 0; }
 .give-status.is-ok { border-left-color: var(--gf-accent); color: var(--gf-text); }
 .give-status.is-error { border-left-color: var(--gf-warn); color: var(--gf-warn); }
 

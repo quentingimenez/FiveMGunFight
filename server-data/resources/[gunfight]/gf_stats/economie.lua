@@ -116,6 +116,18 @@ function GFEconomie.reprise(session, maintenant)
     return math.max(0, session.cumul or 0)
 end
 
+-- Don d'un administrateur (commande trefles, panneau F10) : 1 à 1 000 000.
+GFEconomie.DON_MAX = 1000000
+
+--- Montant offert par un admin -> entier dans [1, DON_MAX], ou nil.
+function GFEconomie.montantOffert(valeur)
+    local montant = tonumber(valeur)
+    if not montant or montant ~= montant then return nil end
+    montant = math.floor(montant)
+    if montant < 1 or montant > GFEconomie.DON_MAX then return nil end
+    return montant
+end
+
 function GFEconomie.caisse(id)
     for _, caisse in ipairs(GFEconomie.CAISSES) do
         if caisse.id == id then return caisse end
