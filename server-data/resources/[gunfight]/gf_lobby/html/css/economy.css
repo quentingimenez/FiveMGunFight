@@ -37,23 +37,21 @@
 .trefle-pill .trefle-emoji { font-size: 18px; }
 .trefle-pill:hover { border-color: var(--gf-accent-line); background: var(--gf-surface-3); }
 
-/* ------------------------------------------------------------ multiplicateur (au-dessus des modes) */
-.trefle-mult {
-  display: flex; align-items: center; gap: 12px; align-self: flex-start;
-  width: min(420px, 100%); padding: 8px 12px 8px 10px;
-  border: 1px solid var(--gf-line); border-left: 4px solid var(--gf-accent); background: var(--gf-surface);
-}
-.trefle-mult-badge { display: flex; align-items: center; gap: 6px; min-width: 76px; }
-.trefle-mult-badge .trefle-emoji { font-size: 22px; }
-.trefle-mult-value { color: var(--gf-text); font-family: var(--gf-mono); font-size: 20px; font-weight: 800; }
-.trefle-mult-info { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
-.trefle-mult-top { display: flex; justify-content: space-between; gap: 10px; }
-.trefle-mult-label { color: var(--gf-text-2); font-family: var(--gf-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; white-space: nowrap; }
-.trefle-mult-time { color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 10px; white-space: nowrap; }
+/* ------------------------------------------------------------ multiplicateur (sous le profil) */
+/* Carte .panel posée par economy.js juste sous #profile-panel, à sa largeur. */
+.trefle-mult { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-left: 4px solid var(--gf-accent); }
+.trefle-mult-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.trefle-mult-titre { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.trefle-mult-titre .eyebrow { margin: 0; }
+.trefle-mult-label { margin: 0; color: var(--gf-text); font-size: 17px; font-weight: 800; font-style: italic; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+.trefle-mult-badge { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--gf-accent-line); background: var(--gf-accent-weak); }
+.trefle-mult-badge .trefle-emoji { font-size: 20px; }
+.trefle-mult-value { color: var(--gf-accent); font-family: var(--gf-mono); font-size: 22px; font-weight: 800; }
 .trefle-mult-track { height: 6px; background: var(--gf-line); overflow: hidden; }
 .trefle-mult-fill { width: 0; height: 100%; background: var(--gf-accent); transition: width 900ms linear; }
-.trefle-mult-next { color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 10px; }
-
+.trefle-mult-pied { display: flex; justify-content: space-between; gap: 10px; }
+.trefle-mult-time, .trefle-mult-next { color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.trefle-mult-next { color: var(--gf-text-2); }
 /* ------------------------------------------------------------ caisses */
 .crates-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .crates-intro { margin: 0; color: var(--gf-text-2); font-size: 13px; line-height: 1.5; }

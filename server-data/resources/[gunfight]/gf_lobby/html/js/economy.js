@@ -55,33 +55,59 @@
     group.insertBefore(pill, group.firstChild);
   }
 
+  /* Carte du multiplicateur, juste sous le profil (haut gauche) et à sa
+     largeur : sa position et sa largeur suivent #profile-panel, dont la
+     taille change avec l'écran, et la carte se cache avec lui. */
+  var ECART_PROFIL = 12;
+
+  function placerWidget() {
+    var profil = document.getElementById('profile-panel');
+    if (!widget || !profil) return;
+    var cache = profil.offsetParent === null || getComputedStyle(profil).visibility === 'hidden';
+    widget.classList.toggle('hidden', cache);
+    if (cache) return;
+    widget.style.left = profil.offsetLeft + 'px';
+    widget.style.width = profil.offsetWidth + 'px';
+    widget.style.top = (profil.offsetTop + profil.offsetHeight + ECART_PROFIL) + 'px';
+  }
+
   function mountWidget() {
     if (widget) return;
-    var bar = document.getElementById('modes-bar');
-    if (!bar || !bar.firstChild) return; // la barre des modes n'est pas encore construite
-    widget = el('div', 'trefle-mult');
+    var profil = document.getElementById('profile-panel');
+    if (!profil || !profil.parentNode) return;
+    widget = el('section', 'panel trefle-mult');
+    widget.setAttribute('aria-label', 'Multiplicateur de trèfles');
     widget.title = 'Joue sans interruption pour augmenter tes gains de trèfles. ' +
       'Absent plus de 5 minutes : le multiplicateur repart de x1.';
+
+    var head = el('div', 'trefle-mult-head');
+    var titre = el('div', 'trefle-mult-titre');
+    titre.appendChild(el('p', 'eyebrow', 'Multiplicateur'));
+    titre.appendChild(el('p', 'trefle-mult-label', 'Gains de trèfles'));
+    head.appendChild(titre);
     var badge = el('div', 'trefle-mult-badge');
     badge.appendChild(el('span', 'trefle-emoji', TREFLE));
     parts.mult = el('strong', 'trefle-mult-value', 'x1');
     badge.appendChild(parts.mult);
-    widget.appendChild(badge);
+    head.appendChild(badge);
+    widget.appendChild(head);
 
-    var info = el('div', 'trefle-mult-info');
-    var top = el('div', 'trefle-mult-top');
-    top.appendChild(el('span', 'trefle-mult-label', 'MULTIPLICATEUR DE TRÈFLES'));
-    parts.time = el('span', 'trefle-mult-time', '');
-    top.appendChild(parts.time);
-    info.appendChild(top);
     var track = el('div', 'trefle-mult-track');
     parts.fill = el('div', 'trefle-mult-fill');
     track.appendChild(parts.fill);
-    info.appendChild(track);
+    widget.appendChild(track);
+
+    var pied = el('div', 'trefle-mult-pied');
+    parts.time = el('span', 'trefle-mult-time', '');
     parts.next = el('span', 'trefle-mult-next', '');
-    info.appendChild(parts.next);
-    widget.appendChild(info);
-    bar.insertBefore(widget, bar.firstChild);
+    pied.appendChild(parts.time);
+    pied.appendChild(parts.next);
+    widget.appendChild(pied);
+
+    profil.parentNode.insertBefore(widget, profil.nextSibling);
+    if (typeof window.ResizeObserver === 'function') new window.ResizeObserver(placerWidget).observe(profil);
+    window.addEventListener('resize', placerWidget);
+    placerWidget();
   }
 
   function mount() {
@@ -91,16 +117,17 @@
 
   function render() {
     mount();
+    placerWidget();
     if (!etat) return;
     if (parts.balance) parts.balance.textContent = nombre(etat.balance);
     if (!widget) return;
     var active = (Number(etat.active) || 0) + (Date.now() - recuA) / 1000;
     var nextAt = Number(etat.nextAt) || 0;
     parts.mult.textContent = texteMult(etat.mult);
-    parts.time.textContent = 'Temps de jeu ' + duree(active);
+    parts.time.textContent = 'Jeu ' + duree(active);
     if (!nextAt) {
       parts.fill.style.width = '100%';
-      parts.next.textContent = 'Multiplicateur maximum atteint';
+      parts.next.textContent = 'Maximum atteint';
       return;
     }
     var debut = Number(etat.tierStart) || 0;

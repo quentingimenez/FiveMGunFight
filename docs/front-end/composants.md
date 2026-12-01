@@ -412,7 +412,7 @@ multiplicateur, jamais un titre.
 | Composant | Où | Style |
 |---|---|---|
 | solde | barre haute du lobby, avant Amis / Paramètres | bouton de 40 px, `--gf-surface`, filet 1 px, montant en monospace 15 gras ; clic : onglet Caisses |
-| multiplicateur | au-dessus de « MODES DE JEU » | 420 px au plus, liseré gauche 4 px `--gf-accent`, valeur monospace 20, barre de 6 px en `--gf-accent` jusqu'au prochain palier, temps de jeu et temps restant en monospace 10 |
+| multiplicateur | carte `.panel` 12 px sous le profil (haut gauche), à sa largeur exacte (suit `#profile-panel` et se cache avec lui) | liseré gauche 4 px `--gf-accent`, surtitre « MULTIPLICATEUR » et titre « GAINS DE TRÈFLES », valeur monospace 22 en `--gf-accent` dans une pastille, barre de 6 px jusqu'au prochain palier, temps de jeu et temps restant en monospace 10 |
 
 ## Caisse
 
