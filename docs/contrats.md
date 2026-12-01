@@ -9,6 +9,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_db:Pret
   - gf_inventory:GiveWeaponToLocker
+  - gf_stats:OffrirTrefles
   - gf_thumbs:Get
   - gf_ui:PopLayer
   - gf_ui:PushLayer
@@ -32,6 +33,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dépendances optionnelles
   - gf_db
   - gf_inventory
+  - gf_stats
   - gf_thumbs
 - Dette
   - cycle:gf_core
@@ -512,6 +514,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 
 - Exports fournis
   - GetPlayerStats
+  - OffrirTrefles
 - Exports consommés
   - gf_core:GetWeaponCatalog
   - gf_core:IsAdmin

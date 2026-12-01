@@ -75,6 +75,20 @@ end)
 -- Refus serveur : la page reste fermée, le serveur a déjà prévenu le joueur.
 RegisterNetEvent('gf_admin:denied', function() end)
 
+-- Trèfles offerts depuis le panneau (html/trefles.js) : un joueur ou 'tous'.
+RegisterNUICallback('trefles', function(data, cb)
+    if type(data) == 'table' and ouvert then
+        local cible = data.cible == 'tous' and 'tous' or tonumber(data.cible)
+        if cible then TriggerServerEvent('gf_admin:trefles', cible, tonumber(data.montant)) end
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNetEvent('gf_admin:trefleResult', function(resultat)
+    if not ouvert or type(resultat) ~= 'table' then return end
+    SendNUIMessage({ type = 'trefleResult', ok = resultat.ok == true, message = tostring(resultat.message or '') })
+end)
+
 -- Résultat du don d'arme, affiché sous le bouton DONNER ARME (html/don.js).
 RegisterNetEvent('gf_admin:giveResult', function(resultat)
     if not ouvert or type(resultat) ~= 'table' then return end
