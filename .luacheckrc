@@ -32,6 +32,8 @@ globals = {
   "GFDiscordAcces",
   -- Module partagé de suivi des échantillons de la killcam (gf_killcam).
   "GFKillcamTrack",
+  -- Choix de la voiture des modes (gf_core/vehicule_mode.lua).
+  "GFVehiculeMode",
   -- Règle des coloris de gf_inventory (coloris.lua).
   "GFInventaireColoris",
   -- Garage de gf_inventory (garage.lua), lu par server.lua pour le casier.

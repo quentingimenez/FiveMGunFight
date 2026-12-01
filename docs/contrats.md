@@ -180,6 +180,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_team
 - State bags lus
   - gf_mode
+  - gf_vehicle
   - gf_vehicle_base
   - gf_vehicle_versions
 - Dépendances dures
@@ -254,9 +255,9 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Événements écoutés
   - Aucun.
 - State bags écrits
-  - Aucun.
+  - gf_vehicle
 - State bags lus
-  - Aucun.
+  - gf_vehicle_base
 - Dépendances dures
   - gf_core
   - gf_db
@@ -348,6 +349,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_thumbs:Get
 - Événements émis
   - gf_inventory:equip
+  - gf_inventory:equipVehicle
   - gf_inventory:requestLocker
   - gf_stats:addFriend
   - gf_stats:crates

@@ -4,7 +4,10 @@
 --  caisse Voitures (gf_stats). Un véhicule n'est accepté que s'il est déclaré
 --  dans gf_vehicles/config.lua : un véhicule ajouté au serveur (script
 --  ajouter_vehicule.py) devient gagnable et s'affiche au garage sans autre
---  réglage. Testé par tests/lua/garage_test.lua.
+--  réglage. La voiture d'origine (véhicule de base des modes, le Bison HF) est
+--  possédée par tous, sans ligne en base. La voiture équipée (table
+--  gf_player_vehicle_equipped) est publiée dans Player(src).state.gf_vehicle :
+--  gf_core la fait apparaître dans les modes. Testé par tests/lua/garage_test.lua.
 -- =============================================================================
 
 local ORIGINES = { admin = true, crate = true }
@@ -54,25 +57,89 @@ exports('GiveVehicleToLocker', function(cible, model, origine)
     return resultat, statut
 end)
 
---- Garage d'un joueur : { { model, label, marque?, rarete? }, ... } (véhicules
---- encore déclarés). Partagé avec server.lua (onglet VOITURES du casier).
-local function possedes(src)
-    local id = identifiant(src)
-    if not id then return {} end
+-- Voiture d'origine : le véhicule de base des modes (gf_vehicles).
+local function origine()
+    local base = GlobalState.gf_vehicle_base
+    return type(base) == 'string' and base ~= '' and base or 'gbbisonhf'
+end
+
+local function modelesPossedes(id)
     local ok, lignes = pcall(function()
         return MySQL.query.await('SELECT model FROM gf_player_vehicles WHERE identifier = ? ORDER BY obtained_at', { id })
     end)
-    local connus = declares()
-    local garage = {}
+    local modeles = {}
     for _, ligne in ipairs(ok and type(lignes) == 'table' and lignes or {}) do
-        local v = connus[ligne.model]
-        if v then
-            garage[#garage + 1] = { model = v.model, label = v.label or v.model, marque = v.marque, rarete = v.rarete }
-        end
+        if type(ligne.model) == 'string' then modeles[#modeles + 1] = ligne.model end
     end
+    return modeles
+end
+
+local function possede(id, modele)
+    if modele == origine() then return true end
+    for _, m in ipairs(modelesPossedes(id)) do
+        if m == modele then return true end
+    end
+    return false
+end
+
+local equipees = {} -- [src] = modèle équipé (nil : voiture d'origine)
+
+--- Garage d'un joueur : voiture d'origine, puis véhicules gagnés ou donnés,
+--- encore déclarés : { { model, label, marque?, rarete?, origine?, equipped? } }.
+--- Partagé avec server.lua (onglet VOITURES du casier).
+local function possedes(src)
+    local id = identifiant(src)
+    if not id then return {} end
+    local connus = declares()
+    local garage, vus = {}, {}
+    local equipee = equipees[src] or origine()
+    local function ajouter(modele, estOrigine)
+        local v = connus[modele]
+        if not v or vus[modele] then return end
+        vus[modele] = true
+        garage[#garage + 1] = {
+            model = v.model, label = v.label or v.model, marque = v.marque, rarete = v.rarete,
+            origine = estOrigine or nil, equipped = modele == equipee or nil,
+        }
+    end
+    ajouter(origine(), true)
+    for _, modele in ipairs(modelesPossedes(id)) do ajouter(modele, false) end
     return garage
 end
 
-GFGarage = { possedes = possedes }
+--- Équipe `modele` pour les modes. Rend true, ou false, 'unknown' | 'not_owned'
+--- | 'unavailable'.
+local function equiper(src, modele)
+    if type(modele) ~= 'string' or #modele > 32 or not declares()[modele] then return false, 'unknown' end
+    local id = identifiant(src)
+    if not id then return false, 'unavailable' end
+    if not possede(id, modele) then return false, 'not_owned' end
+    local ecrit = MySQL.update.await(
+        'INSERT INTO gf_player_vehicle_equipped (identifier, model) VALUES (?, ?) ON DUPLICATE KEY UPDATE model = VALUES(model)',
+        { id, modele })
+    if ecrit == nil then return false, 'unavailable' end
+    equipees[src] = modele
+    Player(src).state:set('gf_vehicle', modele, true)
+    return true
+end
+
+--- Connexion (ou redémarrage de la ressource) : reprend la voiture enregistrée
+--- si elle est encore possédée et déclarée, sinon la voiture d'origine.
+local function charger(src)
+    local id = identifiant(src)
+    if not id then return end
+    local ok, lignes = pcall(function()
+        return MySQL.query.await('SELECT model FROM gf_player_vehicle_equipped WHERE identifier = ?', { id })
+    end)
+    local modele = ok and type(lignes) == 'table' and lignes[1] and lignes[1].model
+    if type(modele) ~= 'string' or not declares()[modele] or not possede(id, modele) then modele = nil end
+    equipees[src] = modele
+    Player(src).state:set('gf_vehicle', modele, true)
+end
+
+-- Départ du joueur : la voiture équipée reste en base, seule la copie en mémoire part.
+local function oublier(src) equipees[src] = nil end
+
+GFGarage = { possedes = possedes, equiper = equiper, charger = charger, oublier = oublier }
 
 exports('GetOwnedVehicles', possedes)
