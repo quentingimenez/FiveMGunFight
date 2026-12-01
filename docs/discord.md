@@ -43,7 +43,7 @@ droit > **Copier l'identifiant** sur chaque élément.
 | `DISCORD_RULES_CHANNEL_ID` | non | salon du règlement cité par la bienvenue |
 | `DISCORD_INVITE` | non | `https://discord.gg/…`, montré au joueur refusé en jeu |
 | `FIVEM_CONNECT_URL` | non | `cfx.re/join/…`, bouton « Rejoindre le serveur » de la bienvenue |
-| `DISCORD_COLOR` | non | couleur des messages, `#E63946` par défaut |
+| `DISCORD_COLOR` | non | couleur des messages, `#3DFF57` (vert trèfle) par défaut |
 | `DISCORD_REQUIRED` | non | `false` coupe le contrôle d'accès en jeu (défaut `true`) |
 | `COMPOSE_PROFILES` | — | `discord` pour démarrer le conteneur du bot avec le reste |
 

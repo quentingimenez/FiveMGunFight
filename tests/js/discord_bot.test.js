@@ -160,6 +160,7 @@ test('embed de bienvenue : mention, compteur, photo et bouton de connexion', () 
     reglages,
   });
   assert.equal(msg.content, `<@${ID}>`);
+  assert.ok(msg.embeds[0].description.includes('attaque de zone, redzone, koth'), 'modes du serveur');
   const e = msg.embeds[0];
   assert.equal(e.color, reglages.couleur);
   assert.ok(e.description.includes(`<#${ID2}>`), 'lien vers le règlement');
@@ -210,6 +211,7 @@ test('configuration : identifiants obligatoires contrôlés', () => {
   });
   assert.deepEqual(bon.erreurs, []);
   assert.equal(bon.reglages.couleur, 0xe63946);
+  assert.equal(config.lire({}).reglages.couleur, 0x3dff57, 'vert trèfle par défaut');
   const mauvais = config.lire({ DISCORD_BOT_TOKEN: 'x', DISCORD_GUILD_ID: 'abc' });
   assert.ok(mauvais.erreurs.some((e) => e.includes('DISCORD_GUILD_ID')));
 });

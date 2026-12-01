@@ -4,7 +4,7 @@
 // (secret Docker en production) : voir index.js.
 
 const SNOWFLAKE = /^\d{17,20}$/;
-const COULEUR_DEFAUT = 0xe63946;
+const COULEUR_DEFAUT = 0x3dff57;   // vert trèfle du lobby (gf_lobby economy.css)
 
 const OBLIGATOIRES = [
   ['DISCORD_GUILD_ID', 'guilde'],

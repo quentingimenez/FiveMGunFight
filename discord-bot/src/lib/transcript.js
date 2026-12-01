@@ -53,7 +53,7 @@ function rendre(t) {
 <title>${echapper(t.salon)} — transcript</title>
 <style>
 body{margin:0;background:#1e1f22;color:#dbdee1;font:15px/1.4 system-ui,sans-serif}
-header{background:#2b2d31;padding:20px 24px;border-bottom:3px solid #e63946}
+header{background:#2b2d31;padding:20px 24px;border-bottom:3px solid #3dff57}
 h1{margin:0 0 6px;font-size:20px;color:#fff}
 .meta{color:#a5a8ad;font-size:13px}
 main{padding:12px 24px;max-width:960px}
@@ -62,7 +62,7 @@ main{padding:12px 24px;max-width:960px}
 .nom{font-weight:600;color:#fff}.date{color:#80848e;font-size:12px;margin-left:8px}
 .bot{background:#5865f2;color:#fff;font-size:10px;padding:1px 4px;border-radius:3px;margin-left:6px}
 .texte{white-space:pre-wrap;word-break:break-word}
-.embed{border-left:4px solid #e63946;background:#2b2d31;padding:8px 12px;margin-top:4px;border-radius:4px;white-space:pre-wrap}
+.embed{border-left:4px solid #3dff57;background:#2b2d31;padding:8px 12px;margin-top:4px;border-radius:4px;white-space:pre-wrap}
 .piece{display:inline-block;margin-top:4px;color:#00a8fc}
 </style></head><body>
 <header><h1>${echapper(t.serveur)} · ${echapper(t.salon)}</h1>
