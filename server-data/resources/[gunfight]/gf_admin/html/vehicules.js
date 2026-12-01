@@ -3,13 +3,16 @@
    le message « data » du panneau. L'admin choisit un joueur (ou lui-même) et
    une voiture ; le serveur vérifie tout (admin, voiture déclarée, joueur
    connecté), range la voiture au garage et répond par vehicleResult. Le texte
-   affiché passe par textContent. */
+   affiché passe par textContent. Les photos (gf_thumbs) arrivent ensuite par le
+   message « vehiclePhotos » : URL cfx-nui ou image data:, sinon une silhouette. */
 (function () {
   'use strict';
 
   var DUREE_MS = 6000;
   var ressource = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'gf_admin';
   var voitures = [];
+  var photos = {};
+  var PHOTO = /^(https:\/\/cfx-nui-[\w-]+\/|data:image\/(png|jpeg|webp);base64,)/;
   var choisie = null;
   var minuterie = null;
 
@@ -62,6 +65,19 @@
       item.className = 'veh-item' + (voiture.model === choisie ? ' is-selected' : '');
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', voiture.model === choisie ? 'true' : 'false');
+      if (photos[voiture.model]) {
+        var image = document.createElement('img');
+        image.className = 'veh-photo';
+        image.src = photos[voiture.model];
+        image.alt = '';
+        image.loading = 'lazy';
+        item.appendChild(image);
+      } else {
+        var silhouette = document.createElement('span');
+        silhouette.className = 'veh-photo veh-placeholder';
+        silhouette.textContent = 'VOITURE';
+        item.appendChild(silhouette);
+      }
       var nom = document.createElement('span');
       nom.textContent = voiture.label;
       var detail = document.createElement('small');
@@ -98,6 +114,14 @@
     if (!message) return;
     if (message.type === 'vehicleResult') {
       afficher(message.ok, typeof message.message === 'string' ? message.message : '');
+      return;
+    }
+    if (message.type === 'vehiclePhotos') {
+      var recues = message.photos && typeof message.photos === 'object' ? message.photos : {};
+      Object.keys(recues).forEach(function (modele) {
+        if (typeof recues[modele] === 'string' && PHOTO.test(recues[modele])) photos[modele] = recues[modele];
+      });
+      afficherListe();
       return;
     }
     if (message.type !== 'data' || !message.data) return;

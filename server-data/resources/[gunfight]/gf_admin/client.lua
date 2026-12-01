@@ -142,6 +142,19 @@ RegisterNetEvent('gf_admin:data', function(data)
                 photos = photos,
             })
         end
+        -- Photos des voitures (DONNER UNE VOITURE, html/vehicules.js) : envoyées
+        -- à part, après la liste, car les photos prises en jeu arrivent par lots
+        -- du serveur (plusieurs secondes pour un gros pack).
+        local modeles = {}
+        for _, v in ipairs(vehicles) do
+            if type(v) == 'table' and type(v.model) == 'string' then modeles[#modeles + 1] = v.model end
+        end
+        if #modeles > 0 and ouvert and GetResourceState('gf_thumbs') == 'started' then
+            local ok, result = pcall(function() return exports.gf_thumbs:Get('vehicles', modeles) end)
+            if ok and type(result) == 'table' and ouvert then
+                SendNUIMessage({ type = 'vehiclePhotos', photos = result })
+            end
+        end
     end)
 end)
 
