@@ -20,6 +20,41 @@ local PNG_MAGIC = '\137PNG\r\n\26\n'
 local Cache = {}       -- [famille] = { [id] = dataURL | false (pas de photo) }
 local requestLimit = {} -- [src] = horodatages, géré par RateLimit
 
+-- ---------------------------------------------------------------- Liste livrée
+-- Photos présentes au démarrage = celles que le jeu télécharge avec la
+-- ressource (files { 'thumbs/**/*.png' }). Publiées pour que le client donne
+-- leur adresse cfx-nui sans relire chaque fichier (index.lua). Sans « ls »
+-- (io.popen indisponible), rien n'est publié : le client relit les fichiers.
+local function listerFamille(kind)
+    if not kind:match('^%w+$') then return nil end
+    local ok, lignes = pcall(function()
+        local dossier = ('%s/%s/%s'):format(GetResourcePath(RES), Config.Folder, kind)
+        local f = io.popen(('ls -1 "%s" 2>/dev/null'):format(dossier))
+        if not f then return nil end
+        local liste = {}
+        for ligne in f:lines() do liste[#liste + 1] = ligne end
+        f:close()
+        return liste
+    end)
+    if not ok or type(lignes) ~= 'table' then return nil end
+    return ThumbsIndex.depuisListe(lignes)
+end
+
+do
+    local publie, total = {}, 0
+    for kind in pairs(Config.Kinds) do
+        local index = listerFamille(kind)
+        if index then
+            publie[kind] = index
+            for _ in pairs(index) do total = total + 1 end
+        end
+    end
+    if next(publie) then
+        GlobalState:set('gf_thumbs_fichiers', publie, true)
+        print(('[gf_thumbs] %d photos livrées avec la ressource'):format(total))
+    end
+end
+
 local function validId(id)
     return type(id) == 'string' and #id >= 1 and #id <= 64 and id:match('^[%w_]+$') ~= nil
 end

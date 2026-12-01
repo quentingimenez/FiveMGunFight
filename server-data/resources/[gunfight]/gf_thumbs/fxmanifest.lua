@@ -18,7 +18,7 @@ files {
     'thumbs/**/*.png',
 }
 
-shared_script 'config.lua'
+shared_scripts { 'config.lua', 'index.lua' }
 server_scripts {
     '@gf_core/rate_limit.lua',
     'base64.lua',

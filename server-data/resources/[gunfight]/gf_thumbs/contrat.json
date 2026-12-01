@@ -11,9 +11,12 @@
     "gf_core:modeChanged"
   ],
   "state_bags": {
-    "ecrit": [],
+    "ecrit": [
+      "gf_thumbs_fichiers"
+    ],
     "lit": [
-      "gf_mode"
+      "gf_mode",
+      "gf_thumbs_fichiers"
     ]
   },
   "dependances": {

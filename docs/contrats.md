@@ -563,9 +563,10 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Événements écoutés
   - gf_core:modeChanged
 - State bags écrits
-  - Aucun.
+  - gf_thumbs_fichiers
 - State bags lus
   - gf_mode
+  - gf_thumbs_fichiers
 - Dépendances dures
   - gf_core
 - Dépendances optionnelles
