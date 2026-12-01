@@ -69,6 +69,19 @@ local function nameLength(name)
     return length
 end
 
+-- Nom du personnage : l'éditeur n'a plus de champ nom, le pseudo FiveM du
+-- joueur sert partout. Ramené aux bornes de Config.Character (« Joueur N »
+-- si le pseudo est trop court, tronqué s'il est trop long).
+local function nomPersonnage(src)
+    local nom = normalizeName(GetPlayerName(src) or '')
+    local longueur = nameLength(nom)
+    if not longueur or longueur < Config.Character.nameMin then return ('Joueur %d'):format(src) end
+    if longueur > Config.Character.nameMax then
+        nom = nom:sub(1, utf8.offset(nom, Config.Character.nameMax + 1) - 1)
+    end
+    return nom
+end
+
 local function normalizeCharacter(raw)
     if type(raw) ~= 'table' then return nil end
 
@@ -189,11 +202,12 @@ local function avatarOf(src)
     return profil and profil.avatar or nil
 end
 
+-- Nom affiché (profil, escouade, invitations) : pseudo du profil Steam ou
+-- Discord trouvé par cfx_serveur.lua, sinon le pseudo FiveM. Le nom de
+-- personnage n'est plus saisi dans l'éditeur.
 local function displayNameOf(src)
-    local player = Players[src]
-    if player and player.character and player.character.name then
-        return player.character.name
-    end
+    local profil = M.Cfx[src]
+    if profil and type(profil.pseudo) == 'string' and profil.pseudo ~= '' then return profil.pseudo end
     return playerName(src)
 end
 
@@ -308,6 +322,7 @@ local function buildState(src)
         me = {
             id = src,
             name = playerName(src),
+            displayName = displayNameOf(src),
             character = player.character,
             isLeader = not party or party.leader == src,
             inLobby = player.inLobby,
@@ -366,6 +381,7 @@ M.log = log
 M.notify = notify
 M.ensurePlayer = ensurePlayer
 M.displayNameOf = displayNameOf
+M.nomPersonnage = nomPersonnage
 M.avatarOf = avatarOf
 M.findParty = findParty
 M.findIdentifier = findIdentifier

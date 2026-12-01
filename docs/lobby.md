@@ -57,7 +57,8 @@ Le lobby n'est pas un monde ouvert :
 
 ### Colonne gauche — profil
 
-Carte compacte : avatar (initiale), nom du personnage, identifiant serveur,
+Carte compacte : avatar (photo Cfx.re, Steam ou Discord, sinon l'initiale),
+nom affiché (pseudo Steam ou Discord, sinon pseudo FiveM), identifiant serveur,
 rôle (`CHEF D'ESCOUADE` / `MEMBRE`), état (`DANS LE LOBBY`). Pas de fausses
 statistiques : uniquement des données réelles.
 
@@ -551,15 +552,16 @@ L'éditeur remplace le formulaire minimal. Il s'ouvre à la première connexion
 (`#creator-root`, mode `create`) et depuis l'onglet **Personnage** du lobby
 (mode `edit`) :
 
-- **Identité** : nom (3 à 20 caractères, accents autorisés, pas de caractère de
-  contrôle) et genre (`male` / `female`) ;
-- **Visage** : héritage façon GTA Online — 46 visages de base, choisis dans deux
-  listes déroulantes (Parent A et Parent B) où chaque visage porte un prénom,
-  avec ressemblance, teint de peau, couleur des yeux, 20 traits du visage et 13
-  overlays (barbe, sourcils, rougeurs, maquillage, taches de rousseur…), avec
-  opacité et couleur quand l'overlay le permet. Chaque parent porte aussi une
+- **Visage** : genre (`male` / `female`), puis héritage façon GTA Online —
+  46 visages de base, choisis dans deux listes déroulantes (Parent A et Parent
+  B) où chaque visage porte un prénom, avec ressemblance, teint de peau, couleur
+  des yeux et 20 traits du visage. Chaque parent porte aussi une
   teinte de peau (indice modulo 5) : le choix des parents change donc à la fois
   les traits et la carnation, et les curseurs règlent le mélange ;
+- **Détails** : barbe, sourcils, âge, maquillage et rouge à lèvres, avec
+  opacité et couleur quand la couche le permet. Les autres couches
+  (imperfections, teint, taches de rousseur…) sont retirées et remises à
+  « Aucun » ;
 - **Cheveux** : coupe, texture, couleur et reflets, bornés par le catalogue du
   serveur ;
 - **Tenue** : composants 3, 4, 6, 8 et 11 (torse, jambes, chaussures,
@@ -569,6 +571,12 @@ L'éditeur remplace le formulaire minimal. Il s'ouvre à la première connexion
   (props 0, 1, 2, 6, 7) ;
 - **Tatouages** : catalogue vanilla filtré par genre et par zone (tête, torse,
   bras gauche/droit, jambes gauche/droite), 24 au total et 4 par zone.
+
+Il n'y a plus de nom à saisir : le personnage prend le pseudo FiveM du joueur
+(`Etat.nomPersonnage`), et le lobby affiche partout le pseudo Steam ou Discord
+quand il est connu (`displayNameOf`). Les compteurs − / + bouclent (de la
+première valeur on passe à la dernière, et inversement) et un clic sur le
+nombre permet de le saisir au clavier (`html/js/nombres.js`).
 
 Toutes les valeurs sont bornées deux fois : par le schéma partagé côté serveur,
 puis par les variations réellement présentes sur le ped côté client. La NUI

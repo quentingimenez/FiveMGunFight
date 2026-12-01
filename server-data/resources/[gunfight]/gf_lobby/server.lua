@@ -59,13 +59,13 @@ RegisterNetEvent('gf_lobby:createCharacter', function(payload)
     end
     player.lastCreate = now
 
+    -- Plus de champ nom dans l'éditeur : le personnage prend le pseudo FiveM.
+    if type(payload) == 'table' then payload.name = Etat.nomPersonnage(src) end
     local character = normalizeCharacter(payload)
     if not character then
         TriggerClientEvent('gf_lobby:createResult', src, {
             ok = false,
-            error = ('Personnage invalide : nom %d à %d caractères, genre, seed ou carnation.'):format(
-                Config.Character.nameMin, Config.Character.nameMax
-            ),
+            error = 'Personnage invalide : genre, seed ou carnation.',
         })
         return
     end

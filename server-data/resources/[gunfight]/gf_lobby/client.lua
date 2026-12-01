@@ -138,19 +138,6 @@ local function normalizeCharacter(data)
     return character
 end
 
--- Nom : longueur, caractères de contrôle, espaces consécutifs (§7, §5.1).
-local function normalizeName(value)
-    if type(value) ~= 'string' then return nil end
-    local name = value:gsub('[%z\1-\31\127]', '')
-    name = name:gsub('%s+', ' ')
-    name = name:gsub('^%s+', ''):gsub('%s+$', '')
-    local lo = (Config.Character and Config.Character.nameMin) or 3
-    local hi = (Config.Character and Config.Character.nameMax) or 20
-    local length = utf8.len(name)
-    if not length or length < lo or length > hi then return nil end
-    return name
-end
-
 -- ---------------------------------------------------------------- Modèle ped
 local function loadModel(hash)
     if not hash then return false end
@@ -924,12 +911,10 @@ local CALLBACKS = {
     end,
     createCharacter = function(cb, data)
         if type(data) ~= 'table' then fail(cb, 'invalid_payload') return end
-        local name = normalizeName(data.name)
-        if not name then fail(cb, 'invalid_name') return end
+        -- Pas de nom : le serveur donne au personnage le pseudo FiveM.
         local character = normalizeCharacter(data)
         if not character then fail(cb, 'invalid_character') return end
         TriggerServerEvent('gf_lobby:createCharacter', {
-            name = name,
             gender = character.gender,
             seed = character.seed,
             skin = character.skin,

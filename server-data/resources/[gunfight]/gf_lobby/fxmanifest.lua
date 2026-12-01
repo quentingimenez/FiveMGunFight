@@ -45,6 +45,7 @@ files {
   'html/js/modes.js',
   'html/js/votes.js',
   'html/js/squad.js',
+  'html/js/nombres.js',
   'html/js/creator.js',
   'html/js/customization.js',
   'html/js/hub.js',
