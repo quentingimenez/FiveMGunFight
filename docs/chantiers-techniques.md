@@ -51,6 +51,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C23 | gf_core sans connaissance des modes | moyenne | 🧪 | C17, C18, C19 | A1, A2 |
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
 | C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
+| C26 | Image du bot Discord publiée et suivie | basse | ⬜ | — | E3 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -556,3 +557,18 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   (`scripts/journal_client.py`).
 - **Preuve** : deux joueurs s'entretuent et se tuent normalement en attaque et
   en redzone, sans plantage ni chez le tueur ni chez la victime.
+
+## C26 — Image du bot Discord publiée et suivie
+
+- **Constat** : le bot Discord (`discord-bot/`, ADR
+  [0008](adr/0008-bot-discord.md)) se construit sur la machine qui le lance :
+  la CI ne publie pas son image sur GHCR, et Dependabot ne suit ni ses
+  dépendances `npm` ni son image de base `node`.
+- **Faire** : dans une PR dédiée (fichiers `.github/`), construire et publier
+  l'image du bot dans `docker.yml`, l'utiliser par digest dans
+  `docker-compose.prod.yml`, ajouter les écosystèmes `npm` et `docker` de
+  `/discord-bot` à `.github/dependabot.yml`.
+- **Matière brute** : `discord-bot/Dockerfile`, `discord-bot/package-lock.json`.
+- **Outils** : `scripts/verifier-docker.sh` (hadolint lit déjà le Dockerfile).
+- **Preuve** : une PR Dependabot `npm` ouverte pour `discord-bot/` ; le
+  déploiement de production tire l'image du bot sans dossier `discord-bot/`.

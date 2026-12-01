@@ -8,7 +8,7 @@
 #
 #  Secrets : aucun secret ne passe par l'environnement. Ils sont montés depuis
 #  ${SECRETS_DIR:-./secrets}/ dans /run/secrets (licence, mot de passe base,
-#  clé Steam) et MariaDB reçoit les siens par MARIADB_*_PASSWORD_FILE. Les
+#  clé Steam, jeton du bot Discord) et MariaDB reçoit les siens par MARIADB_*_PASSWORD_FILE. Les
 #  fichiers doivent exister avant le `up`, en fin de ligne LF (pas CRLF), avec
 #  les droits 600 et un propriétaire root : liste des noms dans
 #  docker/secrets.exemple/README.md.
@@ -35,16 +35,25 @@ services:
       LICENSE_KEY: ""
       MARIADB_PASSWORD: ""
       STEAM_WEB_API_KEY: ""
+      DISCORD_BOT_TOKEN: ""
     secrets:
       # Montés dans /run/secrets/<nom> (cible par défaut de Compose).
       - license_key
       - db_password
       - steam_web_api_key
+      - discord_bot_token
     volumes:
       - maps:/opt/fivem/server-data/resources/[gunfight]/gf_maps/data
       - characters:/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data
       - thumbs:/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs
       - vehicles:/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom
+
+  discord-bot:
+    environment:
+      DISCORD_BOT_TOKEN: ""
+      DISCORD_BOT_TOKEN_FILE: /run/secrets/discord_bot_token
+    secrets:
+      - discord_bot_token
 
   mariadb:
     environment:
@@ -73,6 +82,8 @@ volumes:
     name: gunfight-prod-thumbs
   vehicles:
     name: gunfight-prod-vehicles
+  discordbot:
+    name: gunfight-prod-discordbot
 
 secrets:
   # Chaque entrée est un fichier local lu par Compose au démarrage. Le chemin
@@ -86,3 +97,5 @@ secrets:
     file: ${SECRETS_DIR:-./secrets}/db_root_password
   steam_web_api_key:
     file: ${SECRETS_DIR:-./secrets}/steam_web_api_key
+  discord_bot_token:
+    file: ${SECRETS_DIR:-./secrets}/discord_bot_token

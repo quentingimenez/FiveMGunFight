@@ -141,3 +141,11 @@ function GFLobbyCfx.lireDiscord(utilisateur)
         pseudo = texteSur(utilisateur.global_name, 60) or texteSur(utilisateur.username, 60),
     }
 end
+
+--- Première source de photo à essayer : Discord quand le joueur l'a lié et
+--- qu'un jeton de bot est configuré (Discord est requis pour jouer, ADR 0008),
+--- sinon le compte Cfx.re (puis Steam, puis Discord en dernier recours).
+function GFLobbyCfx.premiereSource(identifiants, jetonDiscord)
+    if jetonDiscord and GFLobbyCfx.idDiscord(identifiants) then return 'discord' end
+    return 'cfx'
+end

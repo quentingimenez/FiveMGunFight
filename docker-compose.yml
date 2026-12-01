@@ -61,6 +61,13 @@ services:
       TXHOST_DATA_PATH: /opt/fivem/txData
       TXHOST_TXA_PORT: "40120"
       TXHOST_INTERFACE: 0.0.0.0
+      # Discord (gf_discord, gf_lobby, voir docs/discord.md) : serveur Discord
+      # dont il faut être membre pour jouer, lien d'invitation montré au joueur
+      # refusé, et DISCORD_REQUIRED=false pour couper ce contrôle. Le jeton du
+      # bot est un secret (surcouches dev et prod).
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      DISCORD_INVITE: ${DISCORD_INVITE:-}
+      DISCORD_REQUIRED: ${DISCORD_REQUIRED:-true}
       # Amorçage de maps.json dans un volume vide. Désactivé en dev (le dossier
       # du dépôt est monté), activé par docker-compose.prod.yml.
       GF_SEED_MAPS: "false"
@@ -151,9 +158,53 @@ services:
         max-file: "3"
     # Pas de port exposé : la base n'est accessible que par le serveur FiveM
 
+  # Bot Discord (discord-bot/) : bienvenue, tickets, giveaways. Profil
+  # « discord » : il ne démarre qu'avec COMPOSE_PROFILES=discord dans .env (ou
+  # --profile discord), une fois le bot créé et configuré (docs/discord.md).
+  discord-bot:
+    container_name: gunfight-discord-bot
+    profiles: ["discord"]
+    build:
+      context: ./discord-bot
+    image: gunfight-discord-bot:local
+    restart: unless-stopped
+    mem_limit: ${DISCORD_BOT_MEMORY_LIMIT:-256m}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - "/tmp:size=16m"
+    environment:
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      DISCORD_INVITE: ${DISCORD_INVITE:-}
+      DISCORD_WELCOME_CHANNEL_ID: ${DISCORD_WELCOME_CHANNEL_ID:-}
+      DISCORD_WELCOME_ROLE_ID: ${DISCORD_WELCOME_ROLE_ID:-}
+      DISCORD_RULES_CHANNEL_ID: ${DISCORD_RULES_CHANNEL_ID:-}
+      DISCORD_TICKET_CATEGORY_ID: ${DISCORD_TICKET_CATEGORY_ID:-}
+      DISCORD_TICKET_LOG_CHANNEL_ID: ${DISCORD_TICKET_LOG_CHANNEL_ID:-}
+      DISCORD_STAFF_ROLE_ID: ${DISCORD_STAFF_ROLE_ID:-}
+      DISCORD_COLOR: ${DISCORD_COLOR:-}
+      FIVEM_CONNECT_URL: ${FIVEM_CONNECT_URL:-}
+      SERVER_NAME: ${SERVER_NAME:-Gunfight}
+    volumes:
+      # Numéros de tickets et giveaways en cours, conservés entre deux démarrages.
+      - discordbot:/app/data
+    networks:
+      # Sortie vers l'API Discord uniquement : aucun accès à la base.
+      - frontend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   txdata:
   dbdata:
+  discordbot:
 
 networks:
   # Réseau de sortie et d'entrée (ports publiés) du serveur de jeu.

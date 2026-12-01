@@ -91,7 +91,7 @@ if [ -n "$python" ]; then
       echec "$fichier"
       printf '%s\n' "$sortie" | details
     fi
-  done < <(find . -name '*.json' -not -path './.git/*' -not -path './node_modules/*' -not -path './server-data/cache/*' -print0)
+  done < <(find . -name '*.json' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './server-data/cache/*' -print0)
   if [ "$echecs" -eq "$avant" ]; then
     ok "$total_json fichier(s) JSON"
   fi
@@ -110,7 +110,7 @@ else
       echec "$fichier"
       printf '%s\n' "$sortie" | details
     fi
-  done < <(find . -name '*.js' -not -path './.git/*' -not -path './node_modules/*' -not -path './server-data/cache/*' -print0)
+  done < <(find . -name '*.js' -not -path './.git/*' -not -path '*/node_modules/*' -not -path './server-data/cache/*' -print0)
   if [ "$echecs" -eq "$avant" ]; then
     ok "$total_js fichier(s) JS"
   fi
@@ -233,7 +233,7 @@ if ! trouver hadolint; then
   absent "hadolint"
 else
   # hadolint découvre .hadolint.yaml dans le répertoire courant.
-  if sortie="$(hadolint --config .hadolint.yaml Dockerfile docker/verifier/Dockerfile 2>&1)"; then
+  if sortie="$(hadolint --config .hadolint.yaml Dockerfile docker/verifier/Dockerfile discord-bot/Dockerfile 2>&1)"; then
     ok "Dockerfiles valides"
   else
     echec "hadolint"

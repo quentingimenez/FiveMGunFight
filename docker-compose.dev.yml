@@ -7,7 +7,8 @@
 #  une installation existante continue de fonctionner sans migration.
 #
 #  SECRETS EN CLAIR : ce fichier transmet LICENSE_KEY, MARIADB_PASSWORD,
-#  MARIADB_ROOT_PASSWORD et STEAM_WEB_API_KEY depuis .env. C'est volontaire sur
+#  MARIADB_ROOT_PASSWORD, STEAM_WEB_API_KEY et DISCORD_BOT_TOKEN
+#  depuis .env. C'est volontaire sur
 #  un poste de développement (le serveur n'écoute que sur localhost) ; les
 #  valeurs restent visibles avec `docker inspect`. La production n'utilise
 #  jamais cette surcouche : elle monte des Docker secrets (voir
@@ -35,6 +36,7 @@ services:
       LICENSE_KEY: ${LICENSE_KEY:-}
       MARIADB_PASSWORD: ${MARIADB_PASSWORD:-}
       STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       # rcon pour scripts/fivem_rcon.py (restart d'une ressource sans recréer
       # le conteneur) : actif seulement si TXADMIN=false, mot de passe aléatoire
       # tiré par docker/entrypoint.sh. Jamais dans le socle, la prod ou le staging.
@@ -42,6 +44,10 @@ services:
       # Passerelle de test NUI : active gf_testbridge uniquement en dev. La
       # ressource est ensure par le script de test, jamais par server.cfg.
       GF_DEV_TESTBRIDGE: "true"
+
+  discord-bot:
+    environment:
+      DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
 
   mariadb:
     environment:

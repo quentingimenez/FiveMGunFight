@@ -14,6 +14,7 @@ dans une issue, une PR ou un message.
 | Mot de passe utilisateur MariaDB | `secrets/db_password` (`/run/secrets/db_password`) ; `.env` en développement | accès aux données applicatives |
 | Compte txAdmin | base txAdmin (volume `txdata`) | panneau d'administration |
 | Clé Steam Web API | `secrets/steam_web_api_key` (`/run/secrets/steam_web_api_key`) ; `.env` en développement | quota et identité Steam |
+| Jeton du bot Discord | `secrets/discord_bot_token` (`/run/secrets/discord_bot_token`, lu par `fxserver` et `discord-bot`) ; `.env` en développement | contrôle du bot sur le serveur Discord (salons, rôles, messages) ; régénérer sur le portail développeur Discord (Bot > Reset Token), remplacer le fichier, recréer `fxserver` et `discord-bot` |
 | Token GHCR | `docker login`, jamais dans `.env` | lecture des images privées |
 | Clé age / identité | hors dépôt (`AGE_RECIPIENT`, `AGE_IDENTITY`) | déchiffrement des sauvegardes |
 | Identifiants rclone | configuration rclone du VPS | accès à la copie hors site |

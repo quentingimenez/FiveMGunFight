@@ -1,0 +1,3 @@
+# Dépendances et état local du bot (numéros de tickets, giveaways)
+node_modules/
+data/

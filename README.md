@@ -285,6 +285,7 @@ server-data/
     gf_lobby    création de personnage, caméra fixe, escouade, invitations, choix du mode
     gf_attack   mode Attaque de zone
     gf_redzone  mode Redzone
+    gf_discord  accès réservé aux membres du serveur Discord (voir docs/discord.md)
     gf_maps     éditeur de maps en jeu (/editor) + sauvegarde data/maps.json
     gf_ui       interface : HUD, kill feed, dégâts, multi-kills, sons, classement
     gf_vehicles véhicules du serveur (stream/, data/<modèle>/*.meta, son) : Bison XL « gstbisxl3 », Trackhawk « keyhawk »
