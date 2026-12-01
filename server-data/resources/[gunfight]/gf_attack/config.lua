@@ -32,7 +32,7 @@ Config.EndDelay = 6            -- pause entre deux manches : « Manche gagnée /
 Config.MatchEndDelay = 15      -- pause après la fin d'un match (secondes)
 Config.SwapSidesEveryRound = true
 
-Config.Vehicle = 'gstbisxl3'       -- voiture des attaquants en début de manche (Bison XL Hellfire, ressource gf_vehicles)
+Config.Vehicle = 'gbbisonhf'       -- voiture des attaquants en début de manche (Bison HF, ressource gf_vehicles ; le véhicule de base choisi dans gf_vehicles l'emporte)
 -- Formation d'apparition (voir spawnPos dans server.lua)
 Config.VehicleColumns = 3          -- voitures côte à côte par rangée
 Config.VehicleSideSpacing = 3.6    -- écart (m) entre deux véhicules côte à côte (le Bison XL ≈ 2,2 m de large)

@@ -221,7 +221,9 @@ la documentation et les exemples.
    suivante), `nextmap` relance sur la map suivante.
 
 Valeurs par défaut : `GameDuration=600` (10 min), `RespawnDelay=3`, véhicule
-`gstbisxl3`, le Bison XL Hellfire de la ressource `gf_vehicles` (`gf_redzone/config.lua`).
+de base `gbbisonhf`, le Bison HF en noir intégral (`gf_vehicles/config.lua` :
+`Config.DefaultModel` et `Config.DefaultCustom`), tant qu'aucun admin n'en a
+choisi un autre avec `/customveh`.
 
 ### Attaque de zone (seul ou à plusieurs)
 

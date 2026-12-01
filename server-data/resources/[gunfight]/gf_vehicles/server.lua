@@ -95,12 +95,18 @@ local function load()
                 end
             end
             -- Ancien format { default = ... } : custom du véhicule par défaut
-            if type(data.default) == 'table' and not Data.customs[Config.DefaultModel] then
+            -- (une custom vide, comme dans le fichier livré, est ignorée).
+            if type(data.default) == 'table' and next(data.default) ~= nil
+                and not Data.customs[Config.DefaultModel] then
                 Data.customs[Config.DefaultModel] = sanitize(data.default)
             end
         else
             print(('^1[gf_vehicles] %s est illisible, custom par défaut utilisée^0'):format(Config.CustomFile))
         end
+    end
+    -- Véhicule de base sans custom enregistrée : custom par défaut (noir intégral).
+    if not Data.customs[Config.DefaultModel] and type(Config.DefaultCustom) == 'table' then
+        Data.customs[Config.DefaultModel] = sanitize(Config.DefaultCustom)
     end
     publish()
 end
