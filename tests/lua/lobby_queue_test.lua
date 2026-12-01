@@ -1153,6 +1153,12 @@ check('personnage sans nom : le pseudo FiveM est affiché partout', function()
     equal('Joueur1', s.stateOf(1).me.character.name, 'nom du personnage = pseudo FiveM')
     equal('Joueur1', s.partyOf(1).members[1].displayName, 'escouade : pseudo FiveM')
     equal('Joueur1', s.partyOf(1).leaderName, 'chef : pseudo FiveM')
+    equal('Joueur1', s.stateOf(1).me.displayName, 'profil : nom affiché transmis à la page')
+    -- Profil Steam ou Discord trouvé (cfx_serveur.lua) : son pseudo est affiché.
+    s.env.GfLobbyEtat.Cfx[1] = { source = 'steam', pseudo = 'NomSteam' }
+    equal('NomSteam', s.env.GfLobbyEtat.displayNameOf(1), 'nom affiché : pseudo Steam ou Discord')
+    s.env.GfLobbyEtat.Cfx[1] = { source = 'steam' }
+    equal('Joueur1', s.env.GfLobbyEtat.displayNameOf(1), 'profil sans pseudo : pseudo FiveM')
 end)
 
 print(('%d passed, %d failed'):format(passed, failed))

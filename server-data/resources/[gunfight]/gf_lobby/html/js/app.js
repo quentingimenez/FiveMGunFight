@@ -155,10 +155,10 @@
     }
   }
 
+  // Nom affiché : pseudo Steam ou Discord, sinon FiveM (etat.lua, displayNameOf).
   function displayName() {
     if (!state || !state.me) return '';
-    var character = state.me.character;
-    return (character && character.name) || state.me.name || 'Joueur';
+    return state.me.displayName || state.me.name || 'Joueur';
   }
 
   function setScreen(screen) {

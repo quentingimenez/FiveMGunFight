@@ -202,8 +202,12 @@ local function avatarOf(src)
     return profil and profil.avatar or nil
 end
 
--- Nom affiché (profil, escouade, invitations) : toujours le pseudo FiveM.
+-- Nom affiché (profil, escouade, invitations) : pseudo du profil Steam ou
+-- Discord trouvé par cfx_serveur.lua, sinon le pseudo FiveM. Le nom de
+-- personnage n'est plus saisi dans l'éditeur.
 local function displayNameOf(src)
+    local profil = M.Cfx[src]
+    if profil and type(profil.pseudo) == 'string' and profil.pseudo ~= '' then return profil.pseudo end
     return playerName(src)
 end
 
@@ -318,6 +322,7 @@ local function buildState(src)
         me = {
             id = src,
             name = playerName(src),
+            displayName = displayNameOf(src),
             character = player.character,
             isLeader = not party or party.leader == src,
             inLobby = player.inLobby,
