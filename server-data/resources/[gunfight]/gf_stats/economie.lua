@@ -33,48 +33,84 @@ GFEconomie.REPRISE_MAX = 300
 -- Une arme déjà possédée gagnée dans une caisse rend cette part du prix.
 GFEconomie.PART_REMBOURSEE = 0.5
 
--- Caisses de test. Les identifiants d'armes sont ceux de gf_core/config.lua
--- (Config.Weapons), une arme par famille de coloris (débloquer une arme donne
--- tous ses coloris) et aucune arme de départ ; poids = chances relatives ;
--- rarete : commun, rare, epique, legendaire (affichage seulement).
+-- Caisses du lobby (onglet CAISSES). Contenu tiré du catalogue en attendant
+-- un contenu choisi : toutes les armes (sauf celles de départ) pour la caisse
+-- Armes, les véhicules marqués `caisse = true` dans gf_vehicles/config.lua pour
+-- la caisse Voitures. Ouverture par 1 ou par 5 (NOMBRES), prix par caisse.
 GFEconomie.CAISSES = {
-    {
-        id = 'trefle', label = 'Caisse Trèfle', prix = 1000,
-        description = 'Pistolets et mitraillettes pour bien commencer.',
-        armes = {
-            { id = 'glock19x', poids = 30, rarete = 'commun' },
-            { id = 'w1911', poids = 28, rarete = 'commun' },
-            { id = 'm10', poids = 18, rarete = 'rare' },
-            { id = 'mpa', poids = 12, rarete = 'rare' },
-            { id = 'jak12', poids = 8, rarete = 'epique' },
-            { id = 'wolfrifle', poids = 4, rarete = 'legendaire' },
-        },
-    },
-    {
-        id = 'emeraude', label = 'Caisse Émeraude', prix = 2500,
-        description = "Armes VVS et fusils d'assaut.",
-        armes = {
-            { id = 'px4', poids = 26, rarete = 'commun' },
-            { id = 'velvvs', poids = 24, rarete = 'commun' },
-            { id = 'scorpionvvs', poids = 20, rarete = 'rare' },
-            { id = 'mpxvvs', poids = 15, rarete = 'rare' },
-            { id = 'akv9', poids = 10, rarete = 'epique' },
-            { id = 'dracovvsgold', poids = 5, rarete = 'legendaire' },
-        },
-    },
-    {
-        id = 'royale', label = 'Caisse Royale', prix = 5000,
-        description = 'Les armes les plus rares du serveur.',
-        armes = {
-            { id = 'switchdragon', poids = 28, rarete = 'rare' },
-            { id = 'deagledrum', poids = 24, rarete = 'rare' },
-            { id = 'scarh', poids = 20, rarete = 'epique' },
-            { id = 'augvvsplat', poids = 16, rarete = 'epique' },
-            { id = 'skeletonarpred', poids = 8, rarete = 'legendaire' },
-            { id = 'fmicrodraco', poids = 4, rarete = 'legendaire' },
-        },
-    },
+    { id = 'armes', type = 'arme', label = 'Caisse Armes', prix = 1000,
+      description = "Une arme au hasard dans tout l'arsenal, avec tous ses coloris." },
+    { id = 'voitures', type = 'vehicule', label = 'Caisse Voitures', prix = 1000,
+      description = 'Une voiture pour ton garage, à personnaliser dans le casier.' },
 }
+
+GFEconomie.NOMBRES = { [1] = true, [5] = true }
+
+-- Part de chaque rareté dans les tirages (relative), quel que soit le nombre
+-- d'objets qu'elle contient : elle est partagée entre eux.
+GFEconomie.RARETES = { commun = 50, rare = 30, epique = 15, legendaire = 5 }
+
+local RARETE_CATEGORIE = {
+    ['Pistolet'] = 'commun',
+    ['Mitraillette'] = 'rare',
+    ['Fusil à pompe'] = 'rare',
+    ["Fusil d'assaut"] = 'epique',
+    ['Mitrailleuse'] = 'legendaire',
+    ['Précision'] = 'legendaire',
+}
+
+--- Nombre d'ouvertures demandé -> 1 ou 5, sinon nil.
+function GFEconomie.nombreOuvertures(valeur)
+    local n = math.tointeger(tonumber(valeur))
+    return n and GFEconomie.NOMBRES[n] and n or nil
+end
+
+-- Poids de chaque objet : la part de sa rareté divisée par le nombre d'objets
+-- de cette rareté.
+local function ponderer(contenu)
+    local parRarete = {}
+    for _, item in ipairs(contenu) do parRarete[item.rarete] = (parRarete[item.rarete] or 0) + 1 end
+    for _, item in ipairs(contenu) do
+        item.poids = (GFEconomie.RARETES[item.rarete] or 1) / parRarete[item.rarete]
+    end
+    return contenu
+end
+
+--- Contenu de la caisse Armes : catalogue gf_core moins les armes de départ ;
+--- rareté selon la catégorie (catégorie inconnue : commun).
+function GFEconomie.contenuArmes(catalogue, depart)
+    local exclues = {}
+    for _, id in ipairs(type(depart) == 'table' and depart or {}) do exclues[id] = true end
+    local contenu = {}
+    for _, arme in ipairs(type(catalogue) == 'table' and catalogue or {}) do
+        if type(arme) == 'table' and arme.id and not exclues[arme.id] and arme.category ~= 'Spéciale' then
+            contenu[#contenu + 1] = { id = arme.id, name = arme.name, label = arme.label or arme.id,
+                kind = 'arme', rarete = RARETE_CATEGORIE[arme.category] or 'commun' }
+        end
+    end
+    return ponderer(contenu)
+end
+
+--- Contenu de la caisse Voitures : véhicules de gf_vehicles marqués
+--- `caisse = true` (rareté facultative, rare par défaut).
+function GFEconomie.contenuVehicules(vehicules)
+    local contenu = {}
+    for _, v in ipairs(type(vehicules) == 'table' and vehicules or {}) do
+        if type(v) == 'table' and v.caisse == true and type(v.model) == 'string' then
+            contenu[#contenu + 1] = { id = v.model, name = v.model, label = v.label or v.model, kind = 'vehicule',
+                rarete = GFEconomie.RARETES[v.rarete] and v.rarete or 'rare' }
+        end
+    end
+    return ponderer(contenu)
+end
+
+--- `n` tirages dans `contenu` ; alea() rend un nombre dans [0, 1[.
+function GFEconomie.tirages(contenu, n, alea)
+    local resultats = {}
+    if type(contenu) ~= 'table' or #contenu == 0 then return resultats end
+    for i = 1, n do resultats[i] = GFEconomie.tirer({ armes = contenu }, alea()) end
+    return resultats
+end
 
 --- Palier atteint après `secondes` de jeu : index, multiplicateur.
 function GFEconomie.palier(secondes)

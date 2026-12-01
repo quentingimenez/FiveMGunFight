@@ -5,11 +5,14 @@
     "OffrirTrefles"
   ],
   "consomme": [
+    "gf_core:GetStarterWeapons",
     "gf_core:GetWeaponCatalog",
     "gf_core:IsAdmin",
     "gf_core:Notify",
     "gf_db:Pret",
-    "gf_inventory:GiveWeaponToLocker"
+    "gf_inventory:GiveVehicleToLocker",
+    "gf_inventory:GiveWeaponToLocker",
+    "gf_vehicles:GetVehicles"
   ],
   "emet": [],
   "ecoute": [
@@ -25,7 +28,9 @@
       "gf_db",
       "oxmysql"
     ],
-    "optionnelles": []
+    "optionnelles": [
+      "gf_vehicles"
+    ]
   },
   "dette": [
     "dependance-cachee:gf_core",

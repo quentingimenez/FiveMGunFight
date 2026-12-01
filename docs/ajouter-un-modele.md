@@ -53,7 +53,10 @@ Le script :
   `vehicleMakeName`, entrées de `carvariations.meta` pour des modèles absents
   du pack (elles font référence à des kits inexistants) ;
 - déclare les fichiers dans `fxmanifest.lua` (`files {}` et `data_file`) et
-  ajoute la ligne dans `Config.Vehicles` ;
+  ajoute la ligne dans `Config.Vehicles`, avec `caisse = true` : le véhicule
+  entre aussitôt dans la caisse Voitures du lobby et s'affichera au garage du
+  casier des joueurs qui le gagnent (retirer `caisse = true` pour un véhicule
+  qui ne doit pas se gagner) ;
 - signale les textures trop lourdes (au-delà de 16 Mo, FXServer prévient d'un
   risque de chargement lent) et l'absence de son.
 

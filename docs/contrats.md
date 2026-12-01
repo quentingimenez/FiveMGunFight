@@ -235,12 +235,15 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - GetEquipped
   - GetObtained
+  - GetOwnedVehicles
   - GetWeaponAccessories
+  - GiveVehicleToLocker
   - GiveWeaponToLocker
 - Exports consommés
   - gf_admin:LogAction
   - gf_db:Pret
   - gf_redzone:CanChangeWeapons
+  - gf_vehicles:GetVehicles
   - gf_weapons:GetWeaponMeta
 - Événements émis
   - Aucun.
@@ -259,6 +262,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_admin
   - gf_db
   - gf_redzone
+  - gf_vehicles
 - Dette
   - cycle:gf_admin
 
@@ -516,11 +520,14 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - GetPlayerStats
   - OffrirTrefles
 - Exports consommés
+  - gf_core:GetStarterWeapons
   - gf_core:GetWeaponCatalog
   - gf_core:IsAdmin
   - gf_core:Notify
   - gf_db:Pret
+  - gf_inventory:GiveVehicleToLocker
   - gf_inventory:GiveWeaponToLocker
+  - gf_vehicles:GetVehicles
 - Événements émis
   - Aucun.
 - Événements écoutés
@@ -534,7 +541,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_db
   - oxmysql
 - Dépendances optionnelles
-  - Aucun.
+  - gf_vehicles
 - Dette
   - dependance-cachee:gf_core
   - dependance-cachee:gf_inventory
@@ -588,6 +595,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - ApplyCustom
   - GetThumbList
+  - GetVehicles
 - Exports consommés
   - gf_admin:LogAction
   - gf_thumbs:Get

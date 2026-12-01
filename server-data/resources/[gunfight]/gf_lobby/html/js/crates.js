@@ -1,9 +1,10 @@
-/* Onglet CAISSES du lobby : caisses payées en trèfles, armes à gagner.
-   Vue enregistrée dans hub.js (Hub.register). Données : gf_stats/trefles.lua
-   via hub.lua (hubCrates : { crates, photos } ; hubCrateResult : { crate,
-   weapon, duplicate, refund, failed }). Le tirage est fait par le serveur :
-   la bande défilante ne fait que montrer le résultat déjà décidé.
-   ES5 strict, après economy.js. */
+/* Onglet CAISSES du lobby : caisse Armes et caisse Voitures, payées en
+   trèfles, ouvertes par 1 ou par 5. Vue enregistrée dans hub.js (Hub.register).
+   Données : gf_stats/trefles.lua via hub.lua (hubCrates : { crates, photos } ;
+   hubCrateResult : { crate, items, refund }). Les tirages sont faits par le
+   serveur : les roulettes ne font que montrer le résultat déjà décidé.
+   Visuels vectoriels : img/caisse-armes.svg, img/caisse-voitures.svg (même
+   dessin, deux palettes). ES5 strict. */
 (function () {
   'use strict';
 
@@ -11,41 +12,27 @@
   if (!Lobby || typeof Lobby.el !== 'function' || !window.Hub) return;
   var el = Lobby.el;
   var TREFLE = '🍀';
-  var RARETES = {
-    commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire',
-  };
-  var BANDE = 42;      // cartes dans la bande
-  var GAGNANTE = 36;   // place de l'arme gagnée dans la bande
-  var DUREE_MS = 4800; // défilement
+  var RARETES = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire' };
+  var PARTS = { commun: 50, rare: 30, epique: 15, legendaire: 5 }; // = GFEconomie.RARETES
+  var VISUELS = { armes: 'img/caisse-armes.svg', voitures: 'img/caisse-voitures.svg' };
+  var BANDE = 40;        // tuiles par roulette
+  var GAGNANTE = 34;     // place du gain dans la roulette
+  var DUREE_MS = 4200;   // défilement de la première roulette
+  var DECALAGE_MS = 380; // chaque roulette suivante s'arrête un peu après
+  var ECLAT_MS = 650;    // éclatement de la caisse avant les roulettes
 
   var body = null;
   var caisses = null;
   var photos = {};
-  var enCours = null; // id de la caisse en cours d'ouverture
+  var enCours = null; // { id, count } pendant une ouverture
 
-  function format(n) {
-    return window.Trefles ? window.Trefles.format(n) : String(n);
-  }
-
-  function solde() {
-    return window.Trefles ? window.Trefles.balance() : null;
-  }
-
-  function visible() {
-    return body && window.Hub.current() === 'crates';
-  }
-
-  function photo(arme, className) {
-    var box = el('div', className);
-    if (arme && photos[arme.name]) {
-      var img = el('img');
-      img.src = photos[arme.name];
-      img.alt = '';
-      box.appendChild(img);
-    } else {
-      box.appendChild(el('span', 'crate-noimg', 'ARME'));
-    }
-    return box;
+  function format(n) { return window.Trefles ? window.Trefles.format(n) : String(n); }
+  function solde() { return window.Trefles ? window.Trefles.balance() : null; }
+  function visible() { return body && window.Hub.current() === 'crates'; }
+  function caisse(id) {
+    var trouvee = null;
+    (caisses || []).forEach(function (c) { if (c.id === id) trouvee = c; });
+    return trouvee;
   }
 
   function prix(n) {
@@ -55,35 +42,81 @@
     return p;
   }
 
-  function carte(caisse) {
-    var card = el('article', 'crate-card crate-' + caisse.id);
-    var head = el('header', 'crate-head');
-    head.appendChild(el('h3', 'crate-name', caisse.label));
-    head.appendChild(prix(caisse.price));
-    card.appendChild(head);
-    if (caisse.description) card.appendChild(el('p', 'crate-desc', caisse.description));
-    var liste = el('ul', 'crate-loot');
-    (caisse.weapons || []).forEach(function (arme) {
-      var li = el('li', 'crate-item rarity-' + arme.rarity);
-      li.appendChild(photo(arme, 'crate-item-photo'));
-      var txt = el('div', 'crate-item-text');
-      txt.appendChild(el('strong', null, arme.label));
-      txt.appendChild(el('span', null, (RARETES[arme.rarity] || '') + ' · ' + String(arme.chance).replace('.', ',') + ' %'));
-      li.appendChild(txt);
+  function photo(item, className) {
+    var box = el('div', className);
+    var url = item && photos[item.name];
+    if (url) {
+      var img = el('img');
+      img.src = url;
+      img.alt = '';
+      box.appendChild(img);
+    } else {
+      box.appendChild(el('span', 'crate-noimg', item && item.kind === 'vehicule' ? 'VOITURE' : 'ARME'));
+    }
+    return box;
+  }
+
+  function visuel(c, className) {
+    var box = el('div', className + ' crate-visual-' + c.id);
+    box.appendChild(el('span', 'crate-rays'));
+    box.appendChild(el('span', 'crate-halo'));
+    var img = el('img');
+    img.src = VISUELS[c.id] || VISUELS.armes;
+    img.alt = '';
+    box.appendChild(img);
+    return box;
+  }
+
+  // ------------------------------------------------------------- accueil
+  function bouton(c, count) {
+    var total = c.price * count;
+    var manque = solde() !== null && solde() < total;
+    var b = el('button', 'crate-open' + (count > 1 ? ' is-multi' : ''));
+    b.type = 'button';
+    b.appendChild(el('span', 'crate-open-label', count > 1 ? 'OUVRIR ×' + count : 'OUVRIR'));
+    b.appendChild(prix(total));
+    b.disabled = !!enCours || c.soon || manque;
+    if (manque && !c.soon) b.title = 'Trèfles insuffisants';
+    b.addEventListener('click', function () { ouvrir(c, count); });
+    return b;
+  }
+
+  function chances(c) {
+    var liste = el('ul', 'crate-odds');
+    var presentes = {};
+    (c.items || []).forEach(function (item) { presentes[item.rarity] = true; });
+    var total = 0;
+    Object.keys(PARTS).forEach(function (r) { if (presentes[r]) total += PARTS[r]; });
+    Object.keys(PARTS).forEach(function (r) {
+      if (!presentes[r]) return;
+      var li = el('li', 'crate-odd rarity-' + r);
+      li.appendChild(el('span', null, RARETES[r]));
+      li.appendChild(el('strong', null, Math.round(PARTS[r] * 100 / total) + ' %'));
       liste.appendChild(li);
     });
-    card.appendChild(liste);
-    var manque = solde() !== null && solde() < caisse.price;
-    var b = el('button', 'crate-open', enCours === caisse.id ? 'OUVERTURE…' : manque ? 'TRÈFLES INSUFFISANTS' : 'OUVRIR');
-    b.type = 'button';
-    b.disabled = !!enCours || manque;
-    b.addEventListener('click', function () {
-      if (enCours) return;
-      enCours = caisse.id;
-      Lobby.send('hubOpenCrate', { id: caisse.id });
-      rendre();
-    });
-    card.appendChild(b);
+    return liste;
+  }
+
+  function carte(c) {
+    var card = el('article', 'crate-big crate-' + c.id + (c.soon ? ' is-soon' : ''));
+    card.appendChild(visuel(c, 'crate-visual'));
+    var info = el('div', 'crate-info');
+    var head = el('header', 'crate-head');
+    head.appendChild(el('h3', 'crate-name', c.label));
+    head.appendChild(prix(c.price));
+    info.appendChild(head);
+    if (c.description) info.appendChild(el('p', 'crate-desc', c.description));
+    if (c.soon) {
+      info.appendChild(el('p', 'crate-soon', 'BIENTÔT'));
+    } else {
+      info.appendChild(el('p', 'crate-count', (c.items || []).length + (c.kind === 'vehicule' ? ' voitures' : ' armes') + ' à gagner'));
+      info.appendChild(chances(c));
+    }
+    var actions = el('div', 'crate-actions');
+    actions.appendChild(bouton(c, 1));
+    actions.appendChild(bouton(c, 5));
+    info.appendChild(actions);
+    card.appendChild(info);
     return card;
   }
 
@@ -91,8 +124,8 @@
     if (!visible()) return;
     body.replaceChildren();
     var head = el('div', 'crates-head');
-    head.appendChild(el('p', 'crates-intro', 'Ouvre une caisse avec tes trèfles pour gagner une arme. ' +
-      'Une arme déjà possédée te rend la moitié du prix.'));
+    head.appendChild(el('p', 'crates-intro', 'Ouvre une caisse avec tes trèfles, ou cinq d’un coup. ' +
+      'Un objet déjà possédé te rend la moitié du prix.'));
     var s = el('div', 'crates-balance');
     s.appendChild(el('span', null, 'SOLDE'));
     s.appendChild(prix(solde() === null ? 0 : solde()));
@@ -107,73 +140,127 @@
     body.appendChild(grille);
   }
 
-  // Bande défilante : armes au hasard selon les chances, l'arme gagnée à sa place.
-  function tirage(caisse) {
-    var armes = caisse.weapons || [];
-    var total = 0;
-    armes.forEach(function (a) { total += Number(a.chance) || 1; });
-    var r = Math.random() * total;
-    for (var i = 0; i < armes.length; i += 1) {
-      r -= Number(armes[i].chance) || 1;
-      if (r < 0) return armes[i];
-    }
-    return armes[armes.length - 1];
+  // ------------------------------------------------------------ ouverture
+  function ouvrir(c, count) {
+    if (enCours || c.soon) return;
+    enCours = { id: c.id, count: count };
+    body.replaceChildren();
+    var scene = el('div', 'crate-stage crate-' + c.id);
+    scene.appendChild(entete(c, count));
+    scene.appendChild(visuel(c, 'crate-opening is-shaking'));
+    scene.appendChild(el('p', 'crate-stage-label', count > 1 ? 'OUVERTURE DE ' + count + ' CAISSES…' : 'OUVERTURE…'));
+    body.appendChild(scene);
+    Lobby.send('hubOpenCrate', { id: c.id, count: count });
   }
 
-  function ouverture(resultat) {
-    var caisse = null;
-    (caisses || []).forEach(function (c) { if (c.id === resultat.crate) caisse = c; });
-    if (!caisse || !visible()) { enCours = null; rendre(); return; }
-    body.replaceChildren();
-    var scene = el('div', 'crate-reveal');
-    scene.appendChild(el('h3', 'crate-reveal-title', caisse.label));
-    var fenetre = el('div', 'crate-window');
+  function entete(c, count) {
+    var head = el('header', 'crate-stage-head');
+    head.appendChild(el('span', 'crate-stage-eyebrow', 'OUVERTURE'));
+    head.appendChild(el('h3', 'crate-stage-title', c.label + (count > 1 ? ' ×' + count : '')));
+    return head;
+  }
+
+  // Objet de remplissage, tiré selon la part de sa rareté.
+  function hasard(c) {
+    var items = c.items || [];
+    var parRarete = {};
+    items.forEach(function (i) { (parRarete[i.rarity] = parRarete[i.rarity] || []).push(i); });
+    var cles = Object.keys(parRarete);
+    var total = 0;
+    cles.forEach(function (r) { total += PARTS[r] || 1; });
+    var x = Math.random() * total;
+    var rarete = cles[0];
+    cles.some(function (r) { x -= PARTS[r] || 1; rarete = r; return x < 0; });
+    var liste = parRarete[rarete] || items;
+    return liste[Math.floor(Math.random() * liste.length)];
+  }
+
+  function roulette(c, gain, index, n) {
+    var fenetre = el('div', 'crate-window' + (n > 1 ? ' is-compact' : ''));
     var bande = el('div', 'crate-strip');
     for (var i = 0; i < BANDE; i += 1) {
-      var arme = i === GAGNANTE ? resultat.weapon : tirage(caisse);
-      var tuile = el('div', 'crate-tile rarity-' + (arme && arme.rarity));
-      tuile.appendChild(photo(arme, 'crate-tile-photo'));
-      tuile.appendChild(el('span', 'crate-tile-name', arme ? arme.label : ''));
+      var item = i === GAGNANTE ? gain : hasard(c);
+      var tuile = el('div', 'crate-tile rarity-' + (item && item.rarity));
+      tuile.appendChild(photo(item, 'crate-tile-photo'));
+      tuile.appendChild(el('span', 'crate-tile-name', item ? item.label : ''));
       bande.appendChild(tuile);
     }
     fenetre.appendChild(bande);
     fenetre.appendChild(el('div', 'crate-marker'));
-    scene.appendChild(fenetre);
-    var bilan = el('div', 'crate-result hidden');
-    scene.appendChild(bilan);
-    body.appendChild(scene);
-
-    // Position finale : centre de la tuile gagnante sous le repère, avec un
-    // léger décalage aléatoire pour que l'arrêt ne tombe pas toujours au milieu.
+    if (n > 1) fenetre.appendChild(el('span', 'crate-reel-index', '#' + (index + 1)));
+    var duree = DUREE_MS + index * DECALAGE_MS;
     // Minuterie plutôt que requestAnimationFrame : elle part même si la page
-    // n'a pas encore été peinte, et la mise en page est lue juste avant.
+    // n'a pas encore été peinte. Léger décalage pour ne pas toujours s'arrêter au centre.
     window.setTimeout(function () {
-      var tuileGagnante = bande.children[GAGNANTE];
-      var largeur = tuileGagnante.offsetWidth;
-      var cible = tuileGagnante.offsetLeft + largeur / 2 - fenetre.clientWidth / 2;
-      cible += (Math.random() - 0.5) * largeur * 0.6;
-      bande.style.transition = 'transform ' + DUREE_MS + 'ms cubic-bezier(0.12, 0.7, 0.15, 1)';
-      bande.style.transform = 'translateX(' + (-cible) + 'px)';
-    }, 30);
+      var cible = bande.children[GAGNANTE];
+      var largeur = cible.offsetWidth;
+      var x = cible.offsetLeft + largeur / 2 - fenetre.clientWidth / 2 + (Math.random() - 0.5) * largeur * 0.6;
+      bande.style.transition = 'transform ' + duree + 'ms cubic-bezier(0.1, 0.7, 0.12, 1)';
+      bande.style.transform = 'translateX(' + (-x) + 'px)';
+    }, 40);
+    window.setTimeout(function () {
+      bande.children[GAGNANTE].classList.add('is-won');
+      fenetre.classList.add('is-done', 'rarity-' + gain.rarity);
+    }, duree + 60);
+    return fenetre;
+  }
+
+  function statut(item) {
+    if (item.failed) return 'Non remis : ' + format(item.refund) + ' ' + TREFLE + ' rendus';
+    if (item.duplicate) return 'Déjà possédé : ' + format(item.refund) + ' ' + TREFLE + ' rendus';
+    return item.kind === 'vehicule' ? 'Nouveau : ajouté à ton garage' : 'Nouveau : ajouté au casier, tous coloris';
+  }
+
+  function bilan(c, res, count) {
+    var box = el('div', 'crate-summary');
+    box.appendChild(el('h3', 'crate-summary-title', count > 1 ? 'TES ' + count + ' GAINS' : 'TON GAIN'));
+    var liste = el('ul', 'crate-wins');
+    res.items.forEach(function (item) {
+      var li = el('li', 'crate-win rarity-' + item.rarity + (item.duplicate || item.failed ? ' is-dup' : ' is-new'));
+      li.appendChild(photo(item, 'crate-win-photo'));
+      var txt = el('div', 'crate-win-text');
+      txt.appendChild(el('span', 'crate-win-rarity', (RARETES[item.rarity] || '').toUpperCase()));
+      txt.appendChild(el('strong', null, item.label));
+      txt.appendChild(el('span', 'crate-win-status', statut(item)));
+      li.appendChild(txt);
+      liste.appendChild(li);
+    });
+    box.appendChild(liste);
+    if (res.refund > 0) box.appendChild(el('p', 'crate-summary-refund', 'Total rendu : ' + format(res.refund) + ' ' + TREFLE));
+    var actions = el('div', 'crate-actions');
+    var retour = el('button', 'crate-open is-ghost', 'CONTINUER');
+    retour.type = 'button';
+    retour.addEventListener('click', function () { rendre(); });
+    actions.appendChild(retour);
+    actions.appendChild(bouton(c, count));
+    box.appendChild(actions);
+    return box;
+  }
+
+  function resultat(payload) {
+    var c = caisse(payload.crate);
+    var count = enCours ? enCours.count : payload.items.length;
+    if (!c || !visible()) { enCours = null; rendre(); return; }
+    body.replaceChildren();
+    var scene = el('div', 'crate-stage crate-' + c.id);
+    scene.appendChild(entete(c, count));
+    scene.appendChild(visuel(c, 'crate-opening is-burst'));
+    body.appendChild(scene);
     window.setTimeout(function () {
       if (!scene.isConnected) { enCours = null; return; }
-      bande.children[GAGNANTE].classList.add('is-won');
-      bilan.classList.remove('hidden');
-      bilan.appendChild(el('span', 'crate-result-label rarity-' + resultat.weapon.rarity,
-        (RARETES[resultat.weapon.rarity] || '').toUpperCase()));
-      bilan.appendChild(el('strong', 'crate-result-name', resultat.weapon.label));
-      var detail = resultat.failed
-        ? 'L’arme n’a pas pu être ajoutée : tes ' + format(resultat.refund) + ' trèfles sont rendus.'
-        : resultat.duplicate
-          ? 'Déjà dans ton casier : ' + format(resultat.refund) + ' ' + TREFLE + ' rendus.'
-          : 'Ajoutée à ton casier, avec tous ses coloris.';
-      bilan.appendChild(el('p', 'crate-result-detail', detail));
-      var ok = el('button', 'crate-open', 'CONTINUER');
-      ok.type = 'button';
-      ok.addEventListener('click', function () { rendre(); });
-      bilan.appendChild(ok);
-      enCours = null;
-    }, DUREE_MS + 150);
+      scene.replaceChildren();
+      scene.appendChild(entete(c, count));
+      scene.classList.add('is-reels');
+      var pile = el('div', 'crate-reels' + (payload.items.length > 1 ? ' is-multi' : ''));
+      payload.items.forEach(function (gain, i) { pile.appendChild(roulette(c, gain, i, payload.items.length)); });
+      scene.appendChild(pile);
+      var fin = DUREE_MS + (payload.items.length - 1) * DECALAGE_MS + 500;
+      window.setTimeout(function () {
+        if (!scene.isConnected) { enCours = null; return; }
+        enCours = null;
+        scene.appendChild(bilan(c, payload, count));
+      }, fin);
+    }, ECLAT_MS);
   }
 
   window.Hub.register('crates', 'CAISSES', function (node) {
@@ -191,8 +278,8 @@
   });
 
   Lobby.on('hubCrateResult', function (payload) {
-    if (!payload || !payload.weapon) { enCours = null; rendre(); return; }
-    ouverture(payload);
+    if (!payload || !Array.isArray(payload.items) || payload.items.length === 0) { enCours = null; rendre(); return; }
+    resultat(payload);
   });
 
   Lobby.on('hubEconomy', function () { if (!enCours) rendre(); });

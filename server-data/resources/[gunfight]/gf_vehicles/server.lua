@@ -137,3 +137,9 @@ RegisterNetEvent('gf_vehicles:saveCustom', function(model, props)
         pcall(function() exports.gf_admin:LogAction(src, 'vehicle_custom', nil, 'modele=' .. model) end)
     end
 end)
+
+--- Véhicules déclarés (config.lua) : { model, label, caisse?, rarete? }. Lu par
+--- gf_stats pour le contenu de la caisse Voitures (véhicules `caisse = true`).
+exports('GetVehicles', function()
+    return Config.Vehicles
+end)

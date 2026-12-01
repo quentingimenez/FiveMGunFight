@@ -2,7 +2,8 @@
   "ressource": "gf_vehicles",
   "exports": [
     "ApplyCustom",
-    "GetThumbList"
+    "GetThumbList",
+    "GetVehicles"
   ],
   "consomme": [
     "gf_admin:LogAction",
