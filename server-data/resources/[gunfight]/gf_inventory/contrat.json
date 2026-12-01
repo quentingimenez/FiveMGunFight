@@ -18,8 +18,12 @@
   "emet": [],
   "ecoute": [],
   "state_bags": {
-    "ecrit": [],
-    "lit": []
+    "ecrit": [
+      "gf_vehicle"
+    ],
+    "lit": [
+      "gf_vehicle_base"
+    ]
   },
   "dependances": {
     "dures": [

@@ -56,11 +56,12 @@ do
 end
 
 local function giveVehicle(model, x, y, z, heading)
-    -- Véhicule de base (ressource gf_vehicles, GlobalState.gf_vehicle_base),
-    -- sauf s'il a déjà fait planter ce client
-    local base = GlobalState.gf_vehicle_base
-    if GetResourceState('gf_vehicles') == 'started' and type(base) == 'string' and not badVehicle(base) then
-        model = base
+    -- Voiture équipée au casier (gf_inventory, état gf_vehicle), sinon véhicule
+    -- de base (gf_vehicles), sauf modèle non déclaré ou qui a déjà fait planter
+    -- ce client (vehicule_mode.lua).
+    if GetResourceState('gf_vehicles') == 'started' then
+        model = GFVehiculeMode.choisir(model, LocalPlayer.state.gf_vehicle, GlobalState.gf_vehicle_base,
+            GlobalState.gf_vehicle_versions, badVehicle)
     end
     local hash = joaat(model)
     if not IsModelInCdimage(hash) or not IsModelAVehicle(hash) then

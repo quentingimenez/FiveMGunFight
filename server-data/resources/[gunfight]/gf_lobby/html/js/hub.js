@@ -321,7 +321,16 @@
     }
     card.appendChild(el('strong', 'hub-card-name', car.label || car.model));
     card.appendChild(el('span', 'hub-card-meta', car.marque || ''));
-    card.appendChild(el('span', 'hub-car-rarity', RARITY[car.rarete] || RARITY.rare));
+    card.appendChild(el('span', 'hub-car-rarity', car.origine ? 'D’ORIGINE' : (RARITY[car.rarete] || RARITY.rare)));
+    var actions = el('div', 'hub-card-actions');
+    // Voiture des modes (redzone, attaque) : une seule équipée, confirmée par le
+    // casier que gf_inventory renvoie.
+    var equip = button('btn small' + (car.equipped ? ' primary' : ' ghost'), car.equipped ? 'ÉQUIPÉE' : 'ÉQUIPER', function () {
+      Lobby.send('hubEquipVehicle', { model: car.model });
+    });
+    equip.disabled = car.equipped === true;
+    actions.appendChild(equip);
+    card.appendChild(actions);
     return card;
   }
 
@@ -330,7 +339,7 @@
     var cars = Array.isArray(locker.vehicles) ? locker.vehicles : [];
     body.replaceChildren();
     if (!cars.length) {
-      body.appendChild(empty('Tu n’as pas encore de voiture. Gagne-en dans la caisse Voitures.'));
+      body.appendChild(empty('Garage indisponible pour le moment.'));
       return;
     }
     var bar = el('div', 'hub-toolbar');

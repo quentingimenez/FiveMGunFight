@@ -48,6 +48,15 @@ RegisterNUICallback('hubEquip', function(data, cb)
     repondre(cb)
 end)
 
+-- Onglet VOITURES : équiper une voiture du garage (gf_inventory vérifie la
+-- possession et renvoie le casier).
+RegisterNUICallback('hubEquipVehicle', function(data, cb)
+    if type(data) == 'table' and type(data.model) == 'string' and #data.model <= 32 then
+        TriggerServerEvent('gf_inventory:equipVehicle', data.model)
+    end
+    repondre(cb)
+end)
+
 RegisterNetEvent('gf_inventory:locker', function(data)
     if not lockerOuvert or type(data) ~= 'table' then return end
     CreateThread(function()

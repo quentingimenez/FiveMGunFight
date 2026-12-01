@@ -158,6 +158,8 @@ local function preload(src)
             if not GetPlayerName(src) then return end
             if ready() then
                 withInventory(src, function() end)
+                -- Voiture équipée pour les modes (garage.lua) : état gf_vehicle.
+                if GFGarage and GFGarage.charger then GFGarage.charger(src) end
                 return
             end
             Wait(250)
@@ -168,6 +170,7 @@ end
 AddEventHandler('playerJoining', function() preload(source) end)
 AddEventHandler('playerDropped', function()
     cache[source], busy[source], lastAction[source] = nil, nil, nil
+    if GFGarage and GFGarage.oublier then GFGarage.oublier(source) end
 end)
 AddEventHandler('onResourceStart', function(res)
     if res ~= GetCurrentResourceName() then return end
@@ -177,6 +180,30 @@ end)
 RegisterNetEvent('gf_inventory:requestLocker', function()
     local src = source
     withInventory(src, function(entry)
+        TriggerClientEvent('gf_inventory:locker', src, lockerData(src, entry))
+    end)
+end)
+
+-- Onglet VOITURES : équiper une voiture du garage pour les modes (redzone,
+-- attaque). garage.lua vérifie la possession ; le casier est renvoyé dans tous
+-- les cas, pour afficher le vrai état.
+local MESSAGES_VOITURE = {
+    not_owned = 'Tu ne possèdes pas cette voiture.',
+    unknown = 'Voiture inconnue.',
+    unavailable = 'Garage indisponible. Réessaie dans un instant.',
+}
+
+RegisterNetEvent('gf_inventory:equipVehicle', function(modele)
+    local src = source
+    if type(modele) ~= 'string' or #modele > 32 then return end
+    withInventory(src, function(entry)
+        local ok, statut = false, 'unavailable'
+        if GFGarage then ok, statut = GFGarage.equiper(src, modele) end
+        if ok then
+            core:Notify(src, 'Voiture équipée : elle sera la tienne en redzone et en attaque.')
+        else
+            core:Notify(src, MESSAGES_VOITURE[statut] or MESSAGES_VOITURE.unavailable)
+        end
         TriggerClientEvent('gf_inventory:locker', src, lockerData(src, entry))
     end)
 end)

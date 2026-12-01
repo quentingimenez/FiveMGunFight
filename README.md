@@ -37,7 +37,9 @@ Le véhicule de base (attaquants et point véhicule de la Redzone) est le **Biso
 intégral (ressource `gf_vehicles`, `Config.DefaultModel` et `Config.DefaultCustom`). Un ancien
 choix enregistré dans `gf_vehicles/custom/custom.json` reste respecté. La commande admin
 `/customveh` est retirée : le panneau F10 (onglet OUTILS, **DONNER UNE VOITURE**) range une voiture
-au garage d'un joueur, visible dans l'onglet **VOITURES** du casier.
+au garage d'un joueur, visible dans l'onglet **VOITURES** du casier. Chaque joueur y a le Bison HF
+(voiture d'origine) et peut **ÉQUIPER** une de ses voitures : elle remplace le véhicule de base pour
+lui en redzone et en attaque.
 
 **Photos des menus** : **automatiques**. Quand un admin arrive au lobby, son jeu photographie les
 modèles qui n'ont pas encore de photo (écran « Préparation des photos des menus… » quelques

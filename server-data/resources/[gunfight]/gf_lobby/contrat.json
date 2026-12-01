@@ -18,6 +18,7 @@
   ],
   "emet": [
     "gf_inventory:equip",
+    "gf_inventory:equipVehicle",
     "gf_inventory:requestLocker",
     "gf_stats:addFriend",
     "gf_stats:crates",
