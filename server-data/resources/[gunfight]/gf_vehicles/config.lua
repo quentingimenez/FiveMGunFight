@@ -11,8 +11,21 @@ Config.Vehicles = {
     { model = 'astronmans', label = 'Astron Mansory' },
 }
 
--- Véhicule de base tant qu'aucun admin n'en a choisi un autre
-Config.DefaultModel = 'gstbisxl3'
+-- Véhicule de base des modes (redzone, attaque de zone) tant qu'aucun admin
+-- n'en a choisi un autre avec /customveh.
+Config.DefaultModel = 'gbbisonhf'
+
+-- Custom du véhicule de base tant qu'aucun admin n'en a enregistré une :
+-- noir intégral (carrosserie, nacré, jantes, vitres).
+Config.DefaultCustom = {
+    paintType = 0,
+    primary = { r = 0, g = 0, b = 0 },
+    secondary = { r = 0, g = 0, b = 0 },
+    pearl = 0,
+    wheelColor = 0,
+    windowTint = 1,
+    mods = {},
+}
 
 -- Fichier où le véhicule de base et les customs sont enregistrés (dans la ressource)
 -- Format : { base = modèle, customs = { [modèle] = { ...propriétés... } } }.
