@@ -310,6 +310,13 @@ end
 -- Normalise une apparence complète. `raw` peut être nil (personnage v1) : les
 -- valeurs par défaut sont alors calculées depuis seed/genre/carnation. Toutes
 -- les valeurs absentes ou invalides retombent sur ces défauts.
+--- Genre après une édition du personnage (ADR 0007) : celui demandé s'il est
+--- valide, sinon l'actuel. Le nom et la seed, eux, restent figés.
+function S.genreEdite(actuel, demande)
+    if demande == 'male' or demande == 'female' then return demande end
+    return actuel
+end
+
 function S.normalize(raw, gender, seed, skin)
     local female = gender == 'female'
     seed = clampInt(seed, 1, 2147483647, 1337)

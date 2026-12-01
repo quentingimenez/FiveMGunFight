@@ -592,7 +592,9 @@ chaînes.
 
 Un personnage v1 sans `appearance` garde son rendu : le schéma régénère les
 valeurs depuis `(seed, gender, skin)` et la forme complète est réécrite à la
-sauvegarde suivante. Le nom, le genre et la seed ne changent jamais en édition.
+sauvegarde suivante. Le nom et la seed ne changent jamais en édition ; le genre,
+lui, peut changer ([ADR 0007](adr/0007-genre-modifiable.md)) : le visage et la
+tenue repartent alors des valeurs par défaut du nouveau corps.
 
 ### 7.2 Application
 
@@ -918,10 +920,11 @@ Manuel en jeu :
   amis persistants.
 - `ARMES` reste un placeholder. Points d'extension : panneau de finitions,
   accessoires d'arme et callbacks serveur dédiés.
-- L'onglet **Personnage** est fonctionnel mais le nom et le genre sont figés
-  après la création : les changer imposerait de remplacer le ped et de
-  recalculer les tatouages. Le visage, les cheveux, la tenue, les accessoires et
-  les tatouages se modifient librement.
+- L'onglet **Personnage** est fonctionnel ; seul le nom reste figé après la
+  création. Le genre se change en édition (ADR 0007) : le ped est remplacé et le
+  visage, la tenue et les tatouages repartent des valeurs par défaut du nouveau
+  corps. Le visage, les cheveux, la tenue, les accessoires et les tatouages se
+  modifient librement.
 - Les tatouages sont ceux du catalogue vanilla (`html/data/tattoos.json`,
   775 entrées, 24 collections) ; les body paints custom de `assets/` n'ont pas
   de textures streamées et ne sont donc pas proposés. Voir §7.3 pour l'ajout

@@ -902,6 +902,7 @@ local CALLBACKS = {
                     -- Personnage déjà créé (édition) : appliquer au ped existant
                     -- sans remplacer la caméra ni la scène.
                     if applyLocalModel(character.gender) then
+                        if lastCatalogGender ~= character.gender then sendCatalog(character.gender) lastCatalogGender = character.gender end
                         applyAppearance(PlayerPedId(), character)
                         lastAppearanceSeed = appearanceKey(character)
                     end
@@ -972,8 +973,8 @@ local CALLBACKS = {
         end
         respond(cb, { ok = true })
     end,
-    -- Enregistre l'apparence éditée. Le serveur ne modifie que l'apparence et
-    -- la carnation : le nom, le genre et la seed restent figés après création.
+    -- Enregistre l'apparence éditée, la carnation et le genre (ADR 0007) : le
+    -- nom et la seed restent figés après création.
     saveAppearance = function(cb, data)
         if not editing then fail(cb, 'not_editing') return end
         if type(data) ~= 'table' then fail(cb, 'invalid_payload') return end
@@ -986,10 +987,7 @@ local CALLBACKS = {
             appearance = data.appearance,
         })
         if not character then fail(cb, 'invalid_character') return end
-        TriggerServerEvent('gf_lobby:updateAppearance', {
-            appearance = character.appearance,
-            skin = character.skin,
-        })
+        TriggerServerEvent('gf_lobby:updateAppearance', { appearance = character.appearance, skin = character.skin, gender = character.gender })
         respond(cb, { ok = true })
     end,
     cancelEdit = function(cb)
@@ -1116,6 +1114,7 @@ RegisterNetEvent('gf_lobby:appearanceResult', function(result)
         if state and state.me and state.me.character and type(saved) == 'table' then
             state.me.character.appearance = saved.appearance
             state.me.character.skin = saved.skin
+            state.me.character.gender = saved.gender
         end
         if state then
             local ok, err = pcall(applyState, state)

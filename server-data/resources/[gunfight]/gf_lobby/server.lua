@@ -118,15 +118,19 @@ RegisterNetEvent('gf_lobby:updateAppearance', function(payload)
         if skin > Config.Character.skins - 1 then skin = Config.Character.skins - 1 end
     end
 
+    -- Le genre peut changer en édition (ADR 0007) : l'apparence est alors
+    -- normalisée pour le nouveau corps.
+    local gender = GFLobbyAppearanceSchema.genreEdite(player.character.gender, payload.gender)
     local appearance = GFLobbyAppearanceSchema.normalize(
         payload.appearance,
-        player.character.gender,
+        gender,
         player.character.seed,
         skin
     )
 
     player.character.appearance = appearance
     player.character.skin = skin
+    player.character.gender = gender
     if player.persistent then
         Store[player.identifier] = player.character
         saveCharacters()

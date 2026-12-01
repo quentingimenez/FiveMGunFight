@@ -684,7 +684,7 @@
         button.appendChild(icon(def.icon, 'editor-choice-icon'));
         button.appendChild(el('span', 'editor-choice-label', def.label));
         button.addEventListener('click', function () {
-          if (model.mode === 'edit' || model.submitting) return;
+          if (model.submitting) return; // genre modifiable aussi en édition (ADR 0007)
           if (model.gender === def.value) return;
           model.gender = def.value;
           model.appearance.tattoos = [];
@@ -726,7 +726,7 @@
       var active = genderButtons[i].getAttribute('data-value') === model.gender;
       genderButtons[i].classList.toggle('is-selected', active);
       genderButtons[i].setAttribute('aria-pressed', active ? 'true' : 'false');
-      genderButtons[i].disabled = model.mode === 'edit' || model.submitting;
+      genderButtons[i].disabled = model.submitting;
     }
     if (refs.submitButton) {
       refs.submitButton.disabled = model.submitting || (model.mode === 'create' && !nameValid(model.name));
