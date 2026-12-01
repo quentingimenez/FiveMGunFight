@@ -2,7 +2,8 @@
 --  gf_vehicles - CLIENT
 --  - ApplyCustom(veh, props?) : applique une custom (par défaut celle de
 --    GlobalState.gf_vehicle_custom) ; appelé par gf_core sur chaque véhicule de mode.
---  - Menu /customveh (admin) : aperçu local du véhicule, caméra, réglages en direct.
+--  - Menu de custom : aperçu local du véhicule, caméra, réglages en direct (ouvert
+--    par gf_vehicles:openMenu ; la commande admin /customveh est retirée).
 -- =============================================================================
 
 -- Voitures du pack hors Git : si les fichiers de carspack n'étaient pas encore

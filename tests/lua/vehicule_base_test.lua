@@ -1,12 +1,14 @@
 -- =============================================================================
 --  Test de gf_vehicles : véhicule de base des modes (redzone, attaque) et sa
---  custom par défaut. Sans choix d'un admin (/customveh), c'est le Bison HF
+--  custom par défaut. Sans choix enregistré (custom.json), c'est le Bison HF
 --  en noir intégral ; un choix enregistré dans custom/custom.json l'emporte.
 --  Lancement : lua5.4 tests/lua/vehicule_base_test.lua
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
 local base = root .. '/server-data/resources/[gunfight]/gf_vehicles/'
+
+local commandes = {}
 
 local function serveur(fichier)
     local global = {}
@@ -19,7 +21,7 @@ local function serveur(fichier)
         end,
         SaveResourceFile = function() end,
         GlobalState = { set = function(_, cle, valeur) global[cle] = valeur end },
-        RegisterCommand = function() end,
+        RegisterCommand = function(nom) commandes[nom] = true end,
         RegisterNetEvent = function() end,
         AddEventHandler = function() end,
         json = { decode = function(texte)
@@ -48,5 +50,8 @@ assert(noir.windowTint == 1, 'vitres noir intégral')
 local choisi = serveur('choix')
 assert(choisi.gf_vehicle_base == 'keyhawk', 'véhicule choisi par un admin conservé')
 assert(choisi.gf_vehicle_customs.gbbisonhf.primary.r == 200, 'custom choisie par un admin conservée')
+
+-- Le menu admin du véhicule de base n'a plus de commande (F10 donne des voitures).
+assert(not commandes.customveh, 'commande /customveh retirée')
 
 print('Véhicule de base : Bison HF noir par défaut, choix admin respecté')

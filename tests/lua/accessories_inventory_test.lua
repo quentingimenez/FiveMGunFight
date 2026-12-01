@@ -2,6 +2,7 @@ local root = os.getenv('GF_ROOT') or '.'
 local base = root .. '/server-data/resources/[gunfight]/'
 local handlers, localEvents, exported, changes, saves = {}, {}, {}, 0, 0
 local stored
+local casierEnvoye
 local mode, outside, tick = 'redzone', false, 0
 local core = {
     OwnsWeapon = function(_, _, id) return id == 'special' end,
@@ -29,7 +30,8 @@ local env = setmetatable({
     GetGameTimer = function() tick = tick + 1000 return tick end,
     RegisterNetEvent = function(name, fn) handlers[name] = fn end,
     RegisterCommand = function() end, AddEventHandler = function(name, fn) localEvents[name] = fn end,
-    TriggerClientEvent = function() end,
+    TriggerClientEvent = function(name, _, data) if name == 'gf_inventory:locker' then casierEnvoye = data end end,
+    GFGarage = { possedes = function() return { { model = 'gt', label = 'GT', rarete = 'epique' } } end },
     TriggerEvent = function(name) if name == 'gf_inventory:selectionChanged' then changes = changes + 1 end end,
     LoadResourceFile = function() end,
 }, { __index = _G })
@@ -52,7 +54,10 @@ mode = 'attack'
 set('special', { sight = '' })
 assert(saves == 2, 'choix enregistrable en attaque')
 localEvents.playerDropped()
+casierEnvoye = nil
 handlers['gf_inventory:requestLocker']()
+assert(casierEnvoye and casierEnvoye.vehicles and casierEnvoye.vehicles[1].model == 'gt',
+    'le casier envoyé contient les voitures du garage')
 remove, add = exported.GetWeaponAccessories(1, 'special', 'WEAPON_SPECIALCARBINE')
 assert(#remove == 1 and #add == 0, 'choix restauré après reconnexion')
 print('Accessoires : propriété, zone, validation et application serveur vérifiées')

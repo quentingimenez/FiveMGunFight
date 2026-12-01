@@ -8,11 +8,13 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - LogAction
 - Exports consommés
   - gf_db:Pret
+  - gf_inventory:GiveVehicleToLocker
   - gf_inventory:GiveWeaponToLocker
   - gf_stats:OffrirTrefles
   - gf_thumbs:Get
   - gf_ui:PopLayer
   - gf_ui:PushLayer
+  - gf_vehicles:GetVehicles
 - Événements émis
   - gf:healGranted
   - gf_ui:announce
@@ -35,9 +37,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_inventory
   - gf_stats
   - gf_thumbs
+  - gf_vehicles
 - Dette
   - cycle:gf_core
   - cycle:gf_inventory
+  - cycle:gf_vehicles
 
 ## gf_attack
 
@@ -620,6 +624,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_admin
   - gf_thumbs
 - Dette
+  - cycle:gf_admin
   - cycle:gf_thumbs
 
 ## gf_weapons

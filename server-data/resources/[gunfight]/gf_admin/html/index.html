@@ -8,6 +8,7 @@
   <script src="app.js" defer></script>
   <script src="don.js" defer></script>
   <script src="trefles.js" defer></script>
+  <script src="vehicules.js" defer></script>
 </head>
 <body>
   <div id="app" class="hidden">
@@ -218,11 +219,18 @@
                 <p class="action-desc">Ouvre le menu /armes pour obtenir n'importe quelle arme.</p>
               </div>
             </div>
-            <div class="panel action-group">
-              <h2 class="group-title">VÉHICULES</h2>
+            <div class="panel action-group vehicle-group">
+              <h2 class="group-title">DONNER UNE VOITURE</h2>
               <div class="action">
-                <button class="btn" type="button" data-run="customveh">VÉHICULE DE BASE</button>
-                <p class="action-desc">Ouvre le sélecteur du véhicule de base.</p>
+                <label class="section-label" for="veh-cible">JOUEUR</label>
+                <select id="veh-cible" class="input"><option value="moi">Moi</option></select>
+                <label class="sr-only" for="veh-search">Rechercher une voiture</label>
+                <input id="veh-search" class="input" type="search" placeholder="Rechercher une voiture ou une marque" autocomplete="off">
+                <div id="veh-list" class="veh-list" role="listbox" aria-label="Voitures"></div>
+                <p id="veh-empty" class="empty-state hidden">Aucune voiture ne correspond.</p>
+                <button id="btn-give-vehicle" class="btn btn-primary" type="button">DONNER LA VOITURE</button>
+                <p class="action-desc">La voiture va au garage du joueur (casier, onglet VOITURES).</p>
+                <p id="veh-status" class="give-status hidden" role="status" aria-live="polite"></p>
               </div>
             </div>
             <div class="panel action-group">

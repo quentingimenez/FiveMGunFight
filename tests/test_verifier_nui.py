@@ -34,7 +34,7 @@ def charger_script(nom: str):
 
 verifier = charger_script("verifier_nui")
 
-PAGES_DEFAUT = ["gf_admin", "gf_maps", "gf_vehicles", "gf_menu"]
+PAGES_DEFAUT = ["gf_admin", "gf_maps", "gf_menu"]
 LIGNE_PRET = "[gf_testbridge] prêt (développement)"
 LIGNE_CLIENT = "[gf_testbridge] client prêt id=1"
 
@@ -143,7 +143,7 @@ class ExecutionNui(unittest.TestCase):
             )
         return code, sortie.getvalue()
 
-    def test_succes_quatre_pages(self) -> None:
+    def test_succes_trois_pages(self) -> None:
         avec = tempfile.TemporaryDirectory()
         self.addCleanup(avec.cleanup)
         contexte = ContexteFaux()
@@ -152,7 +152,7 @@ class ExecutionNui(unittest.TestCase):
         self.assertEqual(
             contexte.commandes[:2], ["stop gf_testbridge", "ensure gf_testbridge"]
         )
-        self.assertEqual(len(contexte.captures), 8)
+        self.assertEqual(len(contexte.captures), 2 * len(PAGES_DEFAUT))
         self.assertEqual(contexte.fermetures_client, 0)
         for page in PAGES_DEFAUT:
             self.assertIn(f"gf_bridge open {page}", contexte.commandes)

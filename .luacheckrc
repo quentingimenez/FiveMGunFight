@@ -34,6 +34,8 @@ globals = {
   "GFKillcamTrack",
   -- Règle des coloris de gf_inventory (coloris.lua).
   "GFInventaireColoris",
+  -- Garage de gf_inventory (garage.lua), lu par server.lua pour le casier.
+  "GFGarage",
   "GFLobbyAppearance",
   "GFLobbyAppearanceSchema",
   "GFLobbyBackdrop",

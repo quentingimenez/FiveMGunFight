@@ -24,6 +24,9 @@
   var invTab = 'weapons';
   var locker = null;
   var photos = {};
+  var vehiclePhotos = {};
+  var vehicleText = '';
+  var RARITY = { commun: 'COMMUN', rare: 'RARE', epique: 'ÉPIQUE', legendaire: 'LÉGENDAIRE' };
   var coloris = {};
   var chosen = {};
   var filter = { text: '', category: '' };
@@ -90,7 +93,7 @@
   function open(name) {
     if (!TITLES[name] && !extraViews[name]) return;
     build();
-    if (view === 'inventory' && invTab === 'weapons' && name !== 'inventory') Lobby.send('hubLockerClosed');
+    if (view === 'inventory' && lockerTab(invTab) && name !== 'inventory') Lobby.send('hubLockerClosed');
     view = name;
     titleNode.textContent = TITLES[name] || extraViews[name].title;
     root.classList.remove('hidden');
@@ -110,7 +113,7 @@
   function closeHub() {
     if (!root || root.classList.contains('hidden')) return;
     root.classList.add('hidden');
-    if (view === 'inventory' && invTab === 'weapons') Lobby.send('hubLockerClosed');
+    if (view === 'inventory' && lockerTab(invTab)) Lobby.send('hubLockerClosed');
     view = null;
   }
 
@@ -126,8 +129,10 @@
   // ------------------------------------------------------------ inventaire
   var INV_TABS = [{ id: 'weapons', label: 'ARMES' }, { id: 'vehicles', label: 'VOITURES' }, { id: 'character', label: 'PERSONNAGE' }];
 
+  function lockerTab(tab) { return tab === 'weapons' || tab === 'vehicles'; }
+
   function showInventory(tab) {
-    if (invTab === 'weapons' && tab !== 'weapons') Lobby.send('hubLockerClosed');
+    if (lockerTab(invTab) && !lockerTab(tab)) Lobby.send('hubLockerClosed');
     invTab = tab;
     setTabs(INV_TABS, tab, showInventory);
     body.replaceChildren();
@@ -137,7 +142,9 @@
       else body.appendChild(empty('Chargement de tes armes…'));
       Lobby.send('hubLocker');
     } else if (tab === 'vehicles') {
-      body.appendChild(empty('Tu n’as pas encore de voiture. Elles se gagneront dans les caisses.'));
+      if (locker) renderVehicles();
+      else body.appendChild(empty('Chargement de tes voitures…'));
+      Lobby.send('hubLocker');
     } else {
       body.appendChild(el('p', 'hub-text', 'Modifie le visage, la coiffure, la tenue et les accessoires de ton personnage.'));
       body.appendChild(button('btn primary', 'MODIFIER MON PERSONNAGE', function () {
@@ -301,6 +308,54 @@
     }
   }
 
+  // Onglet VOITURES : voitures du garage (gagnées en caisse ou données par un admin).
+  function vehicleCard(car) {
+    var card = el('div', 'hub-card hub-car rarity-' + (RARITY[car.rarete] ? car.rarete : 'rare'));
+    if (vehiclePhotos[car.model]) {
+      var img = el('img', 'hub-photo');
+      img.src = vehiclePhotos[car.model];
+      img.alt = '';
+      card.appendChild(img);
+    } else {
+      card.appendChild(el('div', 'hub-photo hub-placeholder', 'VOITURE'));
+    }
+    card.appendChild(el('strong', 'hub-card-name', car.label || car.model));
+    card.appendChild(el('span', 'hub-card-meta', car.marque || ''));
+    card.appendChild(el('span', 'hub-car-rarity', RARITY[car.rarete] || RARITY.rare));
+    return card;
+  }
+
+  function renderVehicles() {
+    if (view !== 'inventory' || invTab !== 'vehicles' || !locker) return;
+    var cars = Array.isArray(locker.vehicles) ? locker.vehicles : [];
+    body.replaceChildren();
+    if (!cars.length) {
+      body.appendChild(empty('Tu n’as pas encore de voiture. Gagne-en dans la caisse Voitures.'));
+      return;
+    }
+    var bar = el('div', 'hub-toolbar');
+    var search = el('input', 'hub-search');
+    search.type = 'search';
+    search.placeholder = 'Rechercher une voiture…';
+    search.value = vehicleText;
+    search.addEventListener('input', function () {
+      vehicleText = search.value;
+      renderVehicles();
+      var input = body.querySelector('.hub-search');
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    });
+    bar.appendChild(search);
+    bar.appendChild(el('span', 'hub-card-meta', cars.length + (cars.length > 1 ? ' voitures' : ' voiture')));
+    body.appendChild(bar);
+    var query = norm(vehicleText).trim();
+    var grid = el('div', 'hub-grid');
+    cars.forEach(function (car) {
+      if (query && norm((car.label || car.model) + ' ' + (car.marque || '')).indexOf(query) < 0) return;
+      grid.appendChild(vehicleCard(car));
+    });
+    body.appendChild(grid.children.length ? grid : empty('Aucune voiture ne correspond.'));
+  }
+
   Lobby.on('hubLocker', function (payload) {
     locker = payload && payload.locker || null;
     if (pending && locker && locker['slot' + pending.slot] === pending.id) {
@@ -313,7 +368,11 @@
     if (payload && payload.photos) {
       Object.keys(payload.photos).forEach(function (k) { photos[k] = payload.photos[k]; });
     }
+    if (payload && payload.vehiclePhotos) {
+      Object.keys(payload.vehiclePhotos).forEach(function (k) { vehiclePhotos[k] = payload.vehiclePhotos[k]; });
+    }
     renderWeapons();
+    renderVehicles();
   });
 
   // ------------------------------------------------------------ classement

@@ -658,3 +658,15 @@ button { color: inherit; cursor: pointer; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Onglet OUTILS : DONNER UNE VOITURE (html/vehicules.js). Liste filtrable,
+   une ligne par voiture, choix surligné. */
+.vehicle-group { grid-column: 1 / -1; }
+.vehicle-group .action { display: flex; flex-direction: column; gap: 8px; }
+.veh-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; max-height: 360px; overflow-y: auto; }
+.veh-photo { width: 100%; height: 72px; object-fit: contain; background: var(--gf-surface-2); }
+.veh-placeholder { display: grid; place-items: center; color: var(--gf-text-3); font-size: 10px; letter-spacing: 0.2em; }
+.veh-item { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px 8px; border: 1px solid var(--gf-line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.veh-item:hover { border-color: var(--gf-line-strong); }
+.veh-item.is-selected { border-color: var(--gf-accent); background: var(--gf-accent-weak); }
+.veh-item small { opacity: 0.6; font-size: 11px; }

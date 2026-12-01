@@ -27,17 +27,17 @@ do
     G = sb.env.GfTestbridge
     T.equal(type(G), 'table', 'GfTestbridge est une table')
 
-    T.equal(#G.PAGES, 4, 'quatre pages')
+    T.equal(#G.PAGES, 3, 'trois pages')
     T.equal(G.estPage('gf_admin'), true, 'estPage gf_admin')
     T.equal(G.estPage('gf_maps'), true, 'estPage gf_maps')
-    T.equal(G.estPage('gf_vehicles'), true, 'estPage gf_vehicles')
+    T.equal(G.estPage('gf_vehicles'), false, 'gf_vehicles : plus de commande /customveh pour ouvrir sa page')
     T.equal(G.estPage('gf_menu'), true, 'estPage gf_menu')
     T.equal(G.estPage('gf_lobby'), false, 'estPage refuse gf_lobby')
     T.equal(G.estPage(nil), false, 'estPage refuse nil')
 
     T.equal(G.commande('gf_admin'), 'admin', 'commande admin')
     T.equal(G.commande('gf_maps'), 'editor', 'commande editor')
-    T.equal(G.commande('gf_vehicles'), 'customveh', 'commande customveh')
+    T.equal(G.commande('gf_vehicles'), nil, 'plus de commande customveh')
     T.equal(G.commande('gf_menu'), 'armes', 'commande armes')
     T.equal(G.commande('gf_inconnue'), nil, 'commande inconnue')
 end

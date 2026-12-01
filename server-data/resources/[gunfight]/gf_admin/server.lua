@@ -56,6 +56,20 @@ local function joindreArgs(args, depart)
 end
 
 -- Un seul événement réseau, sans argument : tout vient de `source`.
+-- Voitures déclarées par gf_vehicles (dépôt et pack carspack), pour le don de
+-- voiture du panneau : { { model, label, marque? }, ... }.
+local function voituresDeclarees()
+    if GetResourceState('gf_vehicles') ~= 'started' then return {} end
+    local ok, liste = pcall(function() return exports.gf_vehicles:GetVehicles() end)
+    local voitures = {}
+    for _, v in ipairs(ok and type(liste) == 'table' and liste or {}) do
+        if type(v) == 'table' and type(v.model) == 'string' then
+            voitures[#voitures + 1] = { model = v.model, label = v.label or v.model, marque = v.marque }
+        end
+    end
+    return voitures
+end
+
 RegisterNetEvent('gf_admin:requestData', function()
     local src = source
 
@@ -98,7 +112,7 @@ RegisterNetEvent('gf_admin:requestData', function()
     local okCatalogue, catalogue = pcall(function() return core:GetWeaponCatalog() end)
     local weapons = okCatalogue and type(catalogue) == 'table' and catalogue or {}
 
-    TriggerClientEvent('gf_admin:data', src, { players = players, weapons = weapons })
+    TriggerClientEvent('gf_admin:data', src, { players = players, weapons = weapons, vehicles = voituresDeclarees() })
 end)
 
 -- ------------------------------------------------------------------ Don d'arme
@@ -139,6 +153,47 @@ RegisterNetEvent('gf_admin:give', function(cible, arme)
         return
     end
     repondre(false, (MESSAGES_DON[statut] or MESSAGES_DON.unavailable):format(nom, choisie.label))
+end)
+
+-- ------------------------------------------------------------------ Don de voiture
+-- Onglet OUTILS, « DONNER UNE VOITURE » : `cible` = id d'un joueur connecté, ou
+-- 'moi' pour l'admin lui-même. La voiture va au garage du casier (gf_inventory).
+local MESSAGES_VOITURE = {
+    already = '%s possède déjà %s.',
+    offline = 'Joueur introuvable.',
+    unknown = 'Voiture inconnue.',
+    unavailable = 'Garage indisponible. Réessaie dans un instant.',
+}
+
+RegisterNetEvent('gf_admin:giveVehicle', function(cible, modele)
+    local src = source
+    if not estAdmin(src) then return end
+    local function repondre(ok, message)
+        TriggerClientEvent('gf_admin:vehicleResult', src, { ok = ok, message = message })
+    end
+    cible = cible == 'moi' and src or tonumber(cible)
+    local nom = cible and GetPlayerName(cible)
+    if not nom then return repondre(false, MESSAGES_VOITURE.offline) end
+    local choisie
+    for _, v in ipairs(voituresDeclarees()) do
+        if v.model == modele then choisie = v break end
+    end
+    if not choisie then return repondre(false, MESSAGES_VOITURE.unknown) end
+    if GetResourceState('gf_inventory') ~= 'started' then return repondre(false, MESSAGES_VOITURE.unavailable) end
+    local okDon, donne, statut = pcall(function()
+        return exports.gf_inventory:GiveVehicleToLocker(cible, choisie.model, 'admin')
+    end)
+    if not okDon then statut = 'unavailable' end
+    if okDon and donne and statut == 'granted' then
+        local qui = cible == src and 'ton garage' or ('au garage de %s'):format(nom)
+        repondre(true, ('%s ajoutée %s.'):format(choisie.label, cible == src and ('à ' .. qui) or qui))
+        if cible ~= src then
+            core:Notify(cible, ('%s ajoutée à ton garage par un administrateur.'):format(choisie.label))
+        end
+        pcall(function() exports.gf_admin:LogAction(src, 'give_vehicle', cible, 'modele=' .. choisie.model) end)
+        return
+    end
+    repondre(false, (MESSAGES_VOITURE[statut] or MESSAGES_VOITURE.unavailable):format(nom, choisie.label))
 end)
 
 -- ------------------------------------------------------------------ Trèfles

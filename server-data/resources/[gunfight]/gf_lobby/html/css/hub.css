@@ -55,3 +55,7 @@
 .hub-row-name { flex: 1; color: var(--gf-text); font-size: 14px; }
 .hub-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gf-text-3); }
 .hub-dot.is-online { background: var(--gf-accent); box-shadow: 0 0 8px var(--gf-accent); }
+
+/* Onglet VOITURES du casier : liseré et étiquette de la rareté (couleurs de economy.css). */
+.hub-car { border-bottom: 3px solid var(--rarity, var(--gf-line)); }
+.hub-car-rarity { color: var(--rarity, var(--gf-text-3)); font-family: var(--gf-mono); font-size: 10px; letter-spacing: 0.18em; }

@@ -135,14 +135,10 @@ end
 
 load()
 
--- ---------------------------------------------------------------- Menu admin
-RegisterCommand('customveh', function(src)
-    if src == 0 then return print('[gf_vehicles] La commande /customveh s\'utilise en jeu.') end
-    if not core:IsAdmin(src) then
-        return core:Notify(src, 'Réservé aux administrateurs.')
-    end
-    TriggerClientEvent('gf_vehicles:openMenu', src, { base = Data.base, customs = Data.customs })
-end, false)
+-- ---------------------------------------------------------------- Menu de custom
+-- La commande admin /customveh est retirée : F10 donne des voitures aux joueurs
+-- (gf_admin, DONNER UNE VOITURE). Le menu (gf_vehicles:openMenu, client.lua,
+-- html/) est gardé pour la custom des voitures des joueurs.
 
 -- Enregistrer : le véhicule affiché devient le véhicule de base, avec cette custom
 RegisterNetEvent('gf_vehicles:saveCustom', function(model, props)

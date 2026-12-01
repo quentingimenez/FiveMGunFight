@@ -13,7 +13,7 @@ mises à jour de la production.
 | Son du moteur (`.rel`, `.awc`) | `gf_vehicles/audioconfig/`, `gf_vehicles/sfx/` | `scripts/ajouter_vehicule.py` |
 | Liste du menu | `Config.Vehicles` dans `gf_vehicles/config.lua` | `scripts/ajouter_vehicule.py` |
 | Photo du menu | `gf_thumbs/thumbs/<famille>/<id>.png` | **automatique** : prise par le jeu d'un admin à son arrivée au lobby |
-| Véhicule de base et customs | `gf_vehicles/custom/custom.json` | `/customveh` en jeu (admin) |
+| Véhicule de base et customs | `gf_vehicles/custom/custom.json` | choix d'origine (`Config.DefaultModel`) |
 
 En production, `gf_thumbs/thumbs` et `gf_vehicles/custom` sont des **volumes**
 (`gunfight-prod-thumbs`, `gunfight-prod-vehicles`) : ils ne sont pas effacés par
@@ -48,7 +48,7 @@ Le script :
 - copie les modèles 3D, les réglages et le son ;
 - reprend les **noms affichés** du pack (pièces, livrées, déclarés par `AddTextEntry` dans ses
   `.lua`, lus comme du texte) dans `data/<modèle>/names.json`, chargé par `gf_vehicles` : les
-  pièces ont leur vrai nom dans `/customveh` ; le nom du menu vient aussi de là si `--nom` est absent ;
+  pièces ont leur vrai nom dans le menu de custom ; le nom du menu vient aussi de là si `--nom` est absent ;
 - **nettoie** les réglages : liens publicitaires dans `gameName` /
   `vehicleMakeName`, entrées de `carvariations.meta` pour des modèles absents
   du pack (elles font référence à des kits inexistants) ;
