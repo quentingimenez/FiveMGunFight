@@ -4,13 +4,14 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { Client, Events, GatewayIntentBits, MessageFlags } = require('discord.js');
+const { Client, Events, GatewayIntentBits, MessageFlags, Partials } = require('discord.js');
 const config = require('./lib/config');
 const stockage = require('./lib/stockage');
 const { DEFINITIONS } = require('./commandes');
 const bienvenue = require('./bienvenue');
 const tickets = require('./tickets');
 const giveaways = require('./giveaways');
+const moderation = require('./moderation');
 
 function journal(texte) {
   console.log(`[${new Date().toISOString()}] ${texte}`);
@@ -46,7 +47,10 @@ const client = new Client({
     GatewayIntentBits.GuildMembers,     // privilégié : arrivées (bienvenue)
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,   // privilégié : texte des transcripts
+    GatewayIntentBits.GuildMessageReactions,  // coche du règlement
   ],
+  // Le message du règlement n'est plus en cache après un redémarrage.
+  partials: [Partials.Message, Partials.Channel, Partials.Reaction],
 });
 
 async function demarrer(c) {
@@ -66,6 +70,12 @@ client.once(Events.ClientReady, (c) => {
   demarrer(c).catch((e) => journal(`démarrage incomplet (scope applications.commands ?) : ${e.message}`));
 });
 
+for (const [evenement, ajout] of [[Events.MessageReactionAdd, true], [Events.MessageReactionRemove, false]]) {
+  client.on(evenement, (reac, utilisateur) => {
+    moderation.reaction(reac, utilisateur, ajout, etat, reglages, journal).catch((e) => journal(`règlement : ${e.message}`));
+  });
+}
+
 client.on(Events.GuildMemberAdd, (membre) => {
   bienvenue.accueillir(membre, reglages, journal).catch((e) => journal(`bienvenue : ${e.message}`));
 });
@@ -76,6 +86,10 @@ async function router(interaction) {
     switch (interaction.commandName) {
       case 'tickets-panneau': return tickets.publierPanneau(interaction, reglages);
       case 'ticket': return tickets.commande(interaction, reglages, journal);
+      case 'tempmute': return moderation.tempmute(interaction, reglages, journal);
+      case 'unmute': return moderation.unmute(interaction, reglages, journal);
+      case 'clear': return moderation.clear(interaction, reglages, journal);
+      case 'reglement-publier': return moderation.publierReglement(interaction, etat, reglages, journal);
       case 'bienvenue-test':
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         await bienvenue.accueillir(interaction.member, reglages, journal);

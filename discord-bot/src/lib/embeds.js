@@ -152,4 +152,30 @@ function giveaway(g, reglages) {
   };
 }
 
-module.exports = { bienvenue, panneauTickets, accueilTicket, confirmerFermeture, ticketFerme, giveaway };
+// Règlement : les règles de Discord, résumées (pas une copie des textes
+// officiels, qui restent la référence par leurs liens), et la coche à cliquer.
+function reglement(reglages) {
+  return {
+    embeds: [{
+      color: reglages.couleur,
+      title: '📜 Règlement du serveur',
+      description: [
+        "Ce serveur applique les **Conditions d'utilisation** et les **Règles de la communauté** de Discord.",
+        "En restant ici, tu t'engages à les respecter. Voici l'essentiel :",
+      ].join('\n'),
+      fields: [
+        { name: '🔞 Âge minimum', value: "Il faut avoir l'âge minimum fixé par Discord dans ton pays (13 ans au moins, parfois plus selon le pays)." },
+        { name: '🤝 Respect', value: "Pas de harcèlement, de menaces, d'insultes ou de discours haineux visant une personne ou un groupe." },
+        { name: '🚫 Contenus interdits', value: "Pas de contenu violent ou choquant, de contenu sexuel non consenti ou impliquant des mineurs, ni d'apologie d'activités illégales." },
+        { name: '🛡️ Vie privée', value: "Ne partage jamais les informations personnelles de quelqu'un sans son accord (doxxing)." },
+        { name: '📢 Spam et arnaques', value: "Pas de spam, de pub non autorisée, de liens malveillants, d'arnaques ou de faux comptes." },
+        { name: '🎮 Triche', value: 'Pas de partage de cheats, de comptes volés ou de moyens de contourner un bannissement.' },
+        { name: '📚 Textes officiels', value: "[Conditions d'utilisation](https://discord.com/terms) · [Règles de la communauté](https://discord.com/guidelines)" },
+        { name: '✅ Accès au serveur', value: 'Clique sur la réaction ✅ sous ce message pour accepter le règlement et obtenir le rôle **Membre**.' },
+      ],
+      footer: { text: `${reglages.nomServeur} · le staff peut sanctionner tout manquement` },
+    }],
+  };
+}
+
+module.exports = { bienvenue, panneauTickets, accueilTicket, confirmerFermeture, ticketFerme, giveaway, reglement };

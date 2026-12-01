@@ -230,3 +230,41 @@ test('stockage : valeur par défaut, écriture puis relecture', () => {
     fs.rmSync(dossier, { recursive: true, force: true });
   }
 });
+
+// --- Modération ---------------------------------------------------------------
+const moderation = require(path.join(lib, 'moderation.js'));
+
+test('tempmute : durée de 10 s à 28 jours (limite Discord)', () => {
+  assert.equal(moderation.dureeMute('10m'), 600_000);
+  assert.equal(moderation.dureeMute('28j'), 28 * 86_400_000);
+  assert.equal(moderation.dureeMute('29j'), null, 'au-delà du maximum Discord');
+  assert.equal(moderation.dureeMute('abc'), null);
+});
+
+test('clear : de 1 à 100 messages', () => {
+  assert.equal(moderation.nombreClear(1), 1);
+  assert.equal(moderation.nombreClear(100), 100);
+  for (const mauvais of [0, 101, -3, 2.5, null, '10']) {
+    assert.equal(moderation.nombreClear(mauvais), null, String(mauvais));
+  }
+});
+
+// --- Règlement ----------------------------------------------------------------
+test('règlement : la coche sur le message du règlement donne le rôle', () => {
+  const etat = { reglementMessage: '555555555555555555' };
+  assert.equal(moderation.valideReglement(etat, '555555555555555555', '✅'), true);
+  assert.equal(moderation.valideReglement(etat, '555555555555555555', '❌'), false, 'autre emoji');
+  assert.equal(moderation.valideReglement(etat, '666666666666666666', '✅'), false, 'autre message');
+  assert.equal(moderation.valideReglement({}, '555555555555555555', '✅'), false, 'pas encore publié');
+});
+
+test('règlement : embed vert, liens officiels Discord, consigne de la coche', () => {
+  const msg = embeds.reglement(reglages);
+  const e = msg.embeds[0];
+  assert.equal(e.color, reglages.couleur);
+  const texte = JSON.stringify(msg);
+  assert.ok(texte.includes('https://discord.com/terms'), 'Conditions d\'utilisation');
+  assert.ok(texte.includes('https://discord.com/guidelines'), 'Règles de la communauté');
+  assert.ok(texte.includes('✅'), 'consigne de la coche');
+  assert.ok(e.fields.length >= 4, 'règles présentées en sections');
+});

@@ -16,6 +16,7 @@ const OBLIGATOIRES = [
 const FACULTATIFS = [
   ['DISCORD_WELCOME_ROLE_ID', 'roleBienvenue'],
   ['DISCORD_RULES_CHANNEL_ID', 'salonRegles'],
+  ['DISCORD_MEMBER_ROLE_ID', 'roleMembre'],
 ];
 
 function couleur(texte) {

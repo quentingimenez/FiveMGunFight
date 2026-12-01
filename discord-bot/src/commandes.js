@@ -5,6 +5,8 @@
 
 const GERER_SERVEUR = String(0x20);
 const GERER_MESSAGES = String(0x2000);
+const ADMINISTRATEUR = String(0x8);
+const EXCLURE_TEMPORAIREMENT = String(1n << 40n);  // Moderate Members
 
 const DEFINITIONS = [
   {
@@ -57,6 +59,37 @@ const DEFINITIONS = [
         ],
       },
     ],
+  },
+  {
+    name: 'tempmute',
+    description: 'Rend un membre muet pour une durée (exclusion temporaire Discord)',
+    default_member_permissions: EXCLURE_TEMPORAIREMENT,
+    dm_permission: false,
+    options: [
+      { type: 6, name: 'membre', description: 'Membre à rendre muet', required: true },
+      { type: 3, name: 'duree', description: 'Durée : 10m, 2h, 1j… (28 jours au plus)', required: true },
+      { type: 3, name: 'raison', description: 'Raison (journalisée)', max_length: 400 },
+    ],
+  },
+  {
+    name: 'unmute',
+    description: 'Rend la parole à un membre mute',
+    default_member_permissions: EXCLURE_TEMPORAIREMENT,
+    dm_permission: false,
+    options: [{ type: 6, name: 'membre', description: 'Membre à unmute', required: true }],
+  },
+  {
+    name: 'clear',
+    description: 'Supprime les derniers messages de ce salon',
+    default_member_permissions: ADMINISTRATEUR,
+    dm_permission: false,
+    options: [{ type: 4, name: 'nombre', description: 'Nombre de messages (1 à 100)', required: true, min_value: 1, max_value: 100 }],
+  },
+  {
+    name: 'reglement-publier',
+    description: 'Publie le règlement dans ce salon, avec la coche qui donne le rôle Membre',
+    default_member_permissions: ADMINISTRATEUR,
+    dm_permission: false,
   },
   {
     name: 'bienvenue-test',

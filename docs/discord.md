@@ -41,6 +41,7 @@ droit > **Copier l'identifiant** sur chaque élément.
 | `DISCORD_STAFF_ROLE_ID` | bot | rôle qui voit et gère les tickets |
 | `DISCORD_WELCOME_ROLE_ID` | non | rôle donné à chaque arrivée |
 | `DISCORD_RULES_CHANNEL_ID` | non | salon du règlement cité par la bienvenue |
+| `DISCORD_MEMBER_ROLE_ID` | non | rôle donné par la coche ✅ du règlement (jamais à l'arrivée) |
 | `DISCORD_INVITE` | non | `https://discord.gg/…`, montré au joueur refusé en jeu |
 | `FIVEM_CONNECT_URL` | non | `cfx.re/join/…`, bouton « Rejoindre le serveur » de la bienvenue |
 | `DISCORD_COLOR` | non | couleur des messages, `#3DFF57` (vert trèfle) par défaut |
@@ -60,7 +61,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile discord
 docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f discord-bot
 ```
 
-Attendu : « connecté en tant que … » puis « 4 commandes enregistrées sur … ».
+Attendu : « connecté en tant que … » puis « 8 commandes enregistrées sur … ».
 L'état (numéro du dernier ticket, giveaways en cours) est gardé dans le volume
 `discordbot` (`gunfight-prod-discordbot` en production).
 
@@ -100,6 +101,27 @@ soi-même, pour vérifier le rendu.
   photos du CDN Discord gardées), envoyée **en message privé** à l'auteur du
   ticket et dans le salon de logs. MP fermés : le log le signale. Le salon est
   supprimé 5 s après.
+
+### Modération
+
+- `/tempmute membre:<@…> duree:<10m|2h|1j> [raison]` : exclusion temporaire
+  Discord (28 jours au plus), réservée à la permission *Exclure temporairement
+  des membres* ; `/unmute membre:<@…>` l'annule.
+- `/clear nombre:<1-100>` : supprime les derniers messages du salon, réservé
+  aux **administrateurs**. Discord refuse la suppression groupée des messages
+  de plus de 14 jours : le bot l'indique.
+- Chaque action est journalisée dans le salon de logs.
+- Le rôle du bot doit être **au-dessus** des rôles des membres à mute
+  (Paramètres du serveur > Rôles, glisser « SOLPVP Bot »).
+
+### Règlement
+
+`/reglement-publier` (administrateurs) poste dans le salon courant un résumé
+des Conditions d'utilisation et des Règles de la communauté de Discord, avec
+les liens officiels, et ajoute la réaction ✅. Cocher donne le rôle **Membre**
+(`DISCORD_MEMBER_ROLE_ID`), décocher le retire. Le rôle n'est jamais donné à
+l'arrivée. L'identifiant du message est gardé dans l'état du bot : republier
+le règlement remplace l'ancien message valide.
 
 ### Giveaways
 
