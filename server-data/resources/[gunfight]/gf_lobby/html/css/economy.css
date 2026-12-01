@@ -81,7 +81,7 @@
 }
 .crate-visual { position: relative; flex: 1 1 auto; min-height: 220px; display: grid; place-items: center; padding: 24px 24px 0; }
 .crate-visual img {
-  position: relative; z-index: 1; width: min(100%, 440px); max-height: 300px; object-fit: contain;
+  position: relative; z-index: 2; width: min(100%, 440px); max-height: 300px; object-fit: contain;
   animation: crate-float 4.5s ease-in-out infinite; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55));
 }
 .crate-info { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 22px; border-top: 1px solid var(--gf-line); background: rgba(4, 7, 5, 0.55); }
@@ -111,7 +111,7 @@
 /* ------------------------------------------------------------ ouverture */
 .crate-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 100%; }
 .crate-stage.is-reels { justify-content: flex-start; padding-top: 4px; }
-.crate-opening img { width: min(70%, 460px); max-height: 380px; object-fit: contain; filter: drop-shadow(0 0 40px var(--crate, #3dff57)); }
+.crate-opening img { position: relative; z-index: 2; width: min(70%, 460px); max-height: 380px; object-fit: contain; filter: drop-shadow(0 0 40px var(--crate, #3dff57)); }
 .crate-opening.is-shaking img { animation: crate-shake 0.42s ease-in-out infinite; }
 .crate-opening.is-burst img { animation: crate-burst 0.65s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
 .crate-stage-label { margin: 0; color: var(--gf-text-2); font-family: var(--gf-mono); font-size: 13px; letter-spacing: 0.3em; }
@@ -180,5 +180,67 @@
   100% { box-shadow: 0 0 0 rgba(245, 214, 61, 0); }
 }
 @keyframes crate-rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+
+/* ------------------------------------------------------------ fond des caisses */
+/* Caisses détourées (PNG transparents) posées sur un fond dessiné : dégradé
+   sombre, rayons qui tournent lentement et halo de la couleur de la caisse. */
+.crate-visual, .crate-opening { isolation: isolate; overflow: hidden; }
+.crate-visual { background:
+  linear-gradient(180deg, rgba(4, 7, 5, 0) 55%, rgba(4, 7, 5, 0.85)),
+  radial-gradient(70% 60% at 50% 45%, rgba(255, 255, 255, 0.06), transparent 70%),
+  repeating-linear-gradient(90deg, rgba(233, 238, 234, 0.035) 0 1px, transparent 1px 48px),
+  repeating-linear-gradient(0deg, rgba(233, 238, 234, 0.035) 0 1px, transparent 1px 48px); }
+.crate-rays {
+  position: absolute; z-index: -1; top: 50%; left: 50%; width: 160%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, var(--crate) 0deg 6deg, transparent 6deg 22deg);
+  opacity: 0.13; animation: crate-spin 40s linear infinite; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 75%);
+  mask-image: radial-gradient(closest-side, #000 20%, transparent 75%);
+}
+.crate-halo {
+  position: absolute; z-index: -1; top: 52%; left: 50%; width: 70%; aspect-ratio: 1.6; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, var(--crate), transparent); opacity: 0.35; pointer-events: none;
+}
+.crate-visual::after {
+  content: ""; position: absolute; z-index: 0; left: 22%; right: 22%; bottom: 7%; height: 9%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.65), transparent);
+}
+.crate-big.is-soon .crate-rays, .crate-big.is-soon .crate-halo { opacity: 0.05; animation: none; }
+
+/* ------------------------------------------------------------ menu d'ouverture */
+.crate-stage {
+  position: relative; isolation: isolate; padding: 18px; border: 1px solid var(--gf-line);
+  background:
+    radial-gradient(80% 60% at 50% 30%, rgba(255, 255, 255, 0.05), transparent 70%),
+    linear-gradient(180deg, #0b110d, #050806);
+}
+.crate-stage::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 4px; z-index: 1;
+  background: linear-gradient(90deg, var(--crate, #3dff57), var(--crate-2, #3dff57));
+}
+.crate-stage-head { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.crate-stage-eyebrow { color: var(--crate, #3dff57); font-family: var(--gf-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.4em; }
+.crate-stage-title { margin: 0; color: var(--gf-text); font-size: 28px; font-style: italic; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.crate-opening { position: relative; display: grid; place-items: center; width: min(100%, 620px); min-height: 360px; }
+.crate-opening .crate-rays { opacity: 0.22; animation-duration: 8s; }
+.crate-opening .crate-halo { opacity: 0.5; }
+.crate-opening.is-shaking .crate-rays { animation-duration: 3s; }
+.crate-opening.is-burst .crate-rays { animation: crate-spin 1.2s linear infinite, crate-flare 0.65s ease-out forwards; }
+.crate-window { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.crate-marker::before, .crate-marker::after {
+  content: ""; position: absolute; left: 50%; width: 0; height: 0; margin-left: -8px;
+  border-left: 8px solid transparent; border-right: 8px solid transparent;
+}
+.crate-marker::before { top: 0; border-top: 10px solid var(--gf-accent); }
+.crate-marker::after { bottom: 0; border-bottom: 10px solid var(--gf-accent); }
+.crate-reel-index {
+  position: absolute; top: 6px; left: 8px; z-index: 3; padding: 2px 6px; background: rgba(4, 7, 5, 0.85);
+  color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 10px; letter-spacing: 0.12em;
+}
+.crate-window.is-done .crate-reel-index { color: var(--rarity); }
+
+@keyframes crate-spin { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes crate-flare { to { opacity: 0.6; } }
 
 @media (max-width: 1200px) { .crates-grid { grid-template-columns: 1fr; } }

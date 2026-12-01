@@ -62,8 +62,8 @@ files {
   'html/fonts/OFL-jetbrains-mono.txt',
   -- Image du fond de scène, chargée par CreateRuntimeTextureFromImage (client.lua).
   'img/backdrop.jpg',
-  'html/img/caisse-armes.png',
-  'html/img/caisse-voitures.png',
+  'html/img/caisse-armes.svg',
+  'html/img/caisse-voitures.svg',
 }
 
 dependencies {

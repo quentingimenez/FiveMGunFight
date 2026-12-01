@@ -3,7 +3,8 @@
    Données : gf_stats/trefles.lua via hub.lua (hubCrates : { crates, photos } ;
    hubCrateResult : { crate, items, refund }). Les tirages sont faits par le
    serveur : les roulettes ne font que montrer le résultat déjà décidé.
-   Visuels : img/caisse-armes.png, img/caisse-voitures.png. ES5 strict. */
+   Visuels vectoriels : img/caisse-armes.svg, img/caisse-voitures.svg (même
+   dessin, deux palettes). ES5 strict. */
 (function () {
   'use strict';
 
@@ -13,7 +14,7 @@
   var TREFLE = '🍀';
   var RARETES = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire' };
   var PARTS = { commun: 50, rare: 30, epique: 15, legendaire: 5 }; // = GFEconomie.RARETES
-  var VISUELS = { armes: 'img/caisse-armes.png', voitures: 'img/caisse-voitures.png' };
+  var VISUELS = { armes: 'img/caisse-armes.svg', voitures: 'img/caisse-voitures.svg' };
   var BANDE = 40;        // tuiles par roulette
   var GAGNANTE = 34;     // place du gain dans la roulette
   var DUREE_MS = 4200;   // défilement de la première roulette
@@ -57,6 +58,8 @@
 
   function visuel(c, className) {
     var box = el('div', className + ' crate-visual-' + c.id);
+    box.appendChild(el('span', 'crate-rays'));
+    box.appendChild(el('span', 'crate-halo'));
     var img = el('img');
     img.src = VISUELS[c.id] || VISUELS.armes;
     img.alt = '';
@@ -142,11 +145,19 @@
     if (enCours || c.soon) return;
     enCours = { id: c.id, count: count };
     body.replaceChildren();
-    var scene = el('div', 'crate-stage');
+    var scene = el('div', 'crate-stage crate-' + c.id);
+    scene.appendChild(entete(c, count));
     scene.appendChild(visuel(c, 'crate-opening is-shaking'));
     scene.appendChild(el('p', 'crate-stage-label', count > 1 ? 'OUVERTURE DE ' + count + ' CAISSES…' : 'OUVERTURE…'));
     body.appendChild(scene);
     Lobby.send('hubOpenCrate', { id: c.id, count: count });
+  }
+
+  function entete(c, count) {
+    var head = el('header', 'crate-stage-head');
+    head.appendChild(el('span', 'crate-stage-eyebrow', 'OUVERTURE'));
+    head.appendChild(el('h3', 'crate-stage-title', c.label + (count > 1 ? ' ×' + count : '')));
+    return head;
   }
 
   // Objet de remplissage, tiré selon la part de sa rareté.
@@ -176,6 +187,7 @@
     }
     fenetre.appendChild(bande);
     fenetre.appendChild(el('div', 'crate-marker'));
+    if (n > 1) fenetre.appendChild(el('span', 'crate-reel-index', '#' + (index + 1)));
     var duree = DUREE_MS + index * DECALAGE_MS;
     // Minuterie plutôt que requestAnimationFrame : elle part même si la page
     // n'a pas encore été peinte. Léger décalage pour ne pas toujours s'arrêter au centre.
@@ -230,12 +242,14 @@
     var count = enCours ? enCours.count : payload.items.length;
     if (!c || !visible()) { enCours = null; rendre(); return; }
     body.replaceChildren();
-    var scene = el('div', 'crate-stage');
+    var scene = el('div', 'crate-stage crate-' + c.id);
+    scene.appendChild(entete(c, count));
     scene.appendChild(visuel(c, 'crate-opening is-burst'));
     body.appendChild(scene);
     window.setTimeout(function () {
       if (!scene.isConnected) { enCours = null; return; }
       scene.replaceChildren();
+      scene.appendChild(entete(c, count));
       scene.classList.add('is-reels');
       var pile = el('div', 'crate-reels' + (payload.items.length > 1 ? ' is-multi' : ''));
       payload.items.forEach(function (gain, i) { pile.appendChild(roulette(c, gain, i, payload.items.length)); });
