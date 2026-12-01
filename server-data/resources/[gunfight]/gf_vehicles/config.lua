@@ -1,6 +1,6 @@
 Config = {}
 
--- Véhicules disponibles sur le serveur (onglet « Véhicule » de /customveh).
+-- Véhicules disponibles sur le serveur (don F10, caisse Voitures, garage du casier).
 -- Pour en ajouter un : py scripts/ajouter_vehicule.py <pack> --nom "Nom" (voir
 -- docs/ajouter-un-modele.md) : il copie les fichiers, les déclare et ajoute la ligne ici.
 -- Photo du menu : /thumbs vehicles <modèle> en jeu (gf_thumbs) ; sans photo, une silhouette.
@@ -52,8 +52,8 @@ do
     end
 end
 
--- Véhicule de base des modes (redzone, attaque de zone) tant qu'aucun admin
--- n'en a choisi un autre avec /customveh.
+-- Véhicule de base des modes (redzone, attaque de zone). Un ancien choix
+-- enregistré dans custom/custom.json l'emporte (commande /customveh retirée).
 Config.DefaultModel = 'gbbisonhf'
 
 -- Custom du véhicule de base tant qu'aucun admin n'en a enregistré une :

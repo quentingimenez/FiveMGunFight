@@ -66,8 +66,8 @@ Commandes de partie :
 - **DONNER UNE VOITURE** : choix d'un joueur connecté (ou « Moi ») et d'une
   voiture déclarée (dépôt et pack `carspack`, avec recherche) ; la voiture va au
   garage du joueur, visible dans l'onglet VOITURES du casier. Événement serveur
-  `gf_admin:giveVehicle`. Le menu du véhicule de base reste accessible par la
-  commande `/customveh` ;
+  `gf_admin:giveVehicle`. Elle remplace le menu du véhicule de base : la
+  commande `/customveh` est retirée ;
 - `announce <texte...>` : annonce à tous les joueurs (titre **ANNONCE**,
   8 secondes). Le texte est nettoyé et doit faire entre 1 et 120 caractères ;
   l'auteur et le texte sont journalisés côté serveur.

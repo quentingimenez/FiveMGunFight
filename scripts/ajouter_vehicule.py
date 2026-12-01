@@ -14,7 +14,7 @@ Ce que fait le script :
   6. nettoie les réglages : liens publicitaires dans les noms, entrées de
      carvariations.meta pour des modèles absents du pack ;
   7. déclare les fichiers dans fxmanifest.lua et ajoute le véhicule à
-     Config.Vehicles (onglet « Véhicule » de /customveh).
+     Config.Vehicles (don F10, caisse Voitures, garage du casier).
 
 Ensuite : redémarrer le serveur. La photo du menu est prise automatiquement à la
 prochaine arrivée d'un admin au lobby. Guide complet : docs/ajouter-un-modele.md.

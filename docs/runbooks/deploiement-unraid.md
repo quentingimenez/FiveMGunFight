@@ -103,7 +103,7 @@ les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
    ls -l /mnt/user/appdata/fivemgunfight/characters/
 
    # Photos des menus et véhicules : dossiers vides, remplis au démarrage
-   # depuis l'image (GF_SEED_DATA=true), puis par /thumbs et /customveh.
+   # depuis l'image (GF_SEED_DATA=true), puis par /thumbs.
    mkdir -p /mnt/user/appdata/fivemgunfight/thumbs /mnt/user/appdata/fivemgunfight/vehicles
    chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/thumbs /mnt/user/appdata/fivemgunfight/vehicles
    ```

@@ -176,7 +176,6 @@ ligne('endgame', {}, 'endgame')
 ligne('nextmap', {}, 'nextmap')
 ligne('editor', {}, 'editor')
 ligne('maps', {}, 'maps')
-ligne('customveh', {}, 'customveh')
 ligne('armes', {}, 'armes')
 
 -- ---------------------------------------------------------------------------
@@ -204,6 +203,7 @@ ligne('screen', { '12', 'ultra' }, 'screen 12 ultra')
 -- B. Refus de la liste blanche.
 -- ---------------------------------------------------------------------------
 refuse('inconnue', {}, 'commande inconnue')
+refuse('customveh', {}, 'menu du véhicule de base retiré de F10 (don de voiture à la place)')
 refuse('setmode', { '3' }, 'argument manquant')
 refuse('give', { '3' }, 'argument manquant')
 refuse('resetchar', {}, 'argument manquant')
@@ -321,7 +321,7 @@ check(injectionPropre, 'injection : aucune ligne ne contient ; \\r ou \\n')
 -- ---------------------------------------------------------------------------
 check(opensUi('editor') == true, 'opensUi(editor) vrai')
 check(opensUi('maps') == true, 'opensUi(maps) vrai')
-check(opensUi('customveh') == true, 'opensUi(customveh) vrai')
+check(opensUi('customveh') == false, 'opensUi(customveh) faux : commande retirée')
 check(opensUi('armes') == true, 'opensUi(armes) vrai')
 check(opensUi('spectate') == true, 'opensUi(spectate) vrai')
 check(opensUi('screen') == true, 'opensUi(screen) vrai')

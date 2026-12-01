@@ -31,7 +31,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 SCRIPTS = RACINE / "scripts"
-PAGES_DEFAUT = ("gf_admin", "gf_maps", "gf_vehicles", "gf_menu")
+PAGES_DEFAUT = ("gf_admin", "gf_maps", "gf_menu")
 NOM_PAGES = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SEUIL_DEFAUT = 0.98
 DELAI_DEFAUT = 30.0

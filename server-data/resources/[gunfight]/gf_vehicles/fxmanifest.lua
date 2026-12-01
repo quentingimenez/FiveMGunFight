@@ -3,7 +3,7 @@ game 'gta5'
 lua54 'yes'
 
 name 'gf_vehicles'
-description 'Gunfight : véhicules du serveur (Bison XL Hellfire, Jeep Trackhawk), véhicule de base et custom admin (/customveh)'
+description 'Gunfight : véhicules du serveur, voitures du pack carspack, véhicule de base et menu de custom'
 version '1.3.0'
 
 -- Modèles 3D et pièces : tout le dossier stream/ est envoyé aux joueurs automatiquement.

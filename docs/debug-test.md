@@ -222,8 +222,9 @@ la documentation et les exemples.
 
 Valeurs par défaut : `GameDuration=600` (10 min), `RespawnDelay=3`, véhicule
 de base `gbbisonhf`, le Bison HF en noir intégral (`gf_vehicles/config.lua` :
-`Config.DefaultModel` et `Config.DefaultCustom`), tant qu'aucun admin n'en a
-choisi un autre avec `/customveh`.
+`Config.DefaultModel` et `Config.DefaultCustom`). Un ancien choix enregistré
+dans `gf_vehicles/custom/custom.json` l'emporte ; la commande `/customveh` est
+retirée.
 
 ### Attaque de zone (seul ou à plusieurs)
 

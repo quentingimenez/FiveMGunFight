@@ -1,4 +1,4 @@
-// Menu de custom du véhicule de base (/customveh, admin).
+// Menu de custom d'un véhicule (ouvert par gf_vehicles:openMenu).
 // Chaque changement est envoyé au client Lua (« change ») qui l'applique à l'aperçu.
 
 const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'gf_vehicles';

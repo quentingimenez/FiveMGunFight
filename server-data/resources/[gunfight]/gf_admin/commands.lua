@@ -20,7 +20,6 @@ local ARGS = {
     nextmap = 0,
     editor = 0,
     maps = 0,
-    customveh = 0,
     armes = 0,
     -- kick accepte une raison optionnelle (1 ou 2 arguments), traitée à part.
     kick = -1,
@@ -39,7 +38,7 @@ local MODES = { lobby = true, attack = true, redzone = true }
 local TEAMS = { A = true, B = true }
 -- Préréglages de capture : liste blanche locale, sans dépendance à Config.
 local PRESETS = { basse = true, moyenne = true, haute = true, ultra = true }
-local UI_COMMANDES = { editor = true, maps = true, customveh = true, armes = true, spectate = true, screen = true }
+local UI_COMMANDES = { editor = true, maps = true, armes = true, spectate = true, screen = true }
 
 --- Identifiant joueur : chaîne correspondant à ^[1-9][0-9]*$
 --- (entier positif, sans signe, sans zéro initial, sans espace).
@@ -159,7 +158,7 @@ function GFAdminCommands.build(command, args)
     end
 
     -- Commandes sans argument (startround, endmatch, nextzone, endgame,
-    -- nextmap, editor, maps, customveh, armes) : la ligne est le nom seul.
+    -- nextmap, editor, maps, armes) : la ligne est le nom seul.
     return finir(command)
 end
 

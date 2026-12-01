@@ -496,7 +496,7 @@ class EnvironnementsCompose(unittest.TestCase):
                 self.assertNotIn(nom, socle, "volume de production présent dans le socle")
 
     def test_prod_persiste_les_donnees_creees_en_jeu(self) -> None:
-        # Photos des menus (/thumbs) et véhicule de base + customs (/customveh) :
+        # Photos des menus (/thumbs) et véhicule de base + customs (gf_vehicles) :
         # sans volume, une mise à jour de l'image les effacerait.
         bloc = self.bloc(self.PROD, "fxserver")
         for montage in (

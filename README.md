@@ -33,11 +33,11 @@ Deux modes de jeu :
 
 Les véhicules ne se percutent pas entre eux (pas de « pit »), seuls les piétons peuvent être renversés.
 
-Le véhicule de base (attaquants et point véhicule de la Redzone) est au départ un **Bison XL
-Hellfire** (ressource `gf_vehicles`, qui contient aussi la **Jeep Trackhawk**). Un admin le choisit et le
-customise avec **`/customveh`** : onglet **Véhicule** (photo et nom de chaque véhicule du serveur), puis
-peinture, pièces, jantes, xénons, néons, vitres, plaque. **Enregistrer** fait du véhicule affiché le
-véhicule de base de tous les joueurs, avec sa custom (fichier `gf_vehicles/custom/custom.json`).
+Le véhicule de base (attaquants et point véhicule de la Redzone) est le **Bison HF** en noir
+intégral (ressource `gf_vehicles`, `Config.DefaultModel` et `Config.DefaultCustom`). Un ancien
+choix enregistré dans `gf_vehicles/custom/custom.json` reste respecté. La commande admin
+`/customveh` est retirée : le panneau F10 (onglet OUTILS, **DONNER UNE VOITURE**) range une voiture
+au garage d'un joueur, visible dans l'onglet **VOITURES** du casier.
 
 **Photos des menus** : **automatiques**. Quand un admin arrive au lobby, son jeu photographie les
 modèles qui n'ont pas encore de photo (écran « Préparation des photos des menus… » quelques
@@ -558,7 +558,7 @@ conservé séparément pour que les maps créées en jeu survivent aux mises à 
 Les volumes de production s'appellent **`gunfight-prod-txdata`** (comptes txAdmin),
 **`gunfight-prod-dbdata`** (base MariaDB), **`gunfight-prod-maps`** (`maps.json`),
 **`gunfight-prod-characters`** (personnages), **`gunfight-prod-thumbs`** (photos des menus,
-`/thumbs`) et **`gunfight-prod-vehicles`** (véhicule de base et customs, `/customveh`). Ils
+`/thumbs`) et **`gunfight-prod-vehicles`** (véhicule de base et customs). Ils
 sont distincts de ceux du développement (`gunfight_txdata`, `gunfight_dbdata`) : lancer
 le mauvais fichier Compose ne peut donc pas écrire dans l'autre environnement.
 

@@ -56,7 +56,7 @@ do
 end
 
 local function giveVehicle(model, x, y, z, heading)
-    -- Véhicule de base choisi par un admin (/customveh, ressource gf_vehicles),
+    -- Véhicule de base (ressource gf_vehicles, GlobalState.gf_vehicle_base),
     -- sauf s'il a déjà fait planter ce client
     local base = GlobalState.gf_vehicle_base
     if GetResourceState('gf_vehicles') == 'started' and type(base) == 'string' and not badVehicle(base) then
@@ -92,7 +92,7 @@ local function giveVehicle(model, x, y, z, heading)
     SetVehicleExplodesOnHighExplosionDamage(veh, false)
     SetDisableVehiclePetrolTankFires(veh, true)
     SetVehicleCanBreak(veh, false)
-    -- Custom du véhicule de base réglée par un admin (/customveh, ressource gf_vehicles)
+    -- Custom du véhicule de base (ressource gf_vehicles, GlobalState.gf_vehicle_customs)
     if GetResourceState('gf_vehicles') == 'started' then
         exports.gf_vehicles:ApplyCustom(veh)
     end
