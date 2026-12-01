@@ -594,41 +594,6 @@ button {
   letter-spacing: 0.16em;
 }
 
-/* Accroche centrale */
-#center-hint {
-  position: absolute;
-  bottom: 252px;
-  left: 50%;
-  z-index: 12;
-  width: min(520px, 42vw);
-  transform: translateX(-50%);
-  text-align: center;
-  pointer-events: none;
-  text-shadow: 0 2px 22px rgba(4, 7, 5, 0.9);
-}
-
-.hint-eyebrow {
-  margin: 0 0 5px;
-  color: rgba(233, 238, 234, 0.46);
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.38em;
-}
-
-.hint-title {
-  margin: 0;
-  color: rgba(233, 238, 234, 0.92);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-.hint-sub {
-  margin: 4px 0 0;
-  color: rgba(233, 238, 234, 0.42);
-  font-size: 11px;
-}
-
 /* Barre de modes, remplie par modes.js */
 #modes-bar {
   position: absolute;
@@ -1088,10 +1053,6 @@ button {
   #squad-panel {
     width: 292px;
   }
-
-  #center-hint {
-    display: none;
-  }
 }
 
 @media (max-height: 820px) {
@@ -1112,10 +1073,6 @@ button {
     min-height: 214px;
     padding-top: 12px;
     padding-bottom: 18px;
-  }
-
-  #center-hint {
-    display: none;
   }
 
   #toasts {
