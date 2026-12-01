@@ -45,13 +45,19 @@ local LOCAL_URL = 'https://cfx-nui-' .. GetCurrentResourceName() .. '/%s/%s/%s.p
 local function urlLocale(kind, id)
     if refaites[kind] and refaites[kind][id] then return nil end
     if type(id) ~= 'string' or not id:match('^[%w_]+$') then return nil end
-    local chemin = ('%s/%s/%s.png'):format(Config.Folder, kind, id)
-    if not LoadResourceFile(GetCurrentResourceName(), chemin) then return nil end
+    -- Liste publiée par le serveur (index.lua) : aucune lecture de fichier.
+    local livree = ThumbsIndex.livree(GlobalState.gf_thumbs_fichiers, kind, id)
+    if livree == false then return nil end
+    if livree == nil then
+        local chemin = ('%s/%s/%s.png'):format(Config.Folder, kind, id)
+        if not LoadResourceFile(GetCurrentResourceName(), chemin) then return nil end
+    end
     return LOCAL_URL:format(Config.Folder, kind, id)
 end
 
 local function get(kind, ids)
     if type(kind) ~= 'string' or type(ids) ~= 'table' then return {}, false end
+    local debut = GetGameTimer()
     cache[kind] = cache[kind] or {}
     local missing, out = {}, {}
     for _, id in ipairs(ids) do
@@ -93,6 +99,11 @@ local function get(kind, ids)
         end
     end
     requestBusy = false
+    -- Repère de lenteur (journal client) : photos demandées au serveur.
+    local duree = GetGameTimer() - debut
+    if duree > 500 then
+        print(('[gf_thumbs] %s : %d photos demandées au serveur en %d ms'):format(kind, #missing, duree))
+    end
     return out, complete
 end
 exports('Get', get)

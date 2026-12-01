@@ -28,6 +28,10 @@ essai**.
   journal client montre un nouveau « Creating script environments for … ») :
   pas besoin de relancer FiveM. Si la NUI garde l'ancien fichier, se
   reconnecter.
+- `restart` relit les scripts mais **pas le `fxmanifest.lua`** : un fichier
+  ajouté au manifeste (ex. `index.lua` dans `shared_scripts`) n'est pas chargé
+  (« attempt to index a nil value (global …) »). Lancer d'abord
+  `python scripts/fivem_rcon.py refresh`, puis le `restart`.
 - `journal_client.py` sort en code 1 s'il trouve une erreur depuis le dernier
   chargement de la ressource : un agent peut s'en servir comme test.
 - `native.py` lit un cache local (`~/.cache/fivem-natives`). Il se remplit une

@@ -37,6 +37,9 @@ local env = setmetatable({
 }, { __index = _G })
 -- FiveM utilise p:resolve(...), la fonction stockée reçoit implicitement p.
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
+env.GetGameTimer = env.GetGameTimer or function() return 0 end
+env.GlobalState = env.GlobalState or {}
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_thumbs/index.lua', 't', env))()
 assert(loadfile(path .. 'client.lua', 't', env))()
 local ids = {}
 for i = 1, 20 do ids[i] = tostring(i) end

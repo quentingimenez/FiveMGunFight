@@ -34,6 +34,8 @@ globals = {
   "GFKillcamTrack",
   -- Choix de la voiture des modes (gf_core/vehicule_mode.lua).
   "GFVehiculeMode",
+  -- Liste des photos livrées avec gf_thumbs (index.lua).
+  "ThumbsIndex",
   -- Règle des coloris de gf_inventory (coloris.lua).
   "GFInventaireColoris",
   -- Garage de gf_inventory (garage.lua), lu par server.lua pour le casier.
