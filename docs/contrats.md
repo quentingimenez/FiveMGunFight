@@ -426,6 +426,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_admin:LogAction
   - gf_core:DeleteModeVehicle
+  - gf_core:GetModeVehicle
   - gf_core:GiveModeVehicle
   - gf_core:RegisterMode
   - gf_core:UpdateWeapons
