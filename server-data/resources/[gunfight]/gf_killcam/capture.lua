@@ -41,7 +41,6 @@ local function envoyerInit()
             fps = video.Fps,
             bitrate = video.Bitrate,
             ringMs = video.RingMs,
-            segmentMs = video.SegmentMs,
             maxClipChars = video.MaxClipChars,
         },
     })
@@ -49,19 +48,77 @@ end
 
 envoyerInit()
 
-RegisterNUICallback('killcamReady', function(_, cb)
-    envoyerInit()
-    cb({ ok = true })
-end)
-
--- -------------------------------------------------------------- Enregistrement
-
 -- Etat precedent de la capture : nil tant que la premiere comparaison n'a pas
 -- eu lieu. On n'envoie un ordre a la page qu'au changement d'etat.
 local etatPrecedent = nil
 
+-- La page vient de (re)charger : un start deja envoye est perdu, la boucle
+-- reprend donc depuis le debut.
+RegisterNUICallback('killcamReady', function(_, cb)
+    envoyerInit()
+    etatPrecedent = nil
+    cb({ ok = true })
+end)
+
+-- ------------------------------------------------------------------- Horloge
+
+-- Horloge client au moment de la demande d'heure, nil si aucune demande
+-- n'attend de reponse. Sert a corriger l'heure de la moitie de l'aller-retour.
+local heureDemandee = nil
+
+-- Demande l'heure du serveur : la reponse arrive par gf_killcam:heure.
+local function demanderHeure()
+    heureDemandee = GetGameTimer()
+    TriggerServerEvent('gf_killcam:heure')
+end
+
+-- Reponse du serveur (heure UTC en millisecondes) : ignoree si elle n'est pas
+-- un nombre fini strictement positif ou si aucune demande n'est en attente.
+RegisterNetEvent('gf_killcam:heure', function(epochMs)
+    if type(epochMs) ~= 'number' or epochMs ~= epochMs or epochMs <= 0 or epochMs == math.huge then return end
+    if heureDemandee == nil then return end
+    local rtt = GetGameTimer() - heureDemandee
+    SendNUIMessage({ action = 'horloge', epochMs = epochMs + math.floor(rtt / 2) })
+    heureDemandee = nil
+end)
+
+-- ------------------------------------------------------------- Relais du HUD
+
+-- Chaque message deja envoye par gf_ui a sa page part aussi dans la capture :
+-- la page de la killcam redessine le HUD dans l'image video.
+AddEventHandler('gf_ui:hudMessage', function(msg)
+    if Config.Video.Enabled == true and type(msg) == 'table' then
+        SendNUIMessage({ action = 'hud', message = msg })
+    end
+end)
+
+-- -------------------------------------------------------------- Enregistrement
+
+-- Avant chaque start : identite du joueur, etat du HUD gf_ui et heure serveur.
+-- La page dispose ainsi de tout ce qu'il faut pour dessiner l'image des le
+-- premier instant de la capture.
+local function preparerCapture()
+    SendNUIMessage({
+        action = 'identite',
+        nom = GetPlayerName(PlayerId()),
+        id = GetPlayerServerId(PlayerId()),
+    })
+
+    local ok, etat = pcall(function() return exports.gf_ui:GetHudState() end)
+    if not ok or type(etat) ~= 'table' then etat = {} end
+    SendNUIMessage({ action = 'hudEtat', etat = etat })
+
+    demanderHeure()
+end
+
+-- Prochaine demande periodique d'heure (nil quand la capture est arretee).
+-- Un start la planifie a maintenant + ClockMs : preparerCapture a deja demande
+-- l'heure, il ne faut pas doubler la demande au demarrage.
+local prochaineHeure = nil
+
 CreateThread(function()
     while true do
+        local maintenant = GetGameTimer()
         local mode = LocalPlayer.state.gf_mode
         local autorise = Config.Video.Enabled == true and GFKillcamRecord ~= nil
             and GFKillcamRecord.peutEnregistrer() == true
@@ -72,15 +129,29 @@ CreateThread(function()
         if precedent == nil then
             -- Premier passage : on aligne la capture sur l'etat courant, sans
             -- envoyer d'arret a une page qui vient de charger.
-            if autorise then SendNUIMessage({ action = 'start' }) end
+            if autorise then
+                preparerCapture()
+                SendNUIMessage({ action = 'start' })
+                prochaineHeure = maintenant + Config.Video.ClockMs
+            end
         elseif autorise and not precedent.autorise then
+            preparerCapture()
             SendNUIMessage({ action = 'start' })
+            prochaineHeure = maintenant + Config.Video.ClockMs
         elseif not autorise and precedent.autorise then
             SendNUIMessage({ action = 'stop' })
+            prochaineHeure = nil
         elseif autorise and precedent.autorise and precedent.mode ~= mode then
-            -- Deux modes actifs ne partagent pas le meme anneau : on le vide.
+            -- Deux modes actifs ne partagent pas le meme anneau : on le vide,
+            -- et le nouveau start redemande aussitot l'heure du serveur.
             SendNUIMessage({ action = 'stop' })
+            preparerCapture()
             SendNUIMessage({ action = 'start' })
+            prochaineHeure = maintenant + Config.Video.ClockMs
+        elseif autorise and prochaineHeure ~= nil and maintenant >= prochaineHeure then
+            -- La capture dure : on rafraichit l'heure sans repasser par un start.
+            demanderHeure()
+            prochaineHeure = maintenant + Config.Video.ClockMs
         end
 
         Wait(500)
@@ -167,6 +238,14 @@ end)
 RegisterNUICallback('killcamError', function(_, cb)
     fermerLecture()
     cb({ ok = true })
+end)
+
+-- Incident de capture : journal client seulement. Il ne ferme aucune lecture et
+-- ne touche pas au focus.
+RegisterNUICallback('captureError', function(body, cb)
+    cb({ ok = true })
+    local raison = type(body) == 'table' and body.reason or nil
+    print(('[gf_killcam] capture : %s'):format(tostring(raison):sub(1, 160)))
 end)
 
 -- Lecture du clip video chez la victime. Le rejeu de donnees est ferme d'abord :

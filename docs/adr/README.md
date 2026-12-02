@@ -78,9 +78,10 @@ mots.
 | [0003](0003-methode-de-developpement.md) | méthode de développement en phases et portes | accepté |
 | [0004](0004-architecture-cible.md) | couches, propriétaires et frontières entre ressources | accepté |
 | [0005](0005-charte-graphique-nui.md) | charte graphique des interfaces NUI | accepté |
-| [0006](0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur et repli sur le rejeu de données | proposé |
+| [0006](0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur et repli sur le rejeu de données | remplacé par 0012 |
 | [0007](0007-genre-modifiable.md) | genre du personnage modifiable en édition | accepté |
 | [0008](0008-bot-discord.md) | bot Discord dans le dépôt et accès au jeu réservé aux membres du serveur Discord | accepté |
 | [0009](0009-pack-voitures-hors-git.md) | gros pack de voitures hors du dépôt Git, monté en production | accepté |
 | [0010](0010-hud-combat-jauges-et-trefle.md) | HUD de combat : kevlar en bleu, bandeau de score aux couleurs des côtés, logo du trèfle | accepté |
 | [0011](0011-sans-degats-de-chute.md) | pas de dégâts de chute dans les modes (`Config.FallDamage`) | accepté |
+| [0012](0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image | accepté (étape 1) |

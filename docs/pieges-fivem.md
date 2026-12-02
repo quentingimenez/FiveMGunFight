@@ -107,6 +107,25 @@ essai**.
   `(b - a) × (c - a)`. Dans le mauvais ordre de sommets, rien ne s'affiche et
   aucune erreur n'apparaît.
 
+- **`THREE.CfxTexture` ne voit pas les pages NUI** (GTA V Legacy, build 3889,
+  mesuré le 2 décembre 2026) : un carré opaque affiché par une page est absent
+  de l'image capturée. Pour montrer le HUD dans une vidéo, le redessiner.
+- **Rendu dans le canvas WebGL ou dans une cible : sens opposés**. Le shader
+  retourné (`1.0 - uv.y`) sert à `readRenderTargetPixels` ; un canvas WebGL lu
+  directement (`drawImage`, `VideoFrame`) veut `uv.y`, sinon l'image est à
+  l'envers.
+- **Un gros événement latent peut éjecter le joueur** : 1,7 Mo envoyés au
+  serveur à 2 Mio/s donnent `latent event packet overflow` et la déconnexion ;
+  une quantité proche à 250 Ko/s passe.
+
+- **Une fonction native du navigateur rangée dans un objet ne s'appelle pas
+  comme une méthode** : `deps.requestAnimationFrame(f)` lève « Illegal
+  invocation » dans la NUI, alors que les tests Node passent. Écrire
+  `(0, deps.requestAnimationFrame)(f)`.
+- **Un `SendNUIMessage` envoyé avant le chargement de la page est perdu**
+  (journal : « has no UI frame »). La page annonce qu'elle est prête, et le Lua
+  renvoie alors ce qui compte.
+
 ## 4. Ped et caméra
 
 - **La racine du ped est 1,03 m au-dessus des semelles** (mesuré avec

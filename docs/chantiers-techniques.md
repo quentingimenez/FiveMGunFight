@@ -549,9 +549,11 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   coupée (`Config.Video.Enabled = false`, 30 novembre 2026) : en attaque de
   zone, le jeu du tueur plantait au moment du kill, quand le serveur lui
   demande d'encoder son clip. Seul le rejeu de données joue, en repli.
-- **Faire** : une killcam refaite proprement, conçue à part (nouvel ADR) :
-  ne jamais charger le jeu du tueur au moment du kill, garder le rejeu de
-  données comme repli. Décision du joueur : la killcam sera refaite plus tard.
+- **Faire** : les étapes de l'ADR [0012](adr/0012-killcam-video-pov.md) :
+  1. capture avec HUD et heure (faite) ; 2. envoi par morceaux et stockage ;
+  3. lecteur de la victime et retrait du rejeu de données ; 4. accès admin ;
+  5. essais à deux joueurs et plus. Ne jamais charger le jeu du tueur au
+  moment du kill.
 - **Matière brute** : `gf_killcam/capture.lua`, `html/capture.js`, rapports
   de plantage du tueur (signature `GTA5_b3889.exe+…`) à récupérer en test.
 - **Outils** : test à deux joueurs (T6), journal client

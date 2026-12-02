@@ -10,6 +10,10 @@
 --                                      clovers (entier) : carte « +N trèfles »
 --    gf_ui:killfeed   (entry)        { killer, killerTeam, victim, victimTeam, weapon }
 --    gf_ui:scoreboard (data | nil)   { title, columns{}, rows{ {cells{}, color} } }
+--
+--  Événement local gf_ui:hudMessage(msg) : chaque message NUI déjà envoyé à la
+--  page, dans le même ordre (capture de la killcam vidéo).
+--  Export GetHudState : derniers états hud, vitals, items, weapons et scoreboard.
 -- =============================================================================
 
 -- ------------------------------------------------------------------ Calques NUI
@@ -44,6 +48,36 @@ AddEventHandler('onClientResourceStop', function(resource)
     end
 end)
 
+-- ---------------------------------------------------------------- État du HUD
+-- Derniers messages de chaque calque, rendus à la capture de la killcam par
+-- l'export GetHudState.
+local hudState = {
+    hud = nil,
+    vitals = nil,
+    items = nil,
+    weapons = nil,
+    scoreboard = nil,
+}
+
+-- Envoie un message à la page, puis le relaie aux ressources locales. L'ordre
+-- compte : la page et la capture de killcam voient les mêmes messages.
+local function afficher(msg)
+    SendNUIMessage(msg)
+    TriggerEvent('gf_ui:hudMessage', msg)
+end
+
+-- Copie superficielle : chaque appel rend une table neuve, les valeurs peuvent
+-- rester les mêmes références.
+exports('GetHudState', function()
+    return {
+        hud = hudState.hud,
+        vitals = hudState.vitals,
+        items = hudState.items,
+        weapons = hudState.weapons,
+        scoreboard = hudState.scoreboard,
+    }
+end)
+
 local WEAPON_LABELS = {
     WEAPON_PISTOL = 'Pistolet', WEAPON_PISTOL50 = 'Pistolet .50', WEAPON_COMBATPISTOL = 'Pistolet de combat',
     WEAPON_APPISTOL = 'Pistolet AP', WEAPON_HEAVYPISTOL = 'Pistolet lourd', WEAPON_REVOLVER = 'Revolver',
@@ -65,11 +99,12 @@ for name, label in pairs(WEAPON_LABELS) do
 end
 
 RegisterNetEvent('gf_ui:hud', function(d)
-    SendNUIMessage({ type = 'hud', data = d })
+    hudState.hud = d
+    afficher({ type = 'hud', data = d })
 end)
 
 RegisterNetEvent('gf_ui:announce', function(d)
-    SendNUIMessage({ type = 'announce', data = d })
+    afficher({ type = 'announce', data = d })
 end)
 
 -- Notifications (toasts en haut à gauche, hors HUD / killfeed / minimap)
@@ -94,7 +129,7 @@ RegisterNetEvent('gf_ui:notify', function(d)
     local mult = type(d.mult) == 'number' and d.mult > 1 and d.mult <= 100 and d.mult or nil
     local reason = type(d.reason) == 'string' and d.reason:sub(1, 80) or nil
 
-    SendNUIMessage({ type = 'notify', data = {
+    afficher({ type = 'notify', data = {
         text = text,
         level = level,
         title = title,
@@ -107,12 +142,12 @@ end)
 
 -- Touché : chiffre de dégâts + marqueur + son
 RegisterNetEvent('gf_ui:hit', function(d)
-    SendNUIMessage({ type = 'hit', data = d })
+    afficher({ type = 'hit', data = d })
 end)
 
 -- Kill : son + message (DOUBLÉ, TRIPLÉ, ...)
 RegisterNetEvent('gf_ui:kill', function(d)
-    SendNUIMessage({ type = 'kill', data = d })
+    afficher({ type = 'kill', data = d })
 end)
 
 -- ---------------------------------------------------------------- Choix des armes
@@ -168,34 +203,35 @@ end)
 
 -- Affiche le classement pendant X ms (fin de partie)
 RegisterNetEvent('gf_ui:scoreboard_show', function(ms)
-    SendNUIMessage({ type = 'scoreboard_visible', visible = true })
+    afficher({ type = 'scoreboard_visible', visible = true })
     SetTimeout(ms or 8000, function()
-        SendNUIMessage({ type = 'scoreboard_visible', visible = false })
+        afficher({ type = 'scoreboard_visible', visible = false })
     end)
 end)
 
 RegisterNetEvent('gf_ui:killfeed', function(e)
     if not e then
-        SendNUIMessage({ type = 'killfeed_clear' })
+        afficher({ type = 'killfeed_clear' })
         return
     end
     local me = GetPlayerName(PlayerId())
     e.weaponLabel = e.weapon and labels[e.weapon] or nil
     e.involvesMe = (e.killer == me) or (e.victim == me)
-    SendNUIMessage({ type = 'killfeed', data = e })
+    afficher({ type = 'killfeed', data = e })
 end)
 
 RegisterNetEvent('gf_ui:scoreboard', function(d)
-    SendNUIMessage({ type = 'scoreboard', data = d })
+    hudState.scoreboard = d
+    afficher({ type = 'scoreboard', data = d })
 end)
 
 -- Classement : maintenir la touche (Z par défaut, modifiable dans
 -- Paramètres > Raccourcis clavier > FiveM)
 RegisterCommand('+gf_scoreboard', function()
-    SendNUIMessage({ type = 'scoreboard_visible', visible = true })
+    afficher({ type = 'scoreboard_visible', visible = true })
 end, false)
 RegisterCommand('-gf_scoreboard', function()
-    SendNUIMessage({ type = 'scoreboard_visible', visible = false })
+    afficher({ type = 'scoreboard_visible', visible = false })
 end, false)
 RegisterKeyMapping('+gf_scoreboard', 'Gunfight : afficher le classement', 'keyboard', 'Z')
 
@@ -208,7 +244,8 @@ end)
 -- Objets de soin affichés sous les barres (envoyés par le mode de jeu, ex. gf_attack)
 -- list = { { id, key, label, count }, ... } ou nil pour masquer
 AddEventHandler('gf_ui:items', function(list)
-    SendNUIMessage({ type = 'items', data = list })
+    hudState.items = list
+    afficher({ type = 'items', data = list })
 end)
 
 -- HUD des armes en bas à droite (envoyé par gf_core)
@@ -239,7 +276,8 @@ end
 
 AddEventHandler('gf_ui:weapons', function(list)
     currentWeapons = list
-    SendNUIMessage({ type = 'weapons', data = list })
+    hudState.weapons = list
+    afficher({ type = 'weapons', data = list })
     requestWeaponPhotos(list)
 end)
 
@@ -291,13 +329,15 @@ CreateThread(function()
             local a = GetPedArmour(ped)
             h = math.max(0, math.min(100, h))
             if h ~= lastH or a ~= lastA or not shown then
-                SendNUIMessage({ type = 'vitals', data = { health = h, armour = a } })
+                hudState.vitals = { health = h, armour = a }
+                afficher({ type = 'vitals', data = hudState.vitals })
                 lastH, lastA, shown = h, a, true
             end
             Wait(50)
         else
             if shown then
-                SendNUIMessage({ type = 'vitals', data = nil })
+                hudState.vitals = nil
+                afficher({ type = 'vitals', data = nil })
                 shown, lastH, lastA = false, -1, -1
             end
             Wait(250)

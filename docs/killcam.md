@@ -1,12 +1,13 @@
 # Killcam (`gf_killcam`)
 
 La killcam fait revoir à la victime les dernières secondes **du point de vue de
-son tueur**. Depuis l'ADR [0006](adr/0006-killcam-video.md), deux chemins
-existent :
+son tueur**. La vidéo est refaite par étapes
+(ADR [0012](adr/0012-killcam-video-pov.md)) ; elle reste coupée en production
+(`Config.Video.Enabled = false`). Deux chemins existent :
 
 | Chemin | Source des images | Quand il sert |
 |---|---|---|
-| **Vidéo** (nominal) | la page NUI du tueur encode son écran de jeu | clip reçu avant `Config.Video.WaitMs` |
+| **Vidéo** (coupée) | la page NUI du tueur encode son écran de jeu, avec le HUD et l'heure | clip reçu avant `Config.Video.WaitMs` |
 | **Données** (repli) | échantillons de positions reconstruits par `replay.lua` | clip absent, en retard, invalide, ou `Config.Video.Enabled = false` |
 
 Dans les deux cas, le clip part uniquement vers la **victime** et n'est jamais
@@ -24,24 +25,50 @@ que `GFKillcamRecord.peutEnregistrer()` est vrai (mode dans `Config.Modes`,
 ped vivant) et que `Config.Video.Enabled` est actif ; elle s'arrête sur mort,
 changement de mode ou désactivation.
 
-`capture.js` copie l'image du jeu dans une cible WebGL 854×480
-(`THREE.CfxTexture`, comme `gf_screen` ; constantes et aides pures dans
-`support.js`), puis :
+Chaque image suit ce chemin, sans relire les pixels du jeu :
 
-- **WebCodecs** (nominal) : `VideoEncoder` VP8, 24 i/s, 1,5 Mbit/s, une
-  keyframe par seconde ; l'anneau garde les 30 dernières secondes de chunks
-  encodés. Si `encodeQueueSize` dépasse quatre secondes d'images, une image est
-  sautée plutôt que mise en file.
-- **MediaRecorder** (repli, navigateur sans WebCodecs) : segments WebM
-  autonomes de `Config.Video.SegmentMs` (4 s), redémarrés sur le même flux
-  `captureStream` ; la fenêtre conservée couvre la durée demandée, trois
-  segments au plus.
+1. `cadence.js` décide si une image est due : échéances fixes à 30 i/s, sans
+   dérive, quel que soit le nombre d'images/s du jeu ;
+2. `capture.js` rend l'image du jeu (`THREE.CfxTexture`) dans un canvas WebGL
+   854×480 jamais affiché, puis la copie dans un canvas 2D ;
+3. `incrustation.js` ajoute le HUD (`hud_etat.js`, `hud_dessin.js`) et l'heure
+   (`timecode.js`) ; les textes passent par `nettoyage.js` ;
+4. `VideoEncoder` (WebCodecs) encode en VP8, 1 Mbit/s, une keyframe par
+   seconde. Au-delà de 8 images en attente, l'image est sautée : on perd une
+   image de vidéo plutôt que de ralentir le jeu.
+
+L'anneau garde les 30 dernières secondes. Sans WebCodecs, il n'y a pas de
+vidéo.
+
+### HUD dans l'image
+
+FiveM ne capture pas les pages NUI : le HUD est donc **redessiné**.
+
+- `gf_ui` envoie chaque message à sa page, puis le relaie par l'événement
+  local `gf_ui:hudMessage`. L'export `gf_ui:GetHudState` donne l'état courant
+  au démarrage de la capture.
+- `hud_etat.js` garde ce qui est visible à un instant donné (durées
+  comprises) ; `hud_dessin.js` le dessine. Le calque n'est redessiné que s'il
+  change.
+- Sont dessinés : score et chrono, vie, kevlar, objets, armes et munitions,
+  kill feed, touches et dégâts, médailles, annonces, notifications,
+  classement ouvert. La minicarte, les textes du jeu et le crosshair
+  personnalisé sont dessinés par le jeu : ils sont déjà dans l'image.
+- Ne sont pas dessinés : le menu Échap, le casier, l'écran de choix des armes,
+  l'écran de fin de match.
+
+### Heure dans l'image
+
+En haut à gauche : heure du serveur en UTC, temps depuis le début de la
+capture, numéro d’image, nom et numéro du joueur. Le client demande l'heure
+par `gf_killcam:heure` au démarrage, puis toutes les `Config.Video.ClockMs`, et
+la corrige de la moitié de l'aller-retour. Toutes les vidéos partagent donc la
+même horloge, juste à une seconde près par rapport à l'heure réelle.
 
 À la demande de clip, `webm.js` assemble les chunks retenus en un WebM
-complet (EBML, piste `V_VP8`, `Duration`) et le rend en base64. Le chemin
-WebCodecs rend **un seul** segment (jusqu'à 12 s) ; le repli MediaRecorder en
-rend un à trois, chacun étant déjà un WebM autonome. L'anneau reste en mémoire
-du client : rien n'est écrit sur disque.
+complet (EBML, piste `V_VP8`, `Duration`) et le rend en base64. Le clip tient
+en **un seul** segment (jusqu'à 12 s). L'anneau reste en mémoire du client :
+rien n'est écrit sur disque.
 
 ## 2. Demande, validation et transfert
 
@@ -142,10 +169,10 @@ Partagés client/serveur dans `config.lua`.
 |---|---|---|
 | `Enabled` | `false` | Capture et lecture vidéo ; à `false`, rejeu de données seul. Coupée : voir Limites |
 | `Width` × `Height` | `854` × `480` | Résolution de capture (480p minimum) |
-| `Fps` | `24` | Images par seconde encodées |
-| `Bitrate` | `1500000` | Débit visé de l'encodeur (bit/s) |
+| `Fps` | `30` | Images par seconde encodées |
+| `Bitrate` | `1000000` | Débit visé de l'encodeur (bit/s) |
 | `RingMs` | `30000` | Anneau des dernières secondes conservé par la page |
-| `SegmentMs` | `4000` | Taille d'un segment (repli MediaRecorder) |
+| `ClockMs` | `60000` | Intervalle entre deux demandes de l'heure du serveur |
 | `WaitMs` | `2500` | Délai laissé au tueur pour rendre son clip |
 | `MarginMs` | `2500` | Marge de réapparition couvrant le transfert |
 | `EndMarginMs` | `3000` | Temps de focus gardé après la fin du clip, avant réapparition ; partagé entre `server.lua` et `capture.lua` (`MARGE_FIN_MS`) |
@@ -161,20 +188,26 @@ mort, dans les deux sens.
 - **Vidéo coupée par défaut** (`Config.Video.Enabled = false`) : en attaque de
   zone, le jeu du tueur plantait au moment du kill, quand le serveur lui demande
   d'encoder le clip. Signalé par les joueurs le 30/11/2026, sans rapport de
-  plantage exploitable. Le rejeu de données est utilisé seul : une killcam
-  propre sera refaite plus tard
+  plantage exploitable. Le rejeu de données est utilisé seul, le temps
+  que la killcam soit refaite
   ([chantier C25](chantiers-techniques.md#c25--killcam-refaite-proprement)).
+- **L'ancien envoi peut éjecter le joueur** : le 2 décembre 2026, un clip
+  envoyé à 2 Mio/s par événement latent a donné `latent event packet overflow`
+  et la déconnexion du client. Piste sérieuse, non prouvée, pour le plantage
+  ci-dessus. Ne pas réactiver la vidéo avant le nouvel envoi (étape 2).
 
-- La vidéo est celle de l'**écran de jeu du tueur** : les calques NUI (HUD,
-  kill feed) ne sont pas capturés, et le son n'est pas enregistré.
-- Résolution et débit sont fixes (854×480, 24 i/s, 1,5 Mbit/s) : environ
-  1,5 Mo pour 8 secondes, soit environ 2 Mo en base64.
+- Le HUD de la vidéo est **redessiné**, plus simple que l'original ; les pages
+  ouvertes par-dessus le jeu n'y sont pas. Le son n'est pas enregistré.
+- Une triche affichée hors de l'image du jeu est invisible, et un tricheur
+  peut modifier sa propre capture : un clip est un indice, pas une preuve.
+- Résolution et débit sont fixes (854×480, 30 i/s, 1 Mbit/s) : environ 1 Mo
+  pour 8 secondes, soit environ 1,4 Mo en base64.
 - Le clip n'est **jamais conservé** : ni sur disque, ni en base, ni en
   historique ; il est perdu si la victime se déconnecte avant la lecture.
 - Si l'encodeur ne suit pas, des images sont sautées (pas de ralentissement du
   jeu au-delà de la limite de file).
-- Repli automatique sur le rejeu de données si WebCodecs et MediaRecorder sont
-  indisponibles, si le clip dépasse `WaitMs`, est invalide ou trop lourd.
+- Repli automatique sur le rejeu de données si WebCodecs est indisponible, si
+  le clip dépasse `WaitMs`, est invalide ou trop lourd.
 - **Pas de killcam** si le tueur est absent (suicide, déconnexion), si son
   tampon est vide, ou si `Config.Enabled` est à `false`. Un tueur qui se
   déconnecte pendant l'attente déclenche tout de suite le repli de données.
@@ -185,7 +218,7 @@ mort, dans les deux sens.
 - Aucune killcam : vérifier `Config.Enabled = true` et le mode dans
   `Config.Modes`.
 - Killcam de données au lieu de la vidéo : lire le journal client
-  (`killcamError`, refus de l'encodeur) et vérifier `Config.Video.Enabled`,
+  (`[gf_killcam] capture : …`, `killcamError`) et vérifier `Config.Video.Enabled`,
   puis `Config.Video.WaitMs`.
 - Clip absent du client : vérifier que `gf_killcam` est démarrée juste après
   `gf_core` dans `server.cfg`.

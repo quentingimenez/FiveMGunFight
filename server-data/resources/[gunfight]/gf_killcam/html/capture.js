@@ -1,12 +1,9 @@
 'use strict';
-/* gf_killcam : capture de l image du jeu en video.
-   Chaine reprise de gf_screen, validee en jeu :
-   THREE.CfxTexture -> ShaderMaterial -> WebGLRenderTarget -> readRenderTargetPixels
-   -> ImageData -> canvas 2D.
-   Deux encodeurs derriere la meme interface :
-   - principal, WebCodecs : VideoEncoder vp8, anneau de chunks encodes horodates ;
-   - repli, MediaRecorder : captureStream du canvas 2D et videoBitsPerSecond, anneau
-     de segments autonomes redemarres toutes les segmentMs.
+/* gf_killcam : capture de l image du jeu en video, WebCodecs uniquement.
+   Chaine directe, validee en jeu par la variante « direct » de l essai :
+   THREE.CfxTexture -> ShaderMaterial (VERTEX_SHADER_DIRECT) -> WebGLRenderer
+   -> drawImage vers un canvas 2D (meme tache synchrone) -> VideoEncoder VP8.
+   Le HUD et le timecode sont dessines sur le canvas 2D, jamais dans le DOM.
    Aucun acces au DOM au chargement : tout est cree par createCapture(). */
 (function (global) {
   'use strict';
@@ -16,500 +13,498 @@
     throw new Error('GFKillcamSupport absent : charger html/support.js avant html/capture.js');
   }
 
+  var Incrustation = global.GFKillcamIncrustation ||
+    (typeof require === 'function' ? require('./incrustation.js') : null);
+  if (!Incrustation) {
+    throw new Error('GFKillcamIncrustation absent : charger html/incrustation.js avant html/capture.js');
+  }
+
   var normaliserConfig = support.normaliserConfig;
   var raisonDe = support.raisonDe;
-  var maintenantUs = support.maintenantUs;
   var bytesToBase64 = support.bytesToBase64;
-  var VERTEX_SHADER = support.VERTEX_SHADER;
+  var VERTEX_SHADER_DIRECT = support.VERTEX_SHADER_DIRECT;
   var FRAGMENT_SHADER = support.FRAGMENT_SHADER;
 
-  var MIME_WEBM = ['video/webm;codecs=vp8', 'video/webm'];
-  var SEGMENTS_MAX = 3; /* le contrat impose 1 a 3 segments pour le repli */
+  /* Horloge de production : performance.now, sinon Date.now. */
+  function maintenantParDefaut() {
+    if (global.performance && typeof global.performance.now === 'function') {
+      return global.performance.now();
+    }
+    return Date.now();
+  }
 
   function createCapture(options) {
     var opts = options || {};
+    var modules = opts.modules && typeof opts.modules === 'object' ? opts.modules : {};
+
+    /* Dependance : le module injecte (tests) sinon la globale (production). */
+    function dependance(cle, globale) {
+      if (modules[cle] !== undefined) return modules[cle];
+      return global[globale];
+    }
+
+    var deps = {
+      THREE: dependance('THREE', 'THREE'),
+      VideoEncoder: dependance('VideoEncoder', 'VideoEncoder'),
+      VideoFrame: dependance('VideoFrame', 'VideoFrame'),
+      document: dependance('document', 'document'),
+      requestAnimationFrame: dependance('requestAnimationFrame', 'requestAnimationFrame'),
+      cancelAnimationFrame: dependance('cancelAnimationFrame', 'cancelAnimationFrame'),
+      maintenantMs: modules.maintenantMs !== undefined ? modules.maintenantMs : maintenantParDefaut,
+      Cadence: dependance('Cadence', 'GFKillcamCadence'),
+      HudEtat: dependance('HudEtat', 'GFKillcamHudEtat'),
+      HudDessin: dependance('HudDessin', 'GFKillcamHudDessin'),
+      Timecode: dependance('Timecode', 'GFKillcamTimecode')
+    };
+
+    function maintenantMs() {
+      return Number(deps.maintenantMs());
+    }
+
     var config = normaliserConfig(opts.config);
     var onError = typeof opts.onError === 'function' ? opts.onError : function () {};
 
+    /* Anneau : fabrique injectable (tests) sinon globale. */
     var ring = null;
     var fabrique = opts.createRing || (global.GFKillcamRing && global.GFKillcamRing.createRing);
     if (typeof fabrique === 'function') {
       try { ring = fabrique(); } catch (e) { ring = null; }
     }
 
-    var contexte = null;      /* chaine WebGL et canvas 2D */
-    var mode = 'none';        /* 'webcodecs' | 'mediarecorder' | 'none' */
+    var mode = 'none';             /* 'webcodecs' | 'none' */
     var vivant = false;
-    var generation = 0;
-    var erreurSignalee = false;
-    var boucle = null;        /* setInterval de capture */
-    var rotation = null;      /* setTimeout de rotation des segments */
-    var encodeur = null;      /* VideoEncoder */
-    var origineUs = 0;
-    var numeroFrame = 0;
-    var dernierTs = -1;
-    var flux = null;          /* MediaStream du canvas 2D */
-    var rec = null;           /* MediaRecorder courant */
-    var recDebutUs = 0;
-    var segmentPromesse = Promise.resolve();
-    var resoudreSegment = null;
+    var generation = 0;            /* jeton de start, incremente par stop/dispose */
+    var generationAnneau = 0;      /* invalide les chunks d un ancien encodeur */
+    var erreurSignalee = false;    /* erreur fatale, une par start */
 
-    /* --- Arret et erreurs ------------------------------------------------- */
+    var rafId = null;
+    var encodeur = null;
+    var cadence = null;
+    var contexte = null;           /* renderer, scene, camera, canvas, HUD */
 
-    function arreterBoucle() {
-      if (boucle) { global.clearInterval(boucle); boucle = null; }
-      if (rotation) { global.clearTimeout(rotation); rotation = null; }
+    var mesures = { dues: 0, encodees: 0, sautees: 0, perdues: 0 };
+    var dernieresPerdues = 0;
+    var compteurImages = 0;        /* images soumises depuis start, index 0-based */
+    var dernierTimestampUs = -1;
+    var instantStart = 0;
+
+    /* HUD, heure et identite dessines dans chaque image. */
+    var incrustation = Incrustation.creer({
+      HudEtat: deps.HudEtat,
+      HudDessin: deps.HudDessin,
+      Timecode: deps.Timecode,
+      maintenantMs: maintenantMs,
+      onError: function (raison) { onError(raison); }
+    });
+
+    /* --- Signaux d erreur -------------------------------------------------- */
+
+    /* Erreur fatale : arret immediat et un seul onError par start. */
+    function signaler(raison) {
+      if (erreurSignalee) {
+        arreterSynchrone();
+        return;
+      }
+      erreurSignalee = true;
+      arreterSynchrone();
+      try { onError(String(raison)); } catch (e) { /* la page ne casse jamais */ }
     }
 
-    function libererFlux() {
-      if (!flux) return;
-      try {
-        flux.getTracks().forEach(function (piste) { piste.stop(); });
-      } catch (e) { /* flux deja ferme */ }
-      flux = null;
+    /* --- Boucle et arrets -------------------------------------------------- */
+
+    /* (0, f)() : appel sans objet, sinon FiveM leve « Illegal invocation ». */
+    function annulerRaf() {
+      if (rafId === null) return;
+      try { (0, deps.cancelAnimationFrame)(rafId); } catch (e) { /* deja termine */ }
+      rafId = null;
     }
 
     function arreterSynchrone() {
       vivant = false;
-      arreterBoucle();
-      libererFlux();
+      annulerRaf();
       if (encodeur) {
         var enc = encodeur;
         encodeur = null;
-        try { enc.close(); } catch (e) { /* encodeur deja ferme */ }
-      }
-      if (rec) {
-        var enr = rec;
-        rec = null;
-        try { if (enr.state !== 'inactive') enr.stop(); } catch (e) { /* deja arrete */ }
+        try { if (enc.state !== 'closed') enc.close(); } catch (e) { /* deja ferme */ }
       }
     }
 
-    function signaler(raison, fatal) {
-      if (fatal) arreterSynchrone();
-      if (erreurSignalee) return;
-      erreurSignalee = true;
-      try { onError(String(raison)); } catch (e) { /* la page ne casse jamais */ }
+    /* Arret normal : flush puis close, sans vider l anneau ni changer le mode. */
+    function arreterInterne() {
+      vivant = false;
+      annulerRaf();
+      var enc = encodeur;
+      encodeur = null;
+      if (!enc) return Promise.resolve(true);
+      return new Promise(function (resolve) {
+        var fini = false;
+        function terminer() {
+          if (fini) return;
+          fini = true;
+          try { if (enc.state !== 'closed') enc.close(); } catch (e) { /* deja ferme */ }
+          resolve(true);
+        }
+        try {
+          Promise.resolve(enc.flush()).then(terminer, terminer);
+        } catch (e) {
+          terminer();
+        }
+      });
     }
 
-    /* --- Chaine de capture ------------------------------------------------ */
+    /* --- Contexte de rendu ------------------------------------------------- */
 
     function detruireContexte() {
-      if (!contexte) return;
-      try {
-        if (contexte.texture && contexte.texture.dispose) contexte.texture.dispose();
-        if (contexte.cible && contexte.cible.dispose) contexte.cible.dispose();
-        if (contexte.material && contexte.material.dispose) contexte.material.dispose();
-        if (contexte.geometrie && contexte.geometrie.dispose) contexte.geometrie.dispose();
-        if (contexte.renderer) {
-          contexte.renderer.dispose();
-          /* Libere le contexte WebGL tout de suite : CEF en plafonne le nombre
-             par page, et setConfig en cree un nouveau a chaque changement. */
-          if (typeof contexte.renderer.forceContextLoss === 'function') contexte.renderer.forceContextLoss();
-        }
-        if (contexte.brut && contexte.brut.parentNode) contexte.brut.parentNode.removeChild(contexte.brut);
-      } catch (e) { /* nettoyage au mieux */ }
+      var c = contexte;
       contexte = null;
+      if (!c) return;
+      try {
+        if (c.renderer && typeof c.renderer.dispose === 'function') c.renderer.dispose();
+      } catch (e) { /* deja libere */ }
+      try {
+        if (c.renderer && typeof c.renderer.forceContextLoss === 'function') {
+          c.renderer.forceContextLoss();
+        }
+      } catch (e) { /* extension absente */ }
+      try { if (c.texture && typeof c.texture.dispose === 'function') c.texture.dispose(); } catch (e) { /* deja libere */ }
+      try { if (c.geometrie && typeof c.geometrie.dispose === 'function') c.geometrie.dispose(); } catch (e) { /* deja libere */ }
+      try { if (c.material && typeof c.material.dispose === 'function') c.material.dispose(); } catch (e) { /* deja libere */ }
+      try {
+        if (c.canvas && c.canvas.parentNode) c.canvas.parentNode.removeChild(c.canvas);
+      } catch (e) { /* deja retire */ }
     }
 
     function creerContexte() {
-      if (contexte) return contexte;
-      var trois = global.THREE;
+      if (contexte) {
+        if (contexte.largeur === config.width && contexte.hauteur === config.height) {
+          return contexte;
+        }
+        detruireContexte();
+      }
+
+      var trois = deps.THREE;
       if (!trois) throw new Error('three.js absent');
       if (typeof trois.CfxTexture !== 'function') throw new Error('THREE.CfxTexture absent');
-      if (!global.document || !global.document.body) throw new Error('DOM indisponible');
-      if (!ring) throw new Error('anneau indisponible');
+      var doc = deps.document;
+      if (!doc || typeof doc.createElement !== 'function') throw new Error('DOM indisponible');
 
-      var largeur = config.width;
-      var hauteur = config.height;
+      /* Canvas 2D de sortie : jamais attache au document. */
+      var canvas2d = doc.createElement('canvas');
+      canvas2d.width = config.width;
+      canvas2d.height = config.height;
+      var ctx2d = canvas2d.getContext('2d', { alpha: false });
+      if (!ctx2d) throw new Error('contexte 2D indisponible');
+
+      /* Canvas HUD transparent : jamais attache au document. */
+      var canvasHud = null;
+      var ctxHud = null;
+      if (incrustation.disponible()) {
+        canvasHud = doc.createElement('canvas');
+        canvasHud.width = config.width;
+        canvasHud.height = config.height;
+        ctxHud = canvasHud.getContext('2d');
+      }
 
       var texture = new trois.CfxTexture();
+      /* Une seule demande de mise a jour, a la creation. */
       texture.needsUpdate = true;
+
       var material = new trois.ShaderMaterial({
         uniforms: { tDiffuse: { value: texture } },
-        vertexShader: VERTEX_SHADER,
+        vertexShader: VERTEX_SHADER_DIRECT,
         fragmentShader: FRAGMENT_SHADER
       });
       var geometrie = new trois.PlaneBufferGeometry(2, 2);
       var scene = new trois.Scene();
       scene.add(new trois.Mesh(geometrie, material));
       var camera = new trois.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-      var cible = new trois.WebGLRenderTarget(largeur, hauteur, {
-        minFilter: trois.LinearFilter,
-        magFilter: trois.LinearFilter,
-        format: trois.RGBAFormat,
-        depthBuffer: false,
-        stencilBuffer: false
-      });
 
-      var renderer = new trois.WebGLRenderer({ antialias: false, alpha: false, preserveDrawingBuffer: false });
-      renderer.autoClear = false;
-      renderer.setSize(largeur, hauteur, false);
-      var brut = renderer.domElement;
-      brut.style.display = 'none';
-      brut.style.pointerEvents = 'none';
-      global.document.body.appendChild(brut);
-
-      var frameCanvas = global.document.createElement('canvas');
-      frameCanvas.width = largeur;
-      frameCanvas.height = hauteur;
-      var frameCtx = frameCanvas.getContext('2d', { alpha: false });
-      if (!frameCtx) throw new Error('contexte 2D indisponible');
-      var imageData = frameCtx.createImageData(largeur, hauteur);
-      var pixels = new Uint8Array(largeur * hauteur * 4);
+      var renderer = new trois.WebGLRenderer({ antialias: false, alpha: false });
+      renderer.setPixelRatio(1);
+      renderer.setSize(config.width, config.height, false);
+      var canvas = renderer.domElement;
+      if (canvas && canvas.style) {
+        canvas.style.display = 'none';
+        canvas.style.pointerEvents = 'none';
+      }
+      if (canvas && doc.body && typeof doc.body.appendChild === 'function') {
+        try { doc.body.appendChild(canvas); } catch (e) { /* body absent */ }
+      }
 
       contexte = {
         renderer: renderer,
         scene: scene,
         camera: camera,
-        cible: cible,
         texture: texture,
         material: material,
         geometrie: geometrie,
-        brut: brut,
-        frameCanvas: frameCanvas,
-        frameCtx: frameCtx,
-        imageData: imageData,
-        pixels: pixels,
-        largeur: largeur,
-        hauteur: hauteur
+        canvas: canvas,
+        canvas2d: canvas2d,
+        ctx2d: ctx2d,
+        canvasHud: canvasHud,
+        ctxHud: ctxHud,
+        largeur: config.width,
+        hauteur: config.height
       };
       return contexte;
     }
 
-    /* Une frame : rendu dans la cible WebGL, lecture des pixels, canvas 2D. */
-    function dessinerFrame() {
-      var c = contexte;
-      if (!c) return null;
-      c.renderer.clear();
-      c.renderer.render(c.scene, c.camera, c.cible, true);
-      c.renderer.readRenderTargetPixels(c.cible, 0, 0, c.largeur, c.hauteur, c.pixels);
-
-      var donnees = c.imageData.data;
-      var pixels = c.pixels;
-      for (var i = 0; i < pixels.length; i += 4) {
-        donnees[i] = pixels[i];
-        donnees[i + 1] = pixels[i + 1];
-        donnees[i + 2] = pixels[i + 2];
-        donnees[i + 3] = 255;
-      }
-      c.frameCtx.putImageData(c.imageData, 0, 0);
-      return c.frameCanvas;
-    }
-
-    /* --- Encodage WebCodecs ----------------------------------------------- */
-
-    function configVideo() {
-      return {
-        codec: 'vp8',
-        width: config.width,
-        height: config.height,
-        framerate: config.fps,
-        bitrate: config.bitrate
-      };
-    }
+    /* --- Une image --------------------------------------------------------- */
 
     function recevoirChunk(chunk, gen) {
-      if (gen !== generation || !ring) return;
+      if (gen !== generationAnneau || !ring || !chunk) return;
       try {
-        var donnees = new Uint8Array(chunk.byteLength);
+        var taille = Number(chunk.byteLength);
+        if (!isFinite(taille) || taille <= 0) return;
+        var donnees = new Uint8Array(taille);
         chunk.copyTo(donnees);
+        var ts = Math.round(Number(chunk.timestamp));
+        if (!isFinite(ts)) return;
         ring.push({
-          timestampUs: origineUs + Math.round(Number(chunk.timestamp) || 0),
+          timestampUs: ts,
           keyFrame: chunk.type === 'key',
           data: donnees
         });
       } catch (e) {
-        signaler('chunk encode illisible : ' + raisonDe(e), false);
+        signaler('chunk encode illisible : ' + raisonDe(e));
       }
     }
 
-    function demarrerWebCodecs() {
-      if (typeof global.VideoEncoder !== 'function' || typeof global.VideoFrame !== 'function') {
-        return Promise.resolve(false);
-      }
-      var cfg = configVideo();
-      var verification;
-      if (typeof global.VideoEncoder.isConfigSupported === 'function') {
-        verification = global.VideoEncoder.isConfigSupported(cfg).then(function (resultat) {
-          return !!(resultat && resultat.supported);
-        }, function () {
-          return false;
-        });
-      } else {
-        verification = Promise.resolve(true);
-      }
-      return verification.then(function (possible) {
-        if (!possible) return false;
-        var gen = generation;
-        try {
-          encodeur = new global.VideoEncoder({
-            output: function (chunk) { recevoirChunk(chunk, gen); },
-            error: function (erreur) {
-              signaler('encodeur video : ' + raisonDe(erreur), true);
-            }
-          });
-          encodeur.configure(cfg);
-        } catch (e) {
-          encodeur = null;
-          return false;
-        }
-        return true;
-      });
-    }
+    function produireImage(tMs) {
+      var c = contexte;
+      if (!c || !encodeur) return;
 
-    function encoderFrame(canvas) {
-      if (!encodeur) return;
-      if (typeof encodeur.state === 'string' && encodeur.state !== 'configured') return;
-      if (typeof encodeur.encodeQueueSize === 'number' && encodeur.encodeQueueSize > config.fps * 4) {
-        return; /* l encodeur ne suit pas : on saute une frame plutot que de la perdre en file */
-      }
-      var relatif = maintenantUs() - origineUs;
-      var ts = relatif > dernierTs ? relatif : dernierTs + 1;
-      dernierTs = ts;
-      var cle = numeroFrame % config.fps === 0; /* keyframe chaque seconde */
+      /* Rendu WebGL puis copie vers le canvas 2D, dans la meme tache. */
+      c.renderer.render(c.scene, c.camera);
+      c.ctx2d.drawImage(c.canvas, 0, 0);
+
+      incrustation.composer(c, tMs, tMs - instantStart, compteurImages);
+
+      /* Horodatage absolu en microsecondes, strictement croissant. */
+      var ts = Math.round(Number(tMs) * 1000);
+      if (!isFinite(ts) || ts <= dernierTimestampUs) ts = dernierTimestampUs + 1;
+      dernierTimestampUs = ts;
+
+      var index = compteurImages;
+      var cle = index % config.fps === 0; /* premiere image puis une par seconde */
       var image = null;
       try {
-        image = new global.VideoFrame(canvas, { timestamp: ts });
+        image = new deps.VideoFrame(c.canvas2d, { timestamp: ts });
         encodeur.encode(image, { keyFrame: cle });
-        numeroFrame += 1;
-      } catch (e) {
-        signaler('encodage impossible : ' + raisonDe(e), true);
+        compteurImages += 1;
+        mesures.encodees += 1;
       } finally {
         if (image && typeof image.close === 'function') image.close();
       }
+
+      if (ring) ring.prune(ts, config.ringMs * 1000);
     }
 
-    /* --- Repli MediaRecorder ---------------------------------------------- */
+    /* --- Boucle ------------------------------------------------------------ */
 
-    function choisirType() {
-      if (typeof global.MediaRecorder !== 'function') return '';
-      if (typeof global.MediaRecorder.isTypeSupported !== 'function') return 'video/webm';
-      for (var i = 0; i < MIME_WEBM.length; i += 1) {
-        if (global.MediaRecorder.isTypeSupported(MIME_WEBM[i])) return MIME_WEBM[i];
-      }
-      return '';
-    }
-
-    function publierSegment(morceaux, debutUs) {
-      if (!ring || !morceaux || morceaux.length === 0) return Promise.resolve();
-      var total = 0;
-      for (var i = 0; i < morceaux.length; i += 1) total += morceaux[i].size || 0;
-      if (total <= 0) return Promise.resolve();
-      var tampon = new Uint8Array(total);
-      var position = 0;
-      var chaine = Promise.resolve();
-      morceaux.forEach(function (blob) {
-        chaine = chaine.then(function () {
-          return blob.arrayBuffer().then(function (donnees) {
-            var octets = new Uint8Array(donnees);
-            tampon.set(octets, position);
-            position += octets.length;
-          });
-        });
-      });
-      return chaine.then(function () {
-        ring.push({ timestampUs: debutUs, keyFrame: true, data: tampon });
-      });
-    }
-
-    function ouvrirSegment() {
-      if (!vivant || !flux) return;
-      var type = choisirType();
-      if (!type) {
-        signaler('MediaRecorder indisponible', true);
-        return;
-      }
-      var enregistreur;
-      var morceaux = [];
-      try {
-        enregistreur = new global.MediaRecorder(flux, {
-          mimeType: type,
-          videoBitsPerSecond: config.bitrate
-        });
-      } catch (e) {
-        signaler('MediaRecorder indisponible : ' + raisonDe(e), true);
-        return;
-      }
-      rec = enregistreur;
-      recDebutUs = maintenantUs();
-      segmentPromesse = new Promise(function (resolve) { resoudreSegment = resolve; });
-      enregistreur.ondataavailable = function (evenement) {
-        if (evenement && evenement.data && evenement.data.size > 0) morceaux.push(evenement.data);
-      };
-      enregistreur.onerror = function (evenement) {
-        signaler('MediaRecorder : ' + raisonDe(evenement && evenement.error ? evenement.error : evenement), true);
-      };
-      enregistreur.onstop = function () {
-        var debut = recDebutUs;
-        var resolve = resoudreSegment;
-        resoudreSegment = null;
-        if (rec === enregistreur) rec = null;
-        publierSegment(morceaux, debut).then(function () {
-          if (resolve) resolve();
-        }, function () {
-          if (resolve) resolve();
-        });
-      };
-      try {
-        enregistreur.start();
-      } catch (e) {
-        signaler('demarrage de l enregistreur impossible : ' + raisonDe(e), true);
-      }
-    }
-
-    function fermerSegment() {
-      var enregistreur = rec;
-      if (!enregistreur) return segmentPromesse || Promise.resolve();
-      rec = null;
-      var attente = segmentPromesse || Promise.resolve();
-      try {
-        if (enregistreur.state !== 'inactive') enregistreur.stop();
-      } catch (e) { /* deja arrete */ }
-      return attente;
-    }
-
-    function planifierRotation() {
+    function boucle() {
+      rafId = null;
       if (!vivant) return;
-      if (rotation) global.clearTimeout(rotation);
-      rotation = global.setTimeout(function () {
-        rotation = null;
-        if (!vivant) return;
-        fermerSegment().then(function () {
-          if (!vivant) return;
-          ouvrirSegment();
-          planifierRotation();
-        });
-      }, config.segmentMs);
-    }
-
-    function demarrerMediaRecorder() {
-      if (!choisirType()) return false;
-      var c = creerContexte();
-      if (typeof c.frameCanvas.captureStream !== 'function') return false;
       try {
-        flux = c.frameCanvas.captureStream(config.fps);
+        var tMs = maintenantMs();
+        if (cadence && cadence.prendre(tMs)) {
+          mesures.dues += 1;
+          var file = encodeur ? Number(encodeur.encodeQueueSize) || 0 : 0;
+          if (file > 8) {
+            mesures.sautees += 1; /* encodeur sature : ni rendu ni VideoFrame */
+          } else {
+            produireImage(tMs);
+          }
+        }
+        if (cadence) {
+          var delta = cadence.perdues - dernieresPerdues;
+          if (delta > 0) mesures.perdues += delta;
+          dernieresPerdues = cadence.perdues;
+        }
       } catch (e) {
-        flux = null;
-        return false;
+        signaler('capture : ' + raisonDe(e));
+        return;
       }
-      if (!flux || typeof flux.getVideoTracks !== 'function' || flux.getVideoTracks().length === 0) {
-        libererFlux();
-        return false;
-      }
-      ouvrirSegment();
-      planifierRotation();
-      return true;
+      if (vivant) rafId = (0, deps.requestAnimationFrame)(boucle);
     }
 
-    /* --- Boucle de capture ------------------------------------------------- */
+    /* --- Start ------------------------------------------------------------- */
 
-    function tic() {
-      if (!vivant || !contexte) return;
-      try {
-        var canvas = dessinerFrame();
-        if (!canvas) return;
-        if (ring) ring.prune(maintenantUs(), config.ringMs * 1000);
-        if (mode === 'webcodecs') encoderFrame(canvas);
-      } catch (e) {
-        signaler('capture : ' + raisonDe(e), true);
+    /* Premiere dependance absente, ou null si la capture peut demarrer. */
+    function dependanceManquante() {
+      if (!ring) return 'anneau indisponible';
+      if (typeof deps.VideoEncoder !== 'function' || typeof deps.VideoFrame !== 'function') {
+        return 'encodeur WebCodecs indisponible';
       }
+      if (!deps.THREE) return 'three.js absent';
+      if (!deps.document || typeof deps.document.createElement !== 'function') return 'DOM indisponible';
+      if (typeof deps.requestAnimationFrame !== 'function' ||
+          typeof deps.cancelAnimationFrame !== 'function') return 'boucle d animation indisponible';
+      if (!deps.Cadence || typeof deps.Cadence.creer !== 'function') return 'module Cadence indisponible';
+      return null;
     }
-
-    function demarrerBoucle() {
-      /* ne touche pas a la rotation des segments, armee par demarrerMediaRecorder */
-      if (boucle) { global.clearInterval(boucle); boucle = null; }
-      var periode = Math.max(1, Math.round(1000 / config.fps));
-      boucle = global.setInterval(tic, periode);
-      tic();
-    }
-
-    /* --- Interface publique ------------------------------------------------ */
 
     function demarrer() {
-      var attente = vivant ? arreter() : Promise.resolve(true);
-      return attente.then(function () {
-        generation += 1;
+      generation += 1;
+      var jeton = generation;
+
+      var attente = (vivant || encodeur) ? arreterInterne() : Promise.resolve(true);
+      var chaine = attente.then(function () {
+        if (jeton !== generation) return false;
+
         erreurSignalee = false;
+        incrustation.reinitialiser();
+        mesures = { dues: 0, encodees: 0, sautees: 0, perdues: 0 };
+        dernieresPerdues = 0;
+        compteurImages = 0;
+        dernierTimestampUs = -1;
         mode = 'none';
-        numeroFrame = 0;
-        dernierTs = -1;
-        if (ring) ring.clear(); /* 'start' vide l anneau */
-        try {
-          creerContexte();
-        } catch (e) {
-          signaler('capture indisponible : ' + raisonDe(e), true);
+        if (ring) {
+          ring.clear();
+          generationAnneau += 1;
+        }
+
+        var manque = dependanceManquante();
+        if (manque) {
+          signaler(manque);
           return false;
         }
-        origineUs = maintenantUs();
-        vivant = true;
-        return demarrerWebCodecs().then(function (choisi) {
-          if (!vivant) return false;
-          if (choisi) {
-            mode = 'webcodecs';
-          } else if (demarrerMediaRecorder()) {
-            mode = 'mediarecorder';
-          } else {
-            signaler('aucun encodeur video disponible', true);
+
+        var cfg = {
+          codec: 'vp8',
+          width: config.width,
+          height: config.height,
+          framerate: config.fps,
+          bitrate: config.bitrate,
+          latencyMode: 'realtime'
+        };
+
+        var verification;
+        if (typeof deps.VideoEncoder.isConfigSupported === 'function') {
+          try {
+            verification = Promise.resolve(deps.VideoEncoder.isConfigSupported(cfg)).then(
+              function (resultat) { return !!(resultat && resultat.supported); },
+              function () { return false; }
+            );
+          } catch (e) {
+            verification = Promise.resolve(false);
+          }
+        } else {
+          verification = Promise.resolve(true);
+        }
+
+        return verification.then(function (possible) {
+          if (jeton !== generation) return false;
+          if (!possible) {
+            signaler('configuration video non supportee');
             return false;
           }
-          demarrerBoucle();
+
+          var genAnneau = generationAnneau;
+          try {
+            creerContexte();
+          } catch (e) {
+            signaler('capture indisponible : ' + raisonDe(e));
+            return false;
+          }
+
+          var enc;
+          try {
+            enc = new deps.VideoEncoder({
+              output: function (chunk) { recevoirChunk(chunk, genAnneau); },
+              error: function (erreur) {
+                /* Un ancien encodeur en fin de vie n arrete pas le nouveau. */
+                if (encodeur !== null && encodeur !== enc) return;
+                if (genAnneau !== generationAnneau) return;
+                signaler('encodeur video : ' + raisonDe(erreur));
+              }
+            });
+            enc.configure(cfg);
+          } catch (e) {
+            try { if (enc && enc.state !== 'closed') enc.close(); } catch (e2) { /* deja ferme */ }
+            encodeur = null;
+            signaler('encodeur video : ' + raisonDe(e));
+            return false;
+          }
+
+          encodeur = enc;
+          instantStart = maintenantMs();
+          try {
+            cadence = deps.Cadence.creer(config.fps, instantStart);
+            vivant = true;
+            mode = 'webcodecs';
+            rafId = (0, deps.requestAnimationFrame)(boucle);
+          } catch (e) {
+            mode = 'none';
+            signaler('demarrage impossible : ' + raisonDe(e));
+            return false;
+          }
           return true;
         });
       });
+
+      /* start ne rejette jamais : toute exception devient un echec signale. */
+      return chaine.catch(function (erreur) {
+        mode = 'none';
+        signaler('demarrage impossible : ' + raisonDe(erreur));
+        return false;
+      });
     }
 
-    /* 'stop' arrete l encodage mais garde l anneau : le tueur peut mourir juste apres. */
+    /* --- Stop / dispose ---------------------------------------------------- */
+
     function arreter() {
-      var etaitVivant = vivant;
-      vivant = false;
-      arreterBoucle();
-      var attente = Promise.resolve();
-      if (encodeur) {
-        var enc = encodeur;
-        encodeur = null;
-        attente = new Promise(function (resolve) {
-          var fini = false;
-          var terminer = function () {
-            if (fini) return;
-            fini = true;
-            try { enc.close(); } catch (e) { /* deja ferme */ }
-            resolve();
-          };
-          if (!etaitVivant) { terminer(); return; }
-          try {
-            Promise.resolve(enc.flush()).then(terminer, terminer);
-          } catch (e) {
-            terminer();
-          }
-        });
-      }
-      if (mode === 'mediarecorder') {
-        attente = attente.then(function () { return fermerSegment(); });
-      }
+      generation += 1; /* annule aussi un start en attente de configuration */
+      return arreterInterne();
+    }
+
+    function dispose() {
+      generation += 1;
+      var attente = (vivant || encodeur) ? arreterInterne() : Promise.resolve(true);
       return attente.then(function () {
-        libererFlux();
+        detruireContexte();
+        incrustation.oublier();
+        cadence = null;
+        if (ring) {
+          ring.clear();
+          generationAnneau += 1;
+        }
+        mode = 'none';
         return true;
       });
     }
+
+    /* --- Clip -------------------------------------------------------------- */
 
     function clip(durationMs) {
       var duree = Math.round(Number(durationMs));
       if (!isFinite(duree) || duree <= 0) duree = 8000;
       var dureeUs = duree * 1000;
+
       if (!ring) return Promise.resolve({ ok: false, reason: 'anneau indisponible' });
       if (mode === 'none') return Promise.resolve({ ok: false, reason: 'aucun encodeur actif' });
 
-      if (mode === 'webcodecs') {
-        var attente = Promise.resolve();
-        if (encodeur) {
-          attente = Promise.resolve(encodeur.flush()).then(function () { return null; }, function () {
-            return null; /* chunk perdu, l anneau suffit */
-          });
+      var attente;
+      if (encodeur) {
+        try {
+          attente = Promise.resolve(encodeur.flush()).then(
+            function () { return null; },
+            function () { return null; }
+          );
+        } catch (e) {
+          attente = Promise.resolve(null); /* chunk perdu, l anneau suffit */
         }
-        return attente.then(function () {
-          var morceaux = ring.select(maintenantUs(), dureeUs, config.ringMs * 1000);
-          if (!morceaux.length) return { ok: false, reason: 'anneau vide' };
+      } else {
+        attente = Promise.resolve(null);
+      }
+
+      return attente.then(function () {
+        try {
+          var maintenantUs = Math.round(maintenantMs() * 1000);
+          var morceaux = ring.select(maintenantUs, dureeUs, config.ringMs * 1000);
+          if (!morceaux || morceaux.length === 0) {
+            return { ok: false, reason: 'anneau vide' };
+          }
           var webm = global.GFKillcamWebm;
           if (!webm || typeof webm.buildWebm !== 'function') {
             return { ok: false, reason: 'muxeur webm absent' };
@@ -534,49 +529,45 @@
             return { ok: false, reason: 'clip trop volumineux' };
           }
           return { ok: true, segments: [base64] };
-        });
-      }
-
-      /* Repli : fermer le segment courant pour inclure les dernieres secondes. */
-      return fermerSegment().then(function () {
-        var morceaux = ring.select(maintenantUs(), dureeUs, config.ringMs * 1000);
-        var gardes = morceaux.slice(-SEGMENTS_MAX);
-        if (vivant) {
-          ouvrirSegment();
-          planifierRotation();
-        }
-        if (!gardes.length) return { ok: false, reason: 'anneau vide' };
-        try {
-          return {
-            ok: true,
-            segments: gardes.map(function (morceau) { return bytesToBase64(morceau.data); })
-          };
         } catch (e) {
-          return { ok: false, reason: 'encodage base64 impossible : ' + raisonDe(e) };
+          return { ok: false, reason: 'clip impossible : ' + raisonDe(e) };
         }
       });
     }
+
+    /* --- Configuration ----------------------------------------------------- */
 
     function setConfig(brut) {
-      var tailleAvant = config.width + 'x' + config.height;
-      config = normaliserConfig(brut);
-      var tailleApres = config.width + 'x' + config.height;
-      if (contexte && tailleAvant !== tailleApres) {
-        detruireContexte();
-        if (vivant) demarrer();
-      }
+      var avant = config;
+      var nouveau = normaliserConfig(brut);
+      var redemarrer = vivant && (
+        nouveau.width !== avant.width ||
+        nouveau.height !== avant.height ||
+        nouveau.fps !== avant.fps ||
+        nouveau.bitrate !== avant.bitrate
+      );
+      config = nouveau;
+      if (redemarrer) return demarrer();
+      return Promise.resolve(false);
     }
 
-    function dispose() {
-      var attente = vivant ? arreter() : Promise.resolve(true);
-      return attente.then(function () {
-        detruireContexte();
-        libererFlux();
-        if (ring) ring.clear();
-        mode = 'none';
-        return true;
-      });
+    /* --- Mesures ----------------------------------------------------------- */
+
+    function prendreMesures() {
+      var copie = {
+        dues: mesures.dues,
+        encodees: mesures.encodees,
+        sautees: mesures.sautees,
+        perdues: mesures.perdues
+      };
+      mesures.dues = 0;
+      mesures.encodees = 0;
+      mesures.sautees = 0;
+      mesures.perdues = 0;
+      return copie;
     }
+
+    /* --- Interface publique ------------------------------------------------ */
 
     return {
       setConfig: setConfig,
@@ -585,6 +576,11 @@
       clip: clip,
       mode: function () { return mode; },
       ringSize: function () { return ring ? ring.size() : 0; },
+      hud: incrustation.hud,
+      hudEtat: incrustation.hudEtat,
+      horloge: incrustation.horloge,
+      identite: incrustation.identite,
+      mesures: prendreMesures,
       dispose: dispose
     };
   }
@@ -595,6 +591,6 @@
     bytesToBase64: bytesToBase64
   };
 
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.GFKillcamCapture = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof globalThis !== 'undefined' ? globalThis : this);

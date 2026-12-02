@@ -14,6 +14,12 @@ local Restants = {}
 local EnAttente = {}
 -- Compteur des tickets : garantit l'unicite meme si math.random se repete.
 local compteurTicket = 0
+-- Heure serveur (UTC) estimee : base + GetGameTimer(). Fixee une fois au
+-- chargement pour ne pas suivre les changements de l'horloge systeme.
+local base = os.time() * 1000 - GetGameTimer()
+-- Derniere reponse d'heure par joueur (horloge serveur), pour le rate-limit.
+local DerniereHeure = {}
+local HEURE_INTERVALLE = 5000
 
 -- ---------------------------------------------------------------- Utilitaires
 
@@ -92,6 +98,25 @@ local function segmentsValides(segments)
 
     return total <= Config.Video.MaxClipChars
 end
+
+-- ------------------------------------------------------------------- Heure
+
+-- Heure du serveur pour l'horloge incrustee dans la video. Une reponse par
+-- joueur toutes les 5 s ; un refus ne repousse pas l'echeance.
+RegisterNetEvent('gf_killcam:heure', function()
+    if Config.Video.Enabled ~= true then return end
+
+    local src = source
+    if type(src) ~= 'number' or src <= 0 then return end
+    if GetPlayerName(src) == nil then return end
+
+    local maintenant = GetGameTimer()
+    local precedent = DerniereHeure[src]
+    if precedent and maintenant - precedent < HEURE_INTERVALLE then return end
+
+    DerniereHeure[src] = maintenant
+    TriggerClientEvent('gf_killcam:heure', src, base + maintenant)
+end)
 
 -- ---------------------------------------------------------------- Réception
 
@@ -284,6 +309,7 @@ AddEventHandler('playerDropped', function()
     Tampons[src] = nil
     DernierLot[src] = nil
     Restants[src] = nil
+    DerniereHeure[src] = nil
 
     -- Une attente de clip video dont le tueur part ne peut plus aboutir : la
     -- victime recoit tout de suite le repli de donnees, sans attendre
