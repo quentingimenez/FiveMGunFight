@@ -95,6 +95,7 @@
     build();
     if (view === 'inventory' && lockerTab(invTab) && name !== 'inventory') Lobby.send('hubLockerClosed');
     view = name;
+    document.body.setAttribute('data-hub', name); // onglet du haut surligné (finitions.css)
     titleNode.textContent = TITLES[name] || extraViews[name].title;
     root.classList.remove('hidden');
     if (name === 'inventory') showInventory(invTab);
@@ -115,6 +116,7 @@
     root.classList.add('hidden');
     if (view === 'inventory' && lockerTab(invTab)) Lobby.send('hubLockerClosed');
     view = null;
+    document.body.removeAttribute('data-hub');
   }
 
   function setTabs(list, active, onPick) {
@@ -146,11 +148,16 @@
       else body.appendChild(empty('Chargement de tes voitures…'));
       Lobby.send('hubLocker');
     } else {
-      body.appendChild(el('p', 'hub-text', 'Modifie le visage, la coiffure, la tenue et les accessoires de ton personnage.'));
-      body.appendChild(button('btn primary', 'MODIFIER MON PERSONNAGE', function () {
+      var perso = el('div', 'hub-perso');
+      var texte = el('div');
+      texte.appendChild(el('h3', 'hub-perso-title', 'Ton personnage'));
+      texte.appendChild(el('p', 'hub-text', 'Modifie le visage, la coiffure, la tenue et les accessoires de ton personnage.'));
+      perso.appendChild(texte);
+      perso.appendChild(button('btn primary', 'MODIFIER MON PERSONNAGE', function () {
         closeHub();
         if (window.Creator && typeof window.Creator.openEdit === 'function') window.Creator.openEdit();
       }));
+      body.appendChild(perso);
     }
   }
 
@@ -169,7 +176,9 @@
   }
 
   function weaponCard(group, weapon, slots) {
-    var card = el('div', 'hub-card');
+    var slot = slots[1] === weapon.id ? 1 : slots[2] === weapon.id ? 2 : 0;
+    var card = el('div', 'hub-card' + (slot ? ' is-equipped' : ''));
+    if (slot) card.appendChild(el('span', 'hub-card-slot', 'ARME ' + slot));
     if (photos[weapon.name]) {
       var img = el('img', 'hub-photo');
       img.src = photos[weapon.name];
@@ -310,7 +319,8 @@
 
   // Onglet VOITURES : voitures du garage (gagnées en caisse ou données par un admin).
   function vehicleCard(car) {
-    var card = el('div', 'hub-card hub-car rarity-' + (RARITY[car.rarete] ? car.rarete : 'rare'));
+    var card = el('div', 'hub-card hub-car rarity-' + (RARITY[car.rarete] ? car.rarete : 'rare') + (car.equipped ? ' is-equipped' : ''));
+    if (car.equipped) card.appendChild(el('span', 'hub-card-slot', 'ÉQUIPÉE'));
     if (vehiclePhotos[car.model]) {
       var img = el('img', 'hub-photo');
       img.src = vehiclePhotos[car.model];
@@ -400,10 +410,28 @@
     body.replaceChildren();
     var me = payload && payload.me;
     if (me && me.rank) {
-      body.appendChild(el('p', 'hub-text', 'Ton rang : ' + me.rank + ' — ' + me.attackWins + ' victoire(s) en attaque de zone'));
+      var bandeau = el('div', 'hub-me');
+      bandeau.appendChild(el('span', 'hub-me-rank', '#' + me.rank));
+      var texte = el('span', 'hub-me-text');
+      texte.appendChild(el('small', null, 'Ton rang'));
+      texte.appendChild(document.createTextNode(me.attackWins + (me.attackWins > 1 ? ' victoires' : ' victoire') + ' en attaque de zone'));
+      bandeau.appendChild(texte);
+      body.appendChild(bandeau);
     }
     var top = Array.isArray(payload && payload.top) ? payload.top : [];
     if (!top.length) { body.appendChild(empty('Aucune partie jouée pour l’instant.')); return; }
+    var podium = el('div', 'hub-podium');
+    top.slice(0, 3).forEach(function (row) {
+      var carte = el('div', 'hub-podium-card is-' + row.rank);
+      carte.appendChild(el('span', 'hub-podium-rank', String(row.rank)));
+      carte.appendChild(el('span', 'hub-podium-name', row.name));
+      var wins = el('span', 'hub-podium-wins');
+      wins.appendChild(el('strong', null, String(row.attackWins)));
+      wins.appendChild(document.createTextNode(' victoires en attaque'));
+      carte.appendChild(wins);
+      podium.appendChild(carte);
+    });
+    body.appendChild(podium);
     var table = el('table', 'hub-table');
     var head = el('tr');
     ['#', 'JOUEUR', 'VICTOIRES ATTAQUE', 'VICTOIRES', 'KILLS'].forEach(function (t) { head.appendChild(el('th', '', t)); });
@@ -412,7 +440,8 @@
     table.appendChild(thead);
     var tbody = el('tbody');
     top.forEach(function (row) {
-      var tr = el('tr', row.rank <= 3 ? 'hub-podium hub-podium-' + row.rank : '');
+      var classes = (row.rank <= 3 ? 'hub-podium-' + row.rank : '') + (me && me.rank === row.rank ? ' is-me' : '');
+      var tr = el('tr', classes.trim());
       [row.rank, row.name, row.attackWins, row.wins, row.kills].forEach(function (v) { tr.appendChild(el('td', '', String(v))); });
       tbody.appendChild(tr);
     });

@@ -1614,7 +1614,7 @@
 
     var brand = el('div', 'creator-brand');
     brand.appendChild(icon('logo', 'creator-brand-icon'));
-    brand.appendChild(el('span', 'creator-brand-text', 'GUNFIGHT'));
+    brand.appendChild(el('span', 'creator-brand-text', 'SOLPVP'));
     brand.appendChild(el('span', 'creator-brand-tag', 'ATELIER'));
     panel.appendChild(brand);
 

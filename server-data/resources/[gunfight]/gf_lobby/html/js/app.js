@@ -281,7 +281,7 @@
     host.appendChild(stats);
 
     var foot = el('div', 'profile-foot');
-    foot.appendChild(el('span', 'profile-foot-label', 'GUNFIGHT'));
+    foot.appendChild(el('span', 'profile-foot-label', 'SOLPVP'));
     foot.appendChild(el('span', 'profile-foot-tag', 'LOBBY'));
     host.appendChild(foot);
   }
@@ -380,10 +380,15 @@
 
   function boot() {
     ready = true;
-    var brandMark = $('#brand-mark');
-    if (brandMark) brandMark.appendChild(icon('logo'));
-    var bootMark = $('#boot-mark');
-    if (bootMark) bootMark.appendChild(icon('logo'));
+    // Logo du serveur (img/sol-logo.png, fond transparent) en haut à gauche et
+    // sur l'écran de chargement.
+    [$('#brand-mark'), $('#boot-mark')].forEach(function (mark) {
+      if (!mark) return;
+      var logo = el('img', 'sol-logo');
+      logo.src = 'img/sol-logo.png';
+      logo.alt = 'SOL';
+      mark.appendChild(logo);
+    });
 
     var retry = $('#boot-retry');
     if (retry) {
