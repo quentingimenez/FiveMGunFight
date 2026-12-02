@@ -32,6 +32,8 @@ globals = {
   "GFDiscordAcces",
   -- Module partagé de suivi des échantillons de la killcam (gf_killcam).
   "GFKillcamTrack",
+  -- Dégâts de chute coupés (gf_core/chute.lua).
+  "GFChute",
   -- Choix de la voiture des modes (gf_core/vehicule_mode.lua).
   "GFVehiculeMode",
   -- Liste des photos livrées avec gf_thumbs (index.lua).
