@@ -1,6 +1,7 @@
 {
   "ressource": "gf_ui",
   "exports": [
+    "GetHudState",
     "GetLayers",
     "PopLayer",
     "PushLayer"

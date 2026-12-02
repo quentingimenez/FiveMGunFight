@@ -315,6 +315,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - RemainingMs
 - Exports consommés
   - gf_core:GetMode
+  - gf_ui:GetHudState
   - gf_ui:PopLayer
   - gf_ui:PushLayer
 - Événements émis
@@ -322,6 +323,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Événements écoutés
   - gf:modeLeft
   - gf:playerKilled
+  - gf_ui:hudMessage
 - State bags écrits
   - Aucun.
 - State bags lus
@@ -602,6 +604,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 ## gf_ui
 
 - Exports fournis
+  - GetHudState
   - GetLayers
   - PopLayer
   - PushLayer

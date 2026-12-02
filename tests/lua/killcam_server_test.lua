@@ -118,8 +118,8 @@ check(type(Config.Video) == 'table' and Config.Video.Enabled == false,
     'config : bloc Video present et desactive au chargement')
 check(Config.Video.Width == 854 and Config.Video.Height == 480,
     'config : capture 854x480 (480p minimum)')
-check(Config.Video.RingMs == 30000 and Config.Video.Fps == 24,
-    'config : anneau de 30 s a 24 i/s')
+check(Config.Video.RingMs == 30000 and Config.Video.Fps == 30,
+    'config : anneau de 30 s a 30 i/s')
 check(Config.Video.EndMarginMs == 3000 and Config.Video.MaxClipChars == 4 * 1024 * 1024,
     'config : marge de fin et plafond total du clip')
 

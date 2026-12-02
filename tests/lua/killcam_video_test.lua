@@ -22,6 +22,8 @@ local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
 local PREFIXE = 'GkXf'
 -- Taille d'un segment encore prevu par le contrat, en caracteres.
 local SEGMENT_MAX = 4 * 1024 * 1024
+-- Base de l'heure serveur dans les tests : os.time() y est fige a 1700000000.
+local BASE_HEURE = 1700000000 * 1000
 
 -- ------------------------------------------------------------------- Helpers
 
@@ -59,6 +61,8 @@ local function serveur()
     local sb = F.sandbox({
         resource = 'gf_killcam',
         globals = {
+            -- Horloge systeme figee : la base de l'heure serveur est deterministe.
+            os = { time = function() return 1700000000 end },
             GetPlayerName = function(id) return noms[id] end,
             GetPlayers = function()
                 local liste = {}
@@ -126,6 +130,13 @@ end
 local function rendre(sb, ticket, segments, src)
     sb.env.source = src or 2
     sb.events['gf_killcam:clip'][1](ticket, segments)
+    sb.env.source = 1
+end
+
+-- Emet une demande d'heure pour le joueur src (source remise a 1 ensuite).
+local function demanderHeure(sb, src)
+    sb.env.source = src
+    sb.events['gf_killcam:heure'][1]()
     sb.env.source = 1
 end
 
@@ -326,6 +337,51 @@ T.equal(sb.provided.RemainingMs(1), 8000,
 T.equal(#sb.timeouts, 0,
     'cas 11 : aucun timeout arme quand la video est desactivee')
 
+-- ------------------------------------------------ Serveur : heure du serveur
+
+-- Cas 11 bis : base = os.time() * 1000 - GetGameTimer() au chargement.
+sb = serveur()
+sb:advance(1234)
+T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
+    'cas 11 bis : aucune reponse sans demande')
+demanderHeure(sb, 1)
+local heures = evenements(sb, 'gf_killcam:heure')
+T.equal(#heures, 1, 'cas 11 bis : une reponse a la demande')
+T.equal(heures[1].cible, 1, 'cas 11 bis : reponse au seul demandeur')
+T.equal(heures[1].args[1], BASE_HEURE + 1234,
+    'cas 11 bis : heure = base + GetGameTimer')
+
+-- Cas 11 ter : une reponse par joueur toutes les 5000 ms, et un refus ne
+-- repousse pas l'echeance (4999 ms refuse, 5000 ms accepte).
+sb:advance(4999)
+demanderHeure(sb, 1)
+T.equal(#evenements(sb, 'gf_killcam:heure'), 1,
+    'cas 11 ter : demande a 4999 ms refusee')
+sb:advance(1)
+demanderHeure(sb, 1)
+heures = evenements(sb, 'gf_killcam:heure')
+T.equal(#heures, 2, 'cas 11 ter : demande a 5000 ms acceptee')
+T.equal(heures[2].args[1], BASE_HEURE + 6234,
+    'cas 11 ter : heure de la seconde reponse')
+
+-- Cas 11 quater : sources invalides, sans nom de joueur, sans reponse.
+sb = serveur()
+demanderHeure(sb, 0)
+demanderHeure(sb, -1)
+demanderHeure(sb, '1')
+sb.noms[3] = nil
+demanderHeure(sb, 3)
+T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
+    'cas 11 quater : sources invalides ignorees')
+
+-- Cas 11 quinquies : video desactivee, le serveur ne repond pas.
+sb = serveur()
+sb.env.Config.Video.Enabled = false
+demanderHeure(sb, 1)
+T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
+    'cas 11 quinquies : aucune reponse quand la video est coupee')
+sb.env.Config.Video.Enabled = true
+
 -- ---------------------------------------------------------------- Client
 
 -- Faux client : etat d'enregistrement pilotable (mode, vie) et traces NUI.
@@ -333,22 +389,30 @@ local function client()
     local etat = { mort = false }
     local latents = {}
     local calques = {}
+    local etatHud = {
+        hud = { title = 'HUD sentinelle' },
+        vitals = { health = 100, armour = 0 },
+    }
 
     local sb = F.sandbox({
         resource = 'gf_killcam',
         globals = {
             joaat = function() return 1 end,
             LocalPlayer = { state = { gf_mode = 'attack' } },
+            PlayerId = function() return 1 end,
+            GetPlayerName = function(id) return id == 1 and 'Tueur' or ('Joueur' .. id) end,
+            GetPlayerServerId = function(id) return id == 1 and 7 or id end,
             PlayerPedId = function() return 1 end,
             IsEntityDead = function() return etat.mort end,
             TriggerLatentServerEvent = function(nom, bps, ...)
                 latents[#latents + 1] = { nom = nom, bps = bps, args = { ... } }
             end,
-            -- Pile de calques gf_ui : la killcam doit pousser puis retirer le sien.
+            -- Pile de calques gf_ui et etat du HUD partage avec la capture.
             exports = {
                 gf_ui = {
                     PushLayer = function(_, nom) calques[#calques + 1] = 'push:' .. nom end,
                     PopLayer = function(_, nom) calques[#calques + 1] = 'pop:' .. nom end,
+                    GetHudState = function() return etatHud end,
                 },
             },
         },
@@ -365,6 +429,7 @@ local function client()
     sb.etat = etat
     sb.latents = latents
     sb.calques = calques
+    sb.etatHud = etatHud
     return sb
 end
 
@@ -374,8 +439,8 @@ local cl = client()
 T.deepEqual(cl.nuiMessages[1], {
     action = 'init',
     config = {
-        width = 854, height = 480, fps = 24, bitrate = 1500000,
-        ringMs = 30000, segmentMs = 4000, maxClipChars = 4 * 1024 * 1024,
+        width = 854, height = 480, fps = 30, bitrate = 1000000,
+        ringMs = 30000, maxClipChars = 4 * 1024 * 1024,
     },
 }, 'cas 12 : init du contrat au chargement')
 local reponse = cl:nuiCall('killcamReady', {})
@@ -383,39 +448,65 @@ T.deepEqual(reponse, { ok = true }, 'cas 12 : killcamReady repond ok')
 T.equal(#cl.nuiMessages, 2, 'cas 12 : init renvoye sur killcamReady')
 T.equal(cl.nuiMessages[2].action, 'init', 'cas 12 : second init')
 
--- Cas 13 : ordres start/stop envoyes uniquement au changement d'etat.
+-- Cas 13 : ordres start/stop envoyes uniquement au changement d'etat. Chaque
+-- start est precede de l'identite du joueur et de l'etat du HUD gf_ui.
 T.equal(#cl.threads, 2, 'cas 13 : un thread par fichier client (record, capture)')
 local thread = 2
 vider(cl)
 
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start' }, 'cas 13 : start au retour en vie')
+T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start' },
+    'cas 13 : identite, hudEtat puis start au retour en vie')
+T.deepEqual(cl.nuiMessages[1], { action = 'identite', nom = 'Tueur', id = 7 },
+    'cas 13 : identite du joueur avant le start')
+T.deepEqual(cl.nuiMessages[2], { action = 'hudEtat', etat = cl.etatHud },
+    'cas 13 : etat du HUD gf_ui avant le start')
 
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start' }, 'cas 13 : start non repete')
+T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start' },
+    'cas 13 : start non repete')
 
 cl.env.LocalPlayer.state.gf_mode = nil
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start', 'stop' }, 'cas 13 : stop hors mode')
+T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start', 'stop' },
+    'cas 13 : stop hors mode')
 
 cl.env.LocalPlayer.state.gf_mode = 'redzone'
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start', 'stop', 'start' }, 'cas 13 : start au retour en jeu')
+T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start' },
+    'cas 13 : start au retour en jeu')
 
 cl.env.LocalPlayer.state.gf_mode = 'attack'
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start', 'stop', 'start', 'stop', 'start' },
-    'cas 13 : anneau vide quand le mode change')
+T.deepEqual(actions(cl), {
+    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
+    'stop', 'identite', 'hudEtat', 'start',
+}, 'cas 13 : anneau vide quand le mode change')
 
 cl.etat.mort = true
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start', 'stop', 'start', 'stop', 'start', 'stop' },
-    'cas 13 : stop a la mort')
+T.deepEqual(actions(cl), {
+    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
+    'stop', 'identite', 'hudEtat', 'start', 'stop',
+}, 'cas 13 : stop a la mort')
 
 cl.etat.mort = false
 cl:runThread(thread)
-T.deepEqual(actions(cl), { 'start', 'stop', 'start', 'stop', 'start', 'stop', 'start' },
-    'cas 13 : start au retour apres la mort')
+T.deepEqual(actions(cl), {
+    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
+    'stop', 'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
+}, 'cas 13 : start au retour apres la mort')
+
+-- Cas 13 bis : la page (re)charge pendant la capture, par exemple apres un
+-- restart. Le premier start est parti avant qu'elle existe : il repart.
+vider(cl)
+cl:nuiCall('killcamReady', {})
+cl:runThread(thread)
+T.deepEqual(actions(cl), { 'init', 'identite', 'hudEtat', 'start' },
+    'cas 13 bis : killcamReady relance la capture')
+cl:runThread(thread)
+T.deepEqual(actions(cl), { 'init', 'identite', 'hudEtat', 'start' },
+    'cas 13 bis : une seule fois')
 
 -- Cas 14 : clipRequest refuse les tickets invalides, accepte les autres.
 vider(cl)
@@ -477,6 +568,12 @@ cl:nuiCall('killcamError', { reason = 'decode' })
 T.deepEqual(cl.focus, { false, false }, 'cas 19 : focus rendu sur killcamError')
 T.deepEqual(actions(cl), { 'close' }, 'cas 19 : close envoye sur killcamError')
 
+-- Un incident de capture ne ferme aucune lecture et ne touche pas au focus.
+vider(cl)
+cl:nuiCall('captureError', { reason = 'hud : dessin impossible' })
+T.deepEqual(actions(cl), {}, 'captureError : aucun message a la page')
+T.equal(#cl.focusCalls, 0, 'captureError : focus intact')
+
 -- Cas 20 : playVideo ferme le rejeu, prend le focus, puis le rend.
 local arrets = 0
 cl.env.GFKillcamReplay.stop = function() arrets = arrets + 1 end
@@ -525,5 +622,113 @@ cl:emit('gf_killcam:playVideo', nil, 8000, 'Tueur')
 T.equal(arrets, 0, 'cas 22 : pas d arret du rejeu sans segments')
 T.equal(#cl.nuiMessages, 0, 'cas 22 : aucune lecture demandee sans segments')
 T.equal(#cl.focusCalls, 0, 'cas 22 : focus non pris sans segments')
+
+-- Cas 23 : relais gf_ui:hudMessage, coupe avec la video.
+local relaisClient = client()
+relaisClient.env.Config.Video.Enabled = false
+vider(relaisClient)
+local messageHud = { type = 'hud', data = { title = 'Relais' } }
+relaisClient:emit('gf_ui:hudMessage', messageHud)
+T.equal(#relaisClient.nuiMessages, 0,
+    'cas 23 : relais ignore quand la video est coupee')
+
+relaisClient.env.Config.Video.Enabled = true
+relaisClient:emit('gf_ui:hudMessage', messageHud)
+T.equal(#relaisClient.nuiMessages, 1, 'cas 23 : relais envoye quand la video est active')
+T.deepEqual(relaisClient.nuiMessages[1], { action = 'hud', message = messageHud },
+    'cas 23 : message du relais transmis a la page')
+relaisClient:emit('gf_ui:hudMessage', 'pas une table')
+T.equal(#relaisClient.nuiMessages, 1, 'cas 23 : message non table ignore')
+
+-- Cas 24 : un export GetHudState en echec ou non table donne un etat vide,
+-- et le start part quand meme.
+local sansExport = client()
+vider(sansExport)
+sansExport.env.exports.gf_ui.GetHudState = function() error('export indisponible') end
+sansExport:runThread(thread)
+T.deepEqual(actions(sansExport), { 'identite', 'hudEtat', 'start' },
+    'cas 24 : start malgre un export en echec')
+T.deepEqual(sansExport.nuiMessages[2], { action = 'hudEtat', etat = {} },
+    'cas 24 : etat vide apres une erreur')
+
+local etatInvalide = client()
+vider(etatInvalide)
+etatInvalide.env.exports.gf_ui.GetHudState = function() return 'pas une table' end
+etatInvalide:runThread(thread)
+T.deepEqual(etatInvalide.nuiMessages[2], { action = 'hudEtat', etat = {} },
+    'cas 24 : etat vide quand l export ne rend pas une table')
+
+-- Cas 25 : une reponse d'heure sans demande en attente est ignoree.
+local sansDemande = client()
+vider(sansDemande)
+sansDemande:emit('gf_killcam:heure', BASE_HEURE)
+T.equal(#sansDemande.nuiMessages, 0,
+    'cas 25 : heure ignoree sans demande en attente')
+
+-- Cas 26 : l'heure recue est corrigee de la moitie de l'aller-retour.
+local avecHeure = client()
+vider(avecHeure)
+avecHeure:runThread(thread)
+T.equal(#evenements(avecHeure, 'gf_killcam:heure'), 1,
+    'cas 26 : une demande d heure au start')
+T.deepEqual(actions(avecHeure), { 'identite', 'hudEtat', 'start' },
+    'cas 26 : preparation puis start')
+avecHeure:advance(101)
+avecHeure:emit('gf_killcam:heure', BASE_HEURE)
+T.equal(#avecHeure.nuiMessages, 4, 'cas 26 : horloge envoyee a la page')
+T.deepEqual(avecHeure.nuiMessages[4], { action = 'horloge', epochMs = BASE_HEURE + 50 },
+    'cas 26 : moitie de l aller-retour arrondie vers le bas')
+T.equal(#evenements(avecHeure, 'gf_killcam:heure'), 1,
+    'cas 26 : demande initiale envoyee une seule fois')
+avecHeure:emit('gf_killcam:heure', BASE_HEURE + 1000)
+T.equal(#avecHeure.nuiMessages, 4, 'cas 26 : seconde reponse ignoree sans demande')
+
+-- Cas 27 : la boucle redemande l'heure une fois par ClockMs, pas avant.
+local boucle = client()
+vider(boucle)
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 1,
+    'cas 27 : une demande au start')
+boucle:advance(59999)
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 1,
+    'cas 27 : aucune demande avant ClockMs')
+boucle:advance(1)
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
+    'cas 27 : une demande a ClockMs')
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
+    'cas 27 : pas de double demande')
+boucle:advance(59999)
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
+    'cas 27 : rien avant le second ClockMs')
+boucle:advance(1)
+boucle:runThread(thread)
+T.equal(#evenements(boucle, 'gf_killcam:heure'), 3,
+    'cas 27 : une demande au second ClockMs')
+
+-- Cas 28 : aucune demande quand la video est coupee ou la capture interdite.
+local coupee = client()
+coupee.env.Config.Video.Enabled = false
+vider(coupee)
+coupee:runThread(thread)
+T.equal(#evenements(coupee, 'gf_killcam:heure'), 0,
+    'cas 28 : aucune demande quand la video est coupee')
+T.deepEqual(actions(coupee), {}, 'cas 28 : aucun ordre quand la video est coupee')
+coupee:advance(60000)
+coupee:runThread(thread)
+T.equal(#evenements(coupee, 'gf_killcam:heure'), 0,
+    'cas 28 : aucune demande periodique quand la video est coupee')
+coupee.env.Config.Video.Enabled = true
+
+local horsMode = client()
+horsMode.env.LocalPlayer.state.gf_mode = 'lobby'
+vider(horsMode)
+horsMode:runThread(thread)
+T.equal(#evenements(horsMode, 'gf_killcam:heure'), 0,
+    'cas 28 : aucune demande quand la capture est interdite')
+T.deepEqual(actions(horsMode), {}, 'cas 28 : aucun ordre hors capture')
 
 T.finish('killcam video')

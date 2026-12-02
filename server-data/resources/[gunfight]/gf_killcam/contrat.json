@@ -5,13 +5,15 @@
   ],
   "consomme": [
     "gf_core:GetMode",
+    "gf_ui:GetHudState",
     "gf_ui:PopLayer",
     "gf_ui:PushLayer"
   ],
   "emet": [],
   "ecoute": [
     "gf:modeLeft",
-    "gf:playerKilled"
+    "gf:playerKilled",
+    "gf_ui:hudMessage"
   ],
   "state_bags": {
     "ecrit": [],

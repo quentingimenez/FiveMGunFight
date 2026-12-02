@@ -3,25 +3,34 @@
 // Lancer depuis la racine : node --test tests/js/killcam_support.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
   'gf_killcam', 'html');
 const support = require(path.join(HTML, 'support.js'));
 
-test('sans objet de config, les valeurs par defaut sont 854x480 a 24 i/s', () => {
+test('sans objet de config, les valeurs par defaut sont 854x480 a 30 i/s', () => {
   const cfg = support.normaliserConfig(null);
   assert.equal(cfg.width, 854);
   assert.equal(cfg.height, 480);
-  assert.equal(cfg.fps, 24);
-  assert.equal(cfg.bitrate, 1500000);
+  assert.equal(cfg.fps, 30);
+  assert.equal(cfg.bitrate, 1000000);
   assert.equal(cfg.ringMs, 30000);
-  assert.equal(cfg.segmentMs, 4000);
   assert.equal(cfg.maxClipChars, 0);
 });
 
+test('segmentMs a disparu des defauts et de la normalisation', () => {
+  const cfg = support.normaliserConfig({ segmentMs: 1000 });
+  assert.equal('segmentMs' in support.DEFAUTS, false);
+  assert.equal('segmentMs' in cfg, false);
+
+  const source = fs.readFileSync(path.join(HTML, 'support.js'), 'utf8');
+  assert.equal(source.includes('segmentMs'), false, 'plus aucune occurrence de segmentMs');
+});
+
 test('les valeurs hors bornes retombent sur le defaut ou le maximum', () => {
-  assert.equal(support.normaliserConfig({ fps: 0 }).fps, 24);
+  assert.equal(support.normaliserConfig({ fps: 0 }).fps, 30);
   assert.equal(support.normaliserConfig({ fps: 120 }).fps, 60);
   assert.equal(support.normaliserConfig({ width: 99999 }).width, 1920);
   assert.equal(support.normaliserConfig({ height: '480' }).height, 480);
@@ -30,7 +39,7 @@ test('les valeurs hors bornes retombent sur le defaut ou le maximum', () => {
 test('une valeur non numerique ne fait pas lever', () => {
   const cfg = support.normaliserConfig({ width: 'abc', bitrate: NaN });
   assert.equal(cfg.width, 854);
-  assert.equal(cfg.bitrate, 1500000);
+  assert.equal(cfg.bitrate, 1000000);
 });
 
 test('entier arrondit et borne', () => {
@@ -55,4 +64,13 @@ test('bytesToBase64 encode des octets, y compris au-dela d une tranche', () => {
 test('les shaders retournent la texture en Y', () => {
   assert.match(support.VERTEX_SHADER, /vUv = vec2\(uv\.x, 1\.0 - uv\.y\)/);
   assert.match(support.FRAGMENT_SHADER, /texture2D\(tDiffuse, vUv\)/);
+});
+
+test('VERTEX_SHADER_DIRECT ne retourne pas la texture et differe du shader historique', () => {
+  assert.match(support.VERTEX_SHADER_DIRECT, /vUv = vec2\(uv\.x, uv\.y\)/);
+  assert.notEqual(support.VERTEX_SHADER_DIRECT, support.VERTEX_SHADER);
+  assert.equal(
+    support.VERTEX_SHADER_DIRECT,
+    support.VERTEX_SHADER.replace('vUv = vec2(uv.x, 1.0 - uv.y)', 'vUv = vec2(uv.x, uv.y)')
+  );
 });

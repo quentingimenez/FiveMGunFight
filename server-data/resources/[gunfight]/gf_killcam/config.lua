@@ -54,11 +54,12 @@ Config.Video = {
     Width = 854,
     Height = 480,
     -- Encodeur : images par seconde et debit vise.
-    Fps = 24,
-    Bitrate = 1500000,
-    -- Anneau conserve par la page (dernieres secondes) et taille d'un segment.
+    Fps = 30,
+    Bitrate = 1000000,
+    -- Anneau conserve par la page (dernieres secondes).
     RingMs = 30000,
-    SegmentMs = 4000,
+    -- Intervalle entre deux demandes de l'heure du serveur (horloge incrustee).
+    ClockMs = 60000,
     -- Delai laisse au tueur pour rendre son clip, puis marge ajoutee a
     -- l'attente de reapparition de la victime.
     WaitMs = 2500,

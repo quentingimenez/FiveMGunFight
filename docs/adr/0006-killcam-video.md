@@ -1,6 +1,6 @@
 # ADR 0006 — Killcam vidéo côté tueur
 
-- **Statut** : proposé
+- **Statut** : remplacé par [0012](0012-killcam-video-pov.md)
 - **Date** : 2026-11-30
 - **Décideurs** : WardenPro
 

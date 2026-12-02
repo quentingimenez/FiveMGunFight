@@ -14,10 +14,10 @@
   var DEFAUTS = {
     width: 854,
     height: 480,
-    fps: 24,
-    bitrate: 1500000,
+    fps: 30,
+    bitrate: 1000000,
     ringMs: 30000,
-    segmentMs: 4000
+    maxClipChars: 0
   };
 
   /* Meme paire de shaders que gf_screen : la CfxTexture est retournee en Y. */
@@ -28,6 +28,12 @@
     '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
     '}'
   ].join('\n');
+
+  /* Rendu direct dans un canvas WebGL : la texture n est plus retournee. */
+  var VERTEX_SHADER_DIRECT = VERTEX_SHADER.replace(
+    'vUv = vec2(uv.x, 1.0 - uv.y)',
+    'vUv = vec2(uv.x, uv.y)'
+  );
 
   var FRAGMENT_SHADER = [
     'uniform sampler2D tDiffuse;',
@@ -51,8 +57,7 @@
       fps: entier(source.fps, 1, 60, DEFAUTS.fps),
       bitrate: entier(source.bitrate, 64000, 50000000, DEFAUTS.bitrate),
       ringMs: entier(source.ringMs, 1000, 300000, DEFAUTS.ringMs),
-      segmentMs: entier(source.segmentMs, 500, 60000, DEFAUTS.segmentMs),
-      maxClipChars: entier(source.maxClipChars, 0, 64 * 1024 * 1024, 0)
+      maxClipChars: entier(source.maxClipChars, 0, 64 * 1024 * 1024, DEFAUTS.maxClipChars)
     };
   }
 
@@ -82,6 +87,7 @@
   return {
     DEFAUTS: DEFAUTS,
     VERTEX_SHADER: VERTEX_SHADER,
+    VERTEX_SHADER_DIRECT: VERTEX_SHADER_DIRECT,
     FRAGMENT_SHADER: FRAGMENT_SHADER,
     entier: entier,
     normaliserConfig: normaliserConfig,

@@ -56,12 +56,12 @@
       capture = api.createCapture({
         config: configVideo,
         onError: function (raison) {
-          post('killcamError', { reason: String(raison) });
+          post('captureError', { reason: String(raison) });
         }
       });
     } catch (e) {
       capture = null;
-      post('killcamError', { reason: 'capture impossible : ' + raisonDe(e) });
+      post('captureError', { reason: 'capture impossible : ' + raisonDe(e) });
     }
     return capture;
   }
@@ -227,16 +227,42 @@
           if (actif && typeof actif.setConfig === 'function') actif.setConfig(configVideo);
           break;
         }
+        case 'hud': {
+          var pourHud = assurerCapture();
+          if (pourHud && typeof pourHud.hud === 'function') pourHud.hud(data.message);
+          break;
+        }
+        case 'hudEtat': {
+          var pourHudEtat = assurerCapture();
+          if (pourHudEtat && typeof pourHudEtat.hudEtat === 'function') {
+            pourHudEtat.hudEtat(data.etat);
+          }
+          break;
+        }
+        case 'horloge': {
+          var pourHorloge = assurerCapture();
+          if (pourHorloge && typeof pourHorloge.horloge === 'function') {
+            pourHorloge.horloge(data.epochMs);
+          }
+          break;
+        }
+        case 'identite': {
+          var pourIdentite = assurerCapture();
+          if (pourIdentite && typeof pourIdentite.identite === 'function') {
+            pourIdentite.identite({ nom: data.nom, id: data.id });
+          }
+          break;
+        }
         case 'start': {
           var pourStart = assurerCapture();
           if (!pourStart) {
-            post('killcamError', { reason: 'capture indisponible' });
+            post('captureError', { reason: 'capture indisponible' });
             break;
           }
           Promise.resolve(pourStart.start()).then(function () {
             return null;
           }, function (e) {
-            post('killcamError', { reason: raisonDe(e) });
+            post('captureError', { reason: raisonDe(e) });
           });
           break;
         }

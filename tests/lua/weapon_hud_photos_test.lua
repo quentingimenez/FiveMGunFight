@@ -11,6 +11,7 @@ local env = setmetatable({
     SetNuiFocus = function() end,
     SetNuiFocusKeepInput = function() end,
     SendNUIMessage = function(message) messages[#messages + 1] = message end,
+    TriggerEvent = function() end,
     GetResourceState = function() return available and 'started' or 'stopped' end,
     CreateThread = function(fn) if not loading then fn() end end,
     SetTimeout = function(_, fn) timers[#timers + 1] = fn end,
