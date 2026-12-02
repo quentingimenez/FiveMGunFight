@@ -15,11 +15,57 @@
 .brand-text strong { font-size: 28px; letter-spacing: 0.02em; }
 .brand-text small { font-size: 11px; letter-spacing: 0.24em; }
 
+/* Barre de volume de la musique du lobby (js/musique.js), à droite du logo. */
+.lobby-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-left: 4px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--gf-line-strong);
+  background: rgba(8, 13, 10, 0.82);
+}
+.lobby-volume.hidden { display: none; }
+.lobby-volume-btn {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gf-accent);
+  cursor: pointer;
+}
+.lobby-volume-btn svg { width: 20px; height: 20px; fill: currentColor; }
+.lobby-volume-btn svg .trait { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lobby-volume.is-muet .lobby-volume-btn { color: var(--gf-text-3); }
+.lobby-volume-range {
+  --niveau: 20%;
+  width: 64px;
+  height: 4px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, var(--gf-accent) var(--niveau), rgba(233, 238, 234, 0.18) var(--niveau));
+  cursor: pointer;
+}
+.lobby-volume-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 2px solid var(--gf-surface);
+  background: var(--gf-text);
+}
+.lobby-volume-range:focus-visible { outline: 2px solid var(--gf-accent); outline-offset: 4px; }
+
 /* ------------------------------------------------------------ barre du haut */
 /* Onglets regroupés dans une plaque aux bords biseautés, séparés par des filets ;
    l'onglet dont la fenêtre est ouverte est souligné d'accent (body[data-hub]).
    Sélecteur #main-nav pour passer devant customization.css (9 px auparavant). */
-#topbar { grid-template-columns: 240px minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; }
+#topbar { grid-template-columns: auto minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; }
 #main-nav {
   justify-self: center;
   gap: 0;
@@ -34,7 +80,7 @@
   position: relative;
   min-height: 48px;
   gap: 8px;
-  padding: 0 15px;
+  padding: 0 12px;
   border: 0;
   background: transparent;
   color: var(--gf-text-2);

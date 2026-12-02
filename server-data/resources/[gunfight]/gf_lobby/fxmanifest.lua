@@ -54,6 +54,10 @@ files {
   'html/js/trefle.js',
   'html/js/economy.js',
   'html/js/crates.js',
+  'html/js/musique.js',
+  -- Musique du lobby : html/audio/lobby.mp3, hors Git (droits d auteur, pas d apostrophe ici : le test lit les chaines entre apostrophes) ;
+  -- .gitkeep garde le dossier et le motif valides sans morceau.
+  'html/audio/*',
   'html/data/tattoos.json',
   -- Polices embarquées : aucun CDN (règle N3).
   'html/fonts/saira-condensed-400.woff2',
