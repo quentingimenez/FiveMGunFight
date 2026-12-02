@@ -1013,6 +1013,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  /* Contour noir, comme les autres chiffres du HUD : lisible sur tous les fonds. */
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 0 rgba(0, 0, 0, 0.9);
 }
 .item .label {
   margin-top: 3px;
