@@ -334,6 +334,27 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dette
   - Aucun.
 
+## gf_loadscreen
+
+- Exports fournis
+  - Aucun.
+- Exports consommés
+  - Aucun.
+- Événements émis
+  - Aucun.
+- Événements écoutés
+  - Aucun.
+- State bags écrits
+  - Aucun.
+- State bags lus
+  - Aucun.
+- Dépendances dures
+  - Aucun.
+- Dépendances optionnelles
+  - Aucun.
+- Dette
+  - Aucun.
+
 ## gf_lobby
 
 - Exports fournis

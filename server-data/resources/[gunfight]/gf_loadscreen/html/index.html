@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>SOL PVP</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="fond" aria-hidden="true"></div>
+  <canvas id="particules" aria-hidden="true"></canvas>
+  <div id="voile" aria-hidden="true"></div>
+
+  <main id="scene">
+    <div id="logo" role="img" aria-label="SOL">
+      <img class="couche" src="img/logo-base.png" alt="">
+      <img class="couche" id="trefle" src="img/trefle.png" alt="">
+      <span id="onde" aria-hidden="true"></span>
+    </div>
+  </main>
+
+  <section id="son" aria-label="Musique">
+    <button id="muet" type="button" tabindex="-1" aria-label="Couper la musique">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="hp" d="M3 9h4l5-4v14l-5-4H3z"/>
+        <path class="ondes" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/>
+        <path class="barre" d="M15 9l6 6M21 9l-6 6"/>
+      </svg>
+    </button>
+    <input id="volume" type="range" tabindex="-1" min="0" max="100" step="1" value="30" aria-label="Volume de la musique">
+    <span id="volume-val">30</span>
+  </section>
+
+  <p id="astuce"><kbd>ESPACE</kbd><span id="astuce-texte">couper la musique</span></p>
+
+  <footer id="barre">
+    <div id="barre-infos">
+      <span id="etape">Préparation</span>
+      <span id="pourcent">0 %</span>
+    </div>
+    <div id="piste"><div id="remplissage"></div></div>
+  </footer>
+
+  <audio id="musique" src="music/theme.mp3" loop preload="auto"></audio>
+
+  <script src="js/chargement.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
