@@ -38,11 +38,31 @@ def meta(modele: str, son: str) -> str:
     )
 
 
+# Kit de pièces : un aileron fourni (rs6_spoiler_1.yft), un absent du pack, et
+# une pièce sans modèle (bascule d'os, à garder).
+CARCOLS = """<?xml version="1.0" encoding="UTF-8"?>
+<CVehicleModelInfoVarGlobal>
+  <Kits>
+    <Item>
+      <kitName>1_rs6_modkit</kitName>
+      <id value="1" />
+      <visibleMods>
+        <Item><modelName>rs6_spoiler_1</modelName><type>VMT_SPOILER</type></Item>
+        <Item><modelName>rs6_spoiler_absent</modelName><type>VMT_SPOILER</type></Item>
+        <Item><modelName /><turnOffBones><Item>misc_a</Item></turnOffBones><type>VMT_CHASSIS</type></Item>
+      </visibleMods>
+    </Item>
+  </Kits>
+</CVehicleModelInfoVarGlobal>
+"""
+
 FICHIERS = {
     "pack/fxmanifest.lua": "fx_version 'cerulean'",
     "pack/stream/[Audi]/rs6/vehicles.meta": meta("RS6", "AUD1"),
     "pack/stream/[Audi]/rs6/handling.meta": "<h/>",
-    "pack/stream/[Audi]/rs6/carcols.meta": "<c/>",
+    "pack/stream/[Audi]/rs6/carcols.meta": CARCOLS,
+    "pack/stream/[Audi]/rs6/stream/rs6_spoiler_1.yft": "s",
+    "pack/stream/[Audi]/rs6/carvariations.meta": "<v/>",
     "pack/stream/[Audi]/rs6/dlctext.meta": "<d/>",
     "pack/stream/[Audi]/rs6/vehiclelayouts_rs6.meta": "<l/>",
     "pack/stream/[Audi]/rs6/stream/rs6.yft": "x" * 1234,
@@ -129,6 +149,28 @@ class InstallerCarspack(unittest.TestCase):
         liste = json.loads((self.cible / "vehicules.json").read_text(encoding="utf-8"))
         self.assertEqual(["rs6", "chiron"], [v["model"] for v in liste],
                          "une variante sans son .yft n'est pas proposée en jeu")
+
+    def test_reglages_charges_par_type_fiches_avant_kits_et_variantes(self) -> None:
+        # Une variante (carvariations, lien voiture -> kit de pièces) chargée avant
+        # la fiche de la voiture (vehicles.meta) est ignorée par le jeu : la
+        # voiture n'a alors aucune pièce (kit 65535, mesuré en jeu sur rmodm4).
+        self.installer()
+        lignes = (self.cible / "fxmanifest.lua").read_text(encoding="utf-8").splitlines()
+        types = [l.split("'")[1] for l in lignes if l.startswith("data_file '") and "/" in l and "data/" in l]
+        ordre = ["VEHICLE_LAYOUTS_FILE", "HANDLING_FILE", "VEHICLE_METADATA_FILE", "CARCOLS_FILE",
+                 "VEHICLE_VARIATION_FILE"]
+        rangs = [ordre.index(t) for t in types]
+        self.assertEqual(sorted(rangs), rangs, "réglages déclarés par type, dans l'ordre du jeu")
+        self.assertIn("VEHICLE_VARIATION_FILE", types)
+
+    def test_pieces_sans_modele_retirees_du_kit(self) -> None:
+        # Pack livré sans les modèles de certaines pièces : le jeu les « pose »
+        # sans rien afficher (mesuré en jeu sur rmodm4). Elles sont retirées.
+        self.installer()
+        kit = (self.cible / "data" / "rs6" / "carcols.meta").read_text(encoding="utf-8")
+        self.assertIn("rs6_spoiler_1", kit)
+        self.assertNotIn("rs6_spoiler_absent", kit)
+        self.assertIn("misc_a", kit, "pièce sans modèle (bascule d'os) gardée")
 
     def test_voiture_inconnue_refusee(self) -> None:
         self.selection.write_text("rs6 inexistante\n", encoding="utf-8")
