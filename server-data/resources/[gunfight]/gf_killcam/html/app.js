@@ -1,8 +1,10 @@
 'use strict';
 /* gf_killcam : page NUI.
-   Recoit les messages du Lua (init, start, stop, clip, play, close), pilote la
-   capture et lit la killcam en plein ecran. Aucun message n est envoye si la
-   page ne peut rien faire : elle poste une erreur et reste en vie. */
+   Recoit les messages du Lua (init, start, stop, clip, play, adminList, close),
+   pilote la capture et affiche la killcam (lecture victime ou admin) ou la liste admin.
+   La liste admin et ses formatages sont dans liste_admin.js, charge juste avant.
+   Aucun message n est envoye si la page ne peut rien faire : elle poste une erreur
+   et reste en vie. */
 (function (global) {
   'use strict';
 
@@ -15,7 +17,7 @@
   } catch (e) { /* NUI indisponible : on garde le nom par defaut. */ }
 
   var doc = typeof global.document !== 'undefined' ? global.document : null;
-  var MARGE_GARDE_MS = 5000;
+  var MARGE_GARDE_MS = 5000;        /* victime : garde-fou si la fin n arrive jamais */
 
   function post(endpoint, charge) {
     try {
@@ -66,155 +68,366 @@
     return capture;
   }
 
-  /* --- Lecture plein ecran ----------------------------------------------- */
+  /* --- Elements ---------------------------------------------------------- */
 
-  var couche = doc ? doc.getElementById('replay') : null;
-  var lecteur = doc ? doc.getElementById('player') : null;
-  var nomTueur = doc ? doc.getElementById('killer-name') : null;
-  var boutonPasser = doc ? doc.getElementById('skip') : null;
-
-  var segments = [];
-  var indexSegment = 0;
-  var urls = [];
-  var minuteurGarde = null;
-  var fini = true;
-
-  function montrer(visible) {
-    if (!couche) return;
-    couche.classList.toggle('hidden', !visible);
-    couche.setAttribute('aria-hidden', visible ? 'false' : 'true');
+  function el(id) {
+    return doc ? doc.getElementById(id) : null;
   }
 
-  function revoquerUrls() {
-    for (var i = 0; i < urls.length; i += 1) {
-      try { global.URL.revokeObjectURL(urls[i]); } catch (e) { /* URL deja liberee */ }
+  var couche = el('replay');
+  var ecran = el('ecran');
+  var tueurEl = el('tueur');
+  var detailEl = el('detail');
+  var boutonLecture = el('lecture');
+  var boutonMoins2 = el('moins2');
+  var boutonPlus2 = el('plus2');
+  var boutonImagePrec = el('imagePrec');
+  var boutonImageSuiv = el('imageSuiv');
+  var progression = el('progression');
+  var remplissage = el('remplissage');
+  var tempsEl = el('temps');
+  var boutonPasser = el('passer');
+  var boutonRetour = el('retourListe');
+  var panneauListe = el('liste');
+  var boutonFermerListe = el('fermerListe');
+  var boutonsVitesse = doc ? doc.querySelectorAll('[data-vitesse]') : [];
+
+  /* --- Liste admin (liste_admin.js) : lignes, statut et attente du clip -- */
+
+  var listeAdmin = global.GFKillcamListeAdmin || null;
+  var formater = listeAdmin ? listeAdmin.formater : null;
+  var liste = listeAdmin ? listeAdmin.creer({
+    document: doc,
+    listeVide: el('listeVide'),
+    tableau: el('tableau'),
+    lignes: el('lignes'),
+    statut: el('statut'),
+    surDemande: function (id) { post('killcamAdminWatch', { id: id }); }
+  }) : null;
+
+  /* --- Etat -------------------------------------------------------------- */
+
+  var vue = 'rien';                 /* 'rien' | 'lecture' | 'liste' */
+  var modeLecture = 'victime';      /* 'victime' | 'admin' */
+  var lecteur = null;               /* GFKillcamLecteur en cours */
+  var terminee = true;              /* victime : killcamEnded ou killcamSkip deja envoye */
+  var minuterieGarde = null;
+  var glissement = false;           /* le curseur de progression est tenu */
+
+  function montrerVue(nom) {
+    vue = nom;
+    if (couche) {
+      couche.classList.toggle('hidden', nom !== 'lecture');
+      couche.setAttribute('aria-hidden', nom === 'lecture' ? 'false' : 'true');
     }
-    urls = [];
+    if (panneauListe) {
+      panneauListe.classList.toggle('hidden', nom !== 'liste');
+      panneauListe.setAttribute('aria-hidden', nom === 'liste' ? 'false' : 'true');
+    }
   }
 
-  /* Termine la lecture une seule fois : killcamEnded, killcamSkip, ou rien. */
-  function terminerLecture(evenement) {
-    if (fini) return;
-    fini = true;
-    if (minuteurGarde) {
-      global.clearTimeout(minuteurGarde);
-      minuteurGarde = null;
-    }
-    segments = [];
-    indexSegment = 0;
-    if (lecteur) {
-      try { lecteur.pause(); } catch (e) { /* deja arrete */ }
-      try {
-        lecteur.removeAttribute('src');
-        lecteur.load();
-      } catch (e) { /* element indisponible */ }
-    }
-    revoquerUrls();
-    montrer(false);
-    if (evenement) post(evenement, {});
+  function setStatut(texte) {
+    if (liste) liste.definirStatut(texte);
   }
 
-  function echecLecture(raison) {
-    if (fini) return;
-    terminerLecture(null);
-    post('killcamError', { reason: raison });
+  /* Attente d un clip admin : annulee par la reception du clip, la fermeture ou le delai. */
+  function annulerAttente() {
+    if (liste) liste.annulerAttente();
   }
 
-  function lireSegment(index) {
-    if (fini) return;
-    if (!lecteur || index >= segments.length) {
-      terminerLecture('killcamEnded');
-      return;
+  function annulerGarde() {
+    if (minuterieGarde) {
+      global.clearTimeout(minuterieGarde);
+      minuterieGarde = null;
     }
-    indexSegment = index;
-    var url;
+  }
+
+  function detruireLecteur() {
+    if (!lecteur) return;
+    var ancien = lecteur;
+    lecteur = null;
     try {
-      url = global.URL.createObjectURL(new Blob([segments[index]], { type: 'video/webm' }));
-    } catch (e) {
-      echecLecture('segment illisible : ' + raisonDe(e));
-      return;
-    }
-    urls.push(url);
-    lecteur.src = url;
-    var lecture = null;
-    try {
-      lecture = lecteur.play();
-    } catch (e) {
-      echecLecture('lecture impossible : ' + raisonDe(e));
-      return;
-    }
-    if (lecture && typeof lecture.catch === 'function') {
-      lecture.catch(function (e) { echecLecture('lecture refusee : ' + raisonDe(e)); });
-    }
+      ancien.detruire();
+    } catch (e) { /* deja detruit */ }
   }
 
-  function jouer(liste, dureeMs, nom) {
-    if (!lecteur || !couche) return;
-    if (minuteurGarde) {
-      global.clearTimeout(minuteurGarde);
-      minuteurGarde = null;
-    }
-    revoquerUrls();
-    fini = false;
-    segments = [];
-    indexSegment = 0;
-
-    var bruts = Array.isArray(liste) ? liste : [];
-    for (var i = 0; i < bruts.length; i += 1) {
-      if (typeof bruts[i] !== 'string' || bruts[i].length === 0) continue;
-      try {
-        segments.push(base64VersOctets(bruts[i]));
-      } catch (e) { /* segment ignore */ }
-    }
-    if (nomTueur) nomTueur.textContent = typeof nom === 'string' ? nom : '';
-
-    if (!segments.length) {
-      fini = true;
-      post('killcamError', { reason: 'aucun segment lisible' });
-      return;
-    }
-
-    var garde = Math.round(Number(dureeMs));
-    if (!isFinite(garde) || garde <= 0) garde = 8000;
-    montrer(true);
-    /* Garde-fou : si 'ended' ne vient jamais, la page rend la main. */
-    minuteurGarde = global.setTimeout(function () {
-      minuteurGarde = null;
-      terminerLecture('killcamEnded');
-    }, garde + MARGE_GARDE_MS);
-    lireSegment(0);
+  /* Ferme tout : lecture, liste, attentes. Aucun message n est envoye. */
+  function fermerTout() {
+    terminee = true;
+    annulerGarde();
+    annulerAttente();
+    setStatut('');
+    detruireLecteur();
+    montrerVue('rien');
   }
 
-  if (lecteur) {
-    lecteur.addEventListener('ended', function () {
-      if (fini) return;
-      if (indexSegment + 1 < segments.length) lireSegment(indexSegment + 1);
-      else terminerLecture('killcamEnded');
+  /* Victime : fin, Passer ou Echap. Un seul message par killcam. */
+  function terminerVictime(evenement, charge) {
+    if (terminee) return;
+    terminee = true;
+    annulerGarde();
+    detruireLecteur();
+    montrerVue('rien');
+    post(evenement, charge || {});
+  }
+
+  function echecLecture(raison, admin) {
+    if (admin) {
+      annulerGarde();
+      detruireLecteur();
+      montrerVue('liste');
+      setStatut('Lecture impossible : ' + raison);
+      return;
+    }
+    terminerVictime('killcamError', { reason: raison });
+  }
+
+  function surFinLecture() {
+    if (modeLecture === 'victime') terminerVictime('killcamEnded');
+    else rafraichirCommandes();   /* admin : reste sur la derniere image */
+  }
+
+  /* --- Bandeau et commandes ---------------------------------------------- */
+
+  function renseignerBandeau(nomTueur, meta, admin) {
+    var m = meta && typeof meta === 'object' ? meta : {};
+    /* Le detail admin (victime, heure, arme, mode) passe par les formatages partages. */
+    var detailAdmin = !!admin && formater !== null;
+    if (tueurEl) {
+      var nom = typeof nomTueur === 'string' ? nomTueur : (m.killerName || '');
+      tueurEl.textContent = detailAdmin ? formater.libelleJoueur(nom, m.killerId) : nom;
+    }
+    if (detailEl) {
+      detailEl.classList.toggle('hidden', !detailAdmin);
+      detailEl.textContent = detailAdmin
+        ? 'Victime : ' + formater.libelleJoueur(m.victimName, m.victimId) +
+          '  |  Heure : ' + formater.heureLocale(m.killedAt) +
+          '  |  Arme : ' + (m.weapon || '-') +
+          '  |  Mode : ' + formater.libelleMode(m.mode)
+        : '';
+    }
+    if (boutonPasser) boutonPasser.classList.toggle('hidden', admin);
+    if (boutonRetour) boutonRetour.classList.toggle('hidden', !admin);
+  }
+
+  function afficherPosition(tempsMs, dureeMs) {
+    var ratio = dureeMs > 0 ? Math.min(1, Math.max(0, tempsMs / dureeMs)) : 0;
+    if (remplissage) remplissage.style.width = (ratio * 100).toFixed(2) + '%';
+    if (progression) progression.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
+  }
+
+  function rafraichirCommandes() {
+    if (!lecteur) return;
+    var etat = lecteur.etat();
+    if (tempsEl) {
+      tempsEl.textContent = global.GFKillcamLecteur.formaterTemps(etat.tempsMs) + ' / ' +
+        global.GFKillcamLecteur.formaterTemps(etat.dureeMs);
+    }
+    if (!glissement) afficherPosition(etat.tempsMs, etat.dureeMs);
+    if (boutonLecture) boutonLecture.textContent = etat.enLecture ? 'Pause' : 'Lecture';
+    Array.prototype.forEach.call(boutonsVitesse, function (bouton) {
+      var valeur = parseFloat(bouton.getAttribute('data-vitesse'));
+      bouton.classList.toggle('actif', valeur === etat.vitesse);
     });
-    lecteur.addEventListener('error', function () {
-      if (fini) return;
-      echecLecture('lecture video impossible');
-    });
   }
 
-  if (boutonPasser) {
-    boutonPasser.addEventListener('click', function (evenement) {
+  /* Action sur le lecteur courant ; le bouton perd le focus pour que Espace ne le reactive pas. */
+  function agir(methode, argument) {
+    if (!lecteur) return;
+    lecteur[methode](argument);
+    rafraichirCommandes();
+  }
+
+  function retourListeAdmin() {
+    annulerGarde();
+    detruireLecteur();
+    montrerVue('liste');
+    setStatut('');
+  }
+
+  function fermerListeAdmin() {
+    fermerTout();
+    post('killcamAdminClose', {});
+  }
+
+  function surCommande(bouton, action) {
+    if (!bouton) return;
+    bouton.addEventListener('click', function (evenement) {
       if (evenement && evenement.preventDefault) evenement.preventDefault();
-      terminerLecture('killcamSkip');
+      if (bouton.blur) bouton.blur();
+      action();
     });
   }
+
+  surCommande(boutonLecture, function () { agir('basculer'); });
+  surCommande(boutonMoins2, function () { agir('reculer'); });
+  surCommande(boutonPlus2, function () { agir('avancer'); });
+  surCommande(boutonImagePrec, function () { agir('imagePrecedente'); });
+  surCommande(boutonImageSuiv, function () { agir('imageSuivante'); });
+  surCommande(boutonPasser, function () { terminerVictime('killcamSkip'); });
+  surCommande(boutonRetour, function () { retourListeAdmin(); });
+  surCommande(boutonFermerListe, function () { fermerListeAdmin(); });
+  Array.prototype.forEach.call(boutonsVitesse, function (bouton) {
+    surCommande(bouton, function () {
+      agir('vitesse', parseFloat(bouton.getAttribute('data-vitesse')));
+    });
+  });
+
+  /* Barre de progression : l image suit au relachement, le curseur bouge pendant le glisser. */
+  function positionDepuis(evenement) {
+    var rect = progression.getBoundingClientRect();
+    var largeur = rect.width || 1;
+    var ratio = Math.min(1, Math.max(0, (evenement.clientX - rect.left) / largeur));
+    return ratio * (lecteur ? lecteur.etat().dureeMs : 0);
+  }
+
+  if (progression) {
+    progression.addEventListener('pointerdown', function (evenement) {
+      if (!lecteur) return;
+      glissement = true;
+      try {
+        progression.setPointerCapture(evenement.pointerId);
+      } catch (e) { /* capture indisponible : le glisser reste utilisable au clic */ }
+      afficherPosition(positionDepuis(evenement), lecteur.etat().dureeMs);
+    });
+    progression.addEventListener('pointermove', function (evenement) {
+      if (!glissement || !lecteur) return;
+      afficherPosition(positionDepuis(evenement), lecteur.etat().dureeMs);
+    });
+    progression.addEventListener('pointerup', function (evenement) {
+      if (!glissement) return;
+      glissement = false;
+      if (!lecteur) return;
+      lecteur.aller(positionDepuis(evenement));
+      rafraichirCommandes();
+    });
+    progression.addEventListener('pointercancel', function () {
+      glissement = false;
+      rafraichirCommandes();
+    });
+  }
+
+  /* --- Lecteur ----------------------------------------------------------- */
+
+  function creerLecteur() {
+    var instance = null;
+    instance = global.GFKillcamLecteur.creer({
+      canvas: ecran,
+      demux: global.GFKillcamDemux,
+      raf: function (cb) { return global.requestAnimationFrame(cb); },
+      annulerRaf: function (id) { global.cancelAnimationFrame(id); },
+      horloge: function () { return global.performance.now(); },
+      onTemps: function () {
+        if (instance === lecteur) rafraichirCommandes();
+      },
+      onFin: function () {
+        if (instance === lecteur) surFinLecture();
+      },
+      onErreur: function (raison) {
+        if (instance === lecteur) echecLecture(raison, modeLecture === 'admin');
+      }
+    });
+    return instance;
+  }
+
+  /* Message « play » : clip complet recu du serveur. meta.admin decide du mode. */
+  function jouer(segments, dureeMs, nomTueur, meta) {
+    var admin = !!(meta && meta.admin === true);
+    annulerAttente();
+    annulerGarde();
+    detruireLecteur();
+    terminee = false;
+    modeLecture = admin ? 'admin' : 'victime';
+
+    if (!couche || !ecran || !global.GFKillcamLecteur || !global.GFKillcamDemux) {
+      echecLecture('lecteur indisponible', admin);
+      return;
+    }
+    var segment = Array.isArray(segments) && segments.length === 1 ? segments[0] : null;
+    var octets = null;
+    if (typeof segment === 'string' && segment.length > 0) {
+      try {
+        octets = base64VersOctets(segment);
+      } catch (e) { octets = null; }
+    }
+    if (!octets) {
+      echecLecture('aucun segment lisible', admin);
+      return;
+    }
+
+    var duree = Math.round(Number(dureeMs));
+    if (!isFinite(duree) || duree <= 0) duree = 8000;
+    if (!admin) {
+      /* Garde-fou victime : si la fin n arrive jamais, la page rend la main. */
+      minuterieGarde = global.setTimeout(function () {
+        minuterieGarde = null;
+        terminerVictime('killcamEnded');
+      }, duree + MARGE_GARDE_MS);
+    }
+
+    renseignerBandeau(nomTueur, meta, admin);
+    montrerVue('lecture');
+    var courant;
+    try {
+      courant = creerLecteur();
+    } catch (e) {
+      echecLecture('lecteur indisponible : ' + raisonDe(e), admin);
+      return;
+    }
+    lecteur = courant;
+    rafraichirCommandes();
+    courant.charger(octets).then(function () {
+      if (lecteur !== courant) return;
+      courant.lire();
+      rafraichirCommandes();
+    }, function () {
+      /* L erreur est deja signalee par onErreur. */
+    });
+  }
+
+  /* --- Liste admin : affichage (le module gere les lignes et l attente) -- */
+
+  /* Message « adminList » : liste du plus recent au plus ancien, telle que servie. */
+  function afficherListe(clips) {
+    if (liste) liste.afficher(clips);
+    detruireLecteur();
+    montrerVue('liste');
+  }
+
+  /* --- Clavier ----------------------------------------------------------- */
 
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('keydown', function (evenement) {
-      if (fini || !couche || couche.classList.contains('hidden')) return;
-      var touche = evenement && (evenement.key || evenement.code);
-      if (touche === 'Escape' || touche === 'Esc') {
-        if (evenement.preventDefault) evenement.preventDefault();
-        terminerLecture('killcamSkip');
+      if (!evenement || vue === 'rien') return;
+      var touche = evenement.key || evenement.code;
+
+      if (vue === 'liste') {
+        if (touche === 'Escape' || touche === 'Esc') {
+          evenement.preventDefault();
+          fermerListeAdmin();
+        }
+        return;
+      }
+
+      if (touche === ' ' || touche === 'Spacebar' || evenement.code === 'Space') {
+        evenement.preventDefault();
+        agir('basculer');
+      } else if (touche === 'ArrowLeft') {
+        agir('reculer');
+      } else if (touche === 'ArrowRight') {
+        agir('avancer');
+      } else if (touche === ',') {
+        agir('imagePrecedente');
+      } else if (touche === '.') {
+        agir('imageSuivante');
+      } else if (touche === 'Escape' || touche === 'Esc') {
+        evenement.preventDefault();
+        if (modeLecture === 'admin') retourListeAdmin();
+        else terminerVictime('killcamSkip');
       }
     });
 
-    /* --- Messages NUI ---------------------------------------------------- */
+    /* --- Messages NUI ------------------------------------------------------ */
 
     global.addEventListener('message', function (evenement) {
       var data = evenement && evenement.data;
@@ -276,11 +489,12 @@
           var ticket = data.ticket;
           var duree = Math.round(Number(data.durationMs));
           if (!isFinite(duree) || duree <= 0) duree = 8000;
-          if (!capture) {
+          var pourClip = assurerCapture();
+          if (!pourClip) {
             post('killcamClip', { ticket: ticket, ok: false, reason: 'capture indisponible' });
             break;
           }
-          Promise.resolve(capture.clip(duree)).then(function (resultat) {
+          Promise.resolve(pourClip.clip(duree)).then(function (resultat) {
             if (resultat && resultat.ok && resultat.segments && resultat.segments.length > 0) {
               post('killcamClip', { ticket: ticket, ok: true, segments: resultat.segments });
             } else {
@@ -296,11 +510,15 @@
           break;
         }
         case 'play': {
-          jouer(data.segments, data.durationMs, data.killerName);
+          jouer(data.segments, data.durationMs, data.killerName, data.meta);
+          break;
+        }
+        case 'adminList': {
+          afficherListe(data.clips);
           break;
         }
         case 'close': {
-          terminerLecture(null);
+          fermerTout();
           break;
         }
         default:
@@ -312,11 +530,11 @@
   var api = {
     post: post,
     jouer: jouer,
-    terminerLecture: terminerLecture
+    fermerTout: fermerTout
   };
 
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.GFKillcamApp = api;
 
   if (doc) post('killcamReady', {});
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof globalThis !== 'undefined' ? globalThis : this);

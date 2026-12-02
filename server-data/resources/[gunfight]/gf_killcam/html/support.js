@@ -84,6 +84,18 @@
     return root.btoa(binaire);
   }
 
+  /* Instant de fin d une fenetre de clip : le chunk le plus recent de l anneau (-1 si vide).
+     L horloge n y sert pas : le tueur peut etre mort depuis longtemps quand on lit l anneau. */
+  function instantFinUs(anneau) {
+    var fin = -1;
+    var nombre = anneau.size();
+    for (var i = 0; i < nombre; i += 1) {
+      var chunk = anneau.at(i);
+      if (chunk && chunk.timestampUs > fin) fin = chunk.timestampUs;
+    }
+    return fin;
+  }
+
   return {
     DEFAUTS: DEFAUTS,
     VERTEX_SHADER: VERTEX_SHADER,
@@ -93,6 +105,7 @@
     normaliserConfig: normaliserConfig,
     raisonDe: raisonDe,
     maintenantUs: maintenantUs,
-    bytesToBase64: bytesToBase64
+    bytesToBase64: bytesToBase64,
+    instantFinUs: instantFinUs
   };
 });

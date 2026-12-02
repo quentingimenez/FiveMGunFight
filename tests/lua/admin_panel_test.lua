@@ -198,6 +198,7 @@ ligne('screen', { '12', 'haute' }, 'screen 12 haute')
 ligne('screen', { '12', 'basse' }, 'screen 12 basse')
 ligne('screen', { '12', 'moyenne' }, 'screen 12 moyenne')
 ligne('screen', { '12', 'ultra' }, 'screen 12 ultra')
+ligne('killcams', {}, 'killcams')
 
 -- ---------------------------------------------------------------------------
 -- B. Refus de la liste blanche.
@@ -268,6 +269,8 @@ refuse('screen', { [2] = '12' }, 'screen table trouée (index 1 absent)')
 refuse('screen', { [1] = '12', [3] = 'x' }, 'screen table trouée (index 2 absent)')
 refuse('screen', { id = '12' }, 'screen table non positionnelle')
 refuse('screen', '12', 'screen args non table')
+refuse('killcams', { '12' }, 'killcams avec un identifiant')
+refuse('killcams', { 'x' }, 'killcams avec un texte')
 
 -- ---------------------------------------------------------------------------
 -- C. Normalisation de l'arme (mise en minuscules avant contrôle).
@@ -325,6 +328,7 @@ check(opensUi('customveh') == false, 'opensUi(customveh) faux : commande retiré
 check(opensUi('armes') == true, 'opensUi(armes) vrai')
 check(opensUi('spectate') == true, 'opensUi(spectate) vrai')
 check(opensUi('screen') == true, 'opensUi(screen) vrai')
+check(opensUi('killcams') == true, 'opensUi(killcams) vrai')
 check(opensUi('setmode') == false, 'opensUi(setmode) faux')
 check(opensUi('give') == false, 'opensUi(give) faux')
 check(opensUi('startround') == false, 'opensUi(startround) faux')

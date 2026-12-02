@@ -314,14 +314,13 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - RemainingMs
 - Exports consommés
-  - gf_core:GetMode
+  - gf_core:IsAdmin
   - gf_ui:GetHudState
   - gf_ui:PopLayer
   - gf_ui:PushLayer
 - Événements émis
   - Aucun.
 - Événements écoutés
-  - gf:modeLeft
   - gf:playerKilled
   - gf_ui:hudMessage
 - State bags écrits
@@ -697,7 +696,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 | gf:matchStarted | gf_attack, gf_redzone | gf_journal |
 | gf:modeJoined | gf_core | gf_attack, gf_journal, gf_lobby, gf_redzone |
 | gf:modeKill | gf_attack, gf_redzone | gf_journal, gf_stats |
-| gf:modeLeft | gf_core | gf_attack, gf_audit, gf_journal, gf_killcam, gf_lobby, gf_redzone |
+| gf:modeLeft | gf_core | gf_attack, gf_audit, gf_journal, gf_lobby, gf_redzone |
 | gf:phase | gf_attack, gf_redzone | gf_journal |
 | gf:playerKilled | gf_core | gf_attack, gf_audit, gf_journal, gf_killcam, gf_redzone |
 | gf:roundEnded | gf_attack | gf_journal |

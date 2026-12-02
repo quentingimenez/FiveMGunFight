@@ -67,7 +67,8 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0003-methode-de-developpement.md`](adr/0003-methode-de-developpement.md) | méthode de développement en phases et portes |
 | [`adr/0004-architecture-cible.md`](adr/0004-architecture-cible.md) | couches, propriétaires et frontières entre ressources |
 | [`adr/0005-charte-graphique-nui.md`](adr/0005-charte-graphique-nui.md) | charte graphique des interfaces NUI |
-| [`adr/0006-killcam-video.md`](adr/0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur |
+| [`adr/0006-killcam-video.md`](adr/0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur (remplacé par 0012) |
+| [`adr/0012-killcam-video-pov.md`](adr/0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image, envoi par morceaux, lecteur et liste admin |
 
 ## Règles en une ligne
 

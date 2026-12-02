@@ -30,8 +30,11 @@ globals = {
   "GFAdminCommands",
   -- Règle d'accès Discord (gf_discord/acces.lua).
   "GFDiscordAcces",
-  -- Module partagé de suivi des échantillons de la killcam (gf_killcam).
-  "GFKillcamTrack",
+  -- Module partagé des morceaux de clip de la killcam (gf_killcam/parts.lua) :
+  -- chargé côté client et côté serveur (shared_scripts).
+  "GFKillcamParts",
+  -- Magasin mémoire des clips de la killcam (gf_killcam/store.lua) : serveur.
+  "GFKillcamStore",
   -- Dégâts de chute coupés (gf_core/chute.lua).
   "GFChute",
   -- Choix de la voiture des modes (gf_core/vehicule_mode.lua).

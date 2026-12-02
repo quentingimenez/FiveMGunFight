@@ -7,19 +7,71 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Calque de lecture : opaque, plein ecran, cache hors lecture. -->
+  <!-- Lecture de la killcam : plein ecran, fond noir, image gardee en 16:9. -->
   <div id="replay" class="hidden" aria-hidden="true">
-    <video id="player" muted playsinline preload="auto"></video>
-    <div class="bar">
+    <canvas id="ecran"></canvas>
+
+    <div class="bandeau">
       <span class="label">KILLCAM</span>
-      <span id="killer-name" class="killer"></span>
-      <button id="skip" type="button">Passer <span class="key">Echap</span></button>
+      <span id="tueur" class="tueur"></span>
+      <span id="detail" class="detail hidden"></span>
+    </div>
+
+    <div class="commandes">
+      <div id="progression" class="progression" role="slider" aria-label="Position"
+        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="remplissage" class="remplissage"></div>
+      </div>
+      <div class="ligne">
+        <button id="lecture" type="button" class="bouton">Lecture</button>
+        <button id="moins2" type="button" class="bouton">-2 s</button>
+        <button id="plus2" type="button" class="bouton">+2 s</button>
+        <button id="imagePrec" type="button" class="bouton">Image -</button>
+        <button id="imageSuiv" type="button" class="bouton">Image +</button>
+        <span class="vitesses" role="group" aria-label="Vitesse">
+          <button type="button" class="bouton" data-vitesse="0.25">0,25</button>
+          <button type="button" class="bouton" data-vitesse="0.5">0,5</button>
+          <button type="button" class="bouton" data-vitesse="1">1</button>
+        </span>
+        <span id="temps" class="temps">0:00.00 / 0:00.00</span>
+        <button id="passer" type="button" class="bouton">Passer <span class="key">Échap</span></button>
+        <button id="retourListe" type="button" class="bouton hidden">Liste <span class="key">Échap</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Liste admin des killcams gardees en memoire. -->
+  <div id="liste" class="hidden" aria-hidden="true">
+    <div class="panneau">
+      <h1>Killcams en mémoire</h1>
+      <p id="listeVide" class="vide hidden">Aucune killcam en mémoire (gardées 10 minutes)</p>
+      <div class="zone">
+        <table id="tableau" class="hidden">
+          <thead>
+            <tr>
+              <th>Heure</th>
+              <th>Tueur</th>
+              <th>Victime</th>
+              <th>Mode</th>
+              <th>Durée</th>
+              <th>Taille</th>
+            </tr>
+          </thead>
+          <tbody id="lignes"></tbody>
+        </table>
+      </div>
+      <p id="statut" class="statut" role="status"></p>
+      <div class="actions">
+        <button id="fermerListe" type="button" class="bouton">Fermer <span class="key">Échap</span></button>
+      </div>
     </div>
   </div>
 
   <script src="vendor/three.min.js"></script>
   <script src="ring.js"></script>
   <script src="webm.js"></script>
+  <script src="demux.js"></script>
+  <script src="lecteur.js"></script>
   <script src="support.js"></script>
   <script src="cadence.js"></script>
   <script src="nettoyage.js"></script>
@@ -28,6 +80,7 @@
   <script src="timecode.js"></script>
   <script src="incrustation.js"></script>
   <script src="capture.js"></script>
+  <script src="liste_admin.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

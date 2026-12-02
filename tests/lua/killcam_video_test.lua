@@ -1,12 +1,10 @@
 -- =============================================================================
---  gf_killcam - killcam video : protocole serveur et capture client.
---  Cote serveur : ticket, attente, validation du clip rendu par le tueur,
---  repli sur le clip de donnees apres WaitMs, plafond de ReplaySeconds.
---  Cote client : init de la page, ordres start/stop, clipRequest -> clip,
---  lecture video et focus NUI (avec son delai de securite).
---
---  package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
---  lua5.4 tests/lua/killcam_video_test.lua   (GF_ROOT = racine du depot)
+--  gf_killcam - capture client (capture.lua) : init et horloge, relais du HUD,
+--  boucle de capture, demande de clip et envoi par morceaux, lecture victime et
+--  admin, liste admin, commande /killcams, fermeture et arrêt de la ressource.
+--  Les vrais fichiers config.lua, parts.lua et capture.lua sont exécutés dans le
+--  bac à sable tests/lua/lib/fivem.lua : aucune règle n'est recopiée ici.
+--  Lancement (racine du dépôt) : lua5.4 tests/lua/killcam_video_test.lua
 -- =============================================================================
 
 local RACINE = os.getenv('GF_ROOT') or '.'
@@ -16,719 +14,456 @@ local F = require('fivem')
 local T = require('assert')
 
 local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local PARTIE = 65536
+local DEBIT = 256000
+-- Un morceau de PARTIE caractères attend ceil(65536 * 1000 / 256000) + 50 ms.
+local PAUSE = math.ceil(PARTIE * 1000 / DEBIT) + 50
+local ATTENTE_MS = 7000
+local MARGE_MS = 3000
+local EPOCH = 1700000000000
 
--- Prefixe EBML (1A 45 DF A3) en base64 : tete obligatoire d'un segment WebM.
--- Prefixe reel du muxeur : base64 de l'ID EBML 1A 45 DF A3 (3 octets pleins).
-local PREFIXE = 'GkXf'
--- Taille d'un segment encore prevu par le contrat, en caracteres.
-local SEGMENT_MAX = 4 * 1024 * 1024
--- Base de l'heure serveur dans les tests : os.time() y est fige a 1700000000.
-local BASE_HEURE = 1700000000 * 1000
-
--- ------------------------------------------------------------------- Helpers
-
--- Evenements reseau envoyes sous ce nom, dans l'ordre d'emission.
-local function evenements(sb, nom)
-    local trouves = {}
-    for i = 1, #sb.sent do
-        if sb.sent[i].nom == nom then trouves[#trouves + 1] = sb.sent[i] end
-    end
-    return trouves
-end
-
--- Liste des actions NUI envoyees a la page, dans l'ordre.
-local function actions(sb)
-    local liste = {}
-    for i = 1, #sb.nuiMessages do liste[i] = sb.nuiMessages[i].action end
-    return liste
-end
-
--- Remet a zero les traces d'un bac a sable (messages NUI, focus).
-local function vider(sb)
-    sb.nuiMessages = {}
-    sb.focusCalls = {}
-    sb.focus = nil
-end
-
--- ---------------------------------------------------------------- Serveur
-
--- Faux serveur : joueurs 1 (victime), 2 (tueur) et 3 (temoin), tous en attaque.
-local function serveur()
-    local noms = { [1] = 'Victime', [2] = 'Tueur', [3] = 'Temoin' }
-    local modes = { [1] = 'attack', [2] = 'attack', [3] = 'attack' }
-    local connectes = { 1, 2, 3 }
-
-    local sb = F.sandbox({
+-- Client de test : ped 10 vivant, mode attack, joueur 1 (Tueur), serveur 2.
+local function client()
+    local ctx = { ped = 10, mort = false, nom = 'Tueur' }
+    local etat = { gf_mode = 'attack' }
+    local calques = { push = {}, pop = {} }
+    local commandes = {}
+    local sb
+    sb = F.sandbox({
         resource = 'gf_killcam',
         globals = {
-            -- Horloge systeme figee : la base de l'heure serveur est deterministe.
-            os = { time = function() return 1700000000 end },
-            GetPlayerName = function(id) return noms[id] end,
-            GetPlayers = function()
-                local liste = {}
-                for i = 1, #connectes do liste[i] = tostring(connectes[i]) end
-                return liste
+            LocalPlayer = { state = etat },
+            PlayerId = function() return 1 end,
+            PlayerPedId = function() return ctx.ped end,
+            IsEntityDead = function() return ctx.mort end,
+            GetPlayerName = function() return ctx.nom end,
+            GetPlayerServerId = function() return 2 end,
+            RegisterCommand = function(nom, fn) commandes[nom] = fn end,
+            -- Envoi latent serveur : le débit vient en premier argument.
+            TriggerLatentServerEvent = function(nom, bps, ...)
+                sb.sent[#sb.sent + 1] = { nom = nom, cible = nil, args = { bps, ... } }
             end,
         },
         exports = {
-            gf_core = {
-                -- Appelee par exports.gf_core:GetMode(src) : self en premier.
-                GetMode = function(_, id) return modes[id] end,
+            gf_ui = {
+                GetHudState = function() return { ecran = 'jeu' } end,
+                PushLayer = function(_, nom) calques.push[#calques.push + 1] = nom end,
+                PopLayer = function(_, nom) calques.pop[#calques.pop + 1] = nom end,
             },
         },
     })
-
     sb:load(RESSOURCE .. 'config.lua')
-    -- Ce test couvre le flux vidéo : il l'active, quelle que soit la valeur
-    -- par défaut de config.lua (coupée, voir docs/killcam.md).
-    sb.env.Config.Video.Enabled = true
-    for _, fichier in ipairs({ 'track.lua', 'server.lua' }) do
-        sb:load(RESSOURCE .. fichier)
-    end
-
-    sb.noms = noms
-    sb.modes = modes
-    sb.connectes = connectes
+    sb:load(RESSOURCE .. 'parts.lua')
+    sb:load(RESSOURCE .. 'capture.lua')
+    sb.ctx, sb.etat, sb.calques, sb.commandes = ctx, etat, calques, commandes
     return sb
 end
 
--- Un lot d'echantillons valides (le serveur horodate lui-meme les instants).
-local function lot()
+-- Messages envoyés à la page NUI, filtrés par action.
+local function messages(sb, action)
     local liste = {}
-    for i = 1, 3 do
-        liste[i] = {
-            t = 0, x = 0, y = 0, z = 0, h = 0,
-            cx = 0, cy = 0, cz = 0, rx = 0, ry = 0, rz = 0,
-            w = 0, a = false, s = false, v = 0,
-        }
+    for _, message in ipairs(sb.nuiMessages) do
+        if message.action == action then liste[#liste + 1] = message end
     end
     return liste
 end
 
--- Envoie un lot du joueur src (rate-limit serveur : un lot par 700 ms).
-local function envoyerLot(sb, src)
-    sb.env.source = src
-    sb.events['gf_killcam:samples'][1](lot())
-end
-
--- Tueur 2 tue la victime 1 : le serveur demande le clip video au tueur.
-local function jouer(sb)
-    envoyerLot(sb, 2)
-    sb:advance(1000)
-    sb.sent = {}
-    sb.events['gf:playerKilled'][1](1, 2, 24, 'attack')
-end
-
--- Ticket du dernier clipRequest emis (nil si aucun).
-local function ticketDe(sb)
-    local liste = evenements(sb, 'gf_killcam:clipRequest')
-    local dernier = liste[#liste]
-    return dernier and dernier.args[1]
-end
-
--- Le client du tueur rend son clip (evenement latent, source = tueur).
-local function rendre(sb, ticket, segments, src)
-    sb.env.source = src or 2
-    sb.events['gf_killcam:clip'][1](ticket, segments)
-    sb.env.source = 1
-end
-
--- Emet une demande d'heure pour le joueur src (source remise a 1 ensuite).
-local function demanderHeure(sb, src)
-    sb.env.source = src
-    sb.events['gf_killcam:heure'][1]()
-    sb.env.source = 1
-end
-
--- Segment WebM factice de la taille demandee, avec le bon prefixe.
-local function segment(taille)
-    return PREFIXE .. string.rep('A', math.max(0, taille - #PREFIXE))
-end
-
--- --------------------------------------------------- Serveur : cas nominaux
-
-local sb = serveur()
-assert(sb.events['gf_killcam:samples'] and sb.events['gf_killcam:samples'][1],
-    'handler gf_killcam:samples absent')
-assert(sb.events['gf:playerKilled'] and sb.events['gf:playerKilled'][1],
-    'handler gf:playerKilled absent')
-assert(sb.events['gf_killcam:clip'] and sb.events['gf_killcam:clip'][1],
-    'handler gf_killcam:clip absent')
-
--- Cas 1 : un kill demande le clip au tueur, avec un ticket court et unique.
-jouer(sb)
-local demande = evenements(sb, 'gf_killcam:clipRequest')[1]
-T.check(demande ~= nil, 'cas 1 : clipRequest emis vers le tueur')
-T.equal(demande.cible, 2, 'cas 1 : clipRequest destine au tueur')
-T.equal(demande.args[2], 8000, 'cas 1 : duree demandee = ReplaySeconds')
-local ticket = demande.args[1]
-T.check(type(ticket) == 'string', 'cas 1 : ticket sous forme de chaine')
-T.check(#ticket <= 48, 'cas 1 : ticket de 48 caracteres au plus')
-T.check(ticket:match('^k%d+%-%x+$') ~= nil, 'cas 1 : ticket [%w%-] uniquement')
-T.equal(sb.provided.RemainingMs(1), 8000 + 2500, 'cas 1 : Restants pose avec la marge video')
-T.equal(sb.provided.RemainingMs(99), 0, 'cas 1 : RemainingMs inconnu = 0')
-
--- Cas 2 : un ticket inconnu est ignore, le repli par timeout joue ensuite.
-local avant = #evenements(sb, 'gf_killcam:playVideo')
-rendre(sb, 'k999-abc', { segment(32) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), avant,
-    'cas 2 : ticket inconnu ignore, pas de playVideo')
-sb:advance(sb.env.Config.Video.WaitMs)
-local replis = evenements(sb, 'gf_killcam:play')
-T.equal(#replis, 1, 'cas 2 : repli de donnees apres WaitMs')
-T.equal(replis[1].cible, 1, 'cas 2 : repli destine a la victime')
-T.equal(replis[1].args[1], 250000, 'cas 2 : repli au debit de 250000')
-T.equal(replis[1].args[2].duration, 8, 'cas 2 : clip de donnees de 8 secondes')
-T.equal(sb.provided.RemainingMs(1), 8000 + 300, 'cas 2 : Restants recalcule apres le repli')
-
--- Cas 3 : le clip d'un autre joueur que le tueur attendu est ignore.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-rendre(sb, ticket, { segment(32) }, 3)
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 3 : clip d un autre tueur refuse')
-sb:advance(sb.env.Config.Video.WaitMs)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1, 'cas 3 : le repli joue quand meme apres le refus')
-
--- Cas 4 : un segment au-dela du plafond unitaire est refuse.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-rendre(sb, ticket, { segment(SEGMENT_MAX + 1) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 4 : segment trop gros refuse')
-sb:advance(sb.env.Config.Video.WaitMs)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1, 'cas 4 : repli apres refus')
-
--- Cas 5 : un total au-dela du plafond du contrat est refuse.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-rendre(sb, ticket, { segment(1572864), segment(1572864), segment(1572864) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0,
-    'cas 5 : total du clip au-dessus du plafond refuse')
-sb:advance(sb.env.Config.Video.WaitMs)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1, 'cas 5 : repli apres refus')
-
--- Cas 6 : un segment sans prefixe EBML est refuse.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-rendre(sb, ticket, { string.rep('A', 64) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0,
-    'cas 6 : prefixe EBML absent, clip refuse')
-sb:advance(sb.env.Config.Video.WaitMs)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1, 'cas 6 : repli apres refus')
-
--- Cas 7 : ticket trop long ou d'un autre type, ou segments non conformes.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-rendre(sb, string.rep('k', 49), { segment(32) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 7 : ticket de 49 caracteres refuse')
-rendre(sb, 42, { segment(32) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 7 : ticket non chaine refuse')
-rendre(sb, ticket, 'pas une table')
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 7 : segments non table refuses')
-rendre(sb, ticket, {})
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0, 'cas 7 : clip vide refuse')
-
--- Cas 8 : un clip valide est retransmis, puis le repli ne joue plus.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-local valides = { segment(64), segment(96) }
-rendre(sb, ticket, valides)
-local video = evenements(sb, 'gf_killcam:playVideo')
-T.equal(#video, 1, 'cas 8 : clip valide retransmis')
-T.equal(video[1].cible, 1, 'cas 8 : lecture chez la victime')
-T.equal(video[1].args[1], sb.env.Config.Video.Bps, 'cas 8 : debit latent du contrat')
-T.equal(video[1].args[2], valides, 'cas 8 : segments transmis tels quels')
-T.equal(video[1].args[3], 8000, 'cas 8 : duree de lecture transmise')
-T.equal(video[1].args[4], 'Tueur', 'cas 8 : nom du tueur transmis')
-local transfert8 = math.ceil((#valides[1] + #valides[2]) * 1000
-    / sb.env.Config.Video.Bps) + 200
-T.equal(sb.provided.RemainingMs(1),
-    8000 + sb.env.Config.Video.EndMarginMs + transfert8,
-    'cas 8 : Restants recalcule sur la lecture, sa marge de fin et le transfert')
-sb:advance(sb.env.Config.Video.WaitMs + 1)
-T.equal(#evenements(sb, 'gf_killcam:play'), 0, 'cas 8 : aucun repli apres un clip valide')
-T.equal(#evenements(sb, 'gf_killcam:clipRequest'), 1, 'cas 8 : une seule demande de clip')
-
--- Cas 9 : ReplaySeconds est borne a 12 secondes (et a 3 au minimum).
-sb = serveur()
-sb.env.Config.ReplaySeconds = 30
-jouer(sb)
-T.equal(evenements(sb, 'gf_killcam:clipRequest')[1].args[2], 12000,
-    'cas 9 : duree plafonnee a 12 secondes')
-ticket = ticketDe(sb)
-rendre(sb, ticket, { segment(64) })
-T.equal(evenements(sb, 'gf_killcam:playVideo')[1].args[3], 12000,
-    'cas 9 : lecture de 12 secondes')
-local transfert9 = math.ceil(64 * 1000 / sb.env.Config.Video.Bps) + 200
-T.equal(sb.provided.RemainingMs(1),
-    12000 + sb.env.Config.Video.EndMarginMs + transfert9,
-    'cas 9 : Restants sur 12 secondes, sa marge de fin et le transfert')
-
-sb = serveur()
-sb.env.Config.ReplaySeconds = 1
-jouer(sb)
-T.equal(evenements(sb, 'gf_killcam:clipRequest')[1].args[2], 3000,
-    'cas 9 : duree plancher de 3 secondes')
-T.equal(sb.provided.RemainingMs(1), 3000 + 2500, 'cas 9 : Restants sur 3 secondes')
-
--- Cas 10 : victime deconnectee pendant l'attente.
--- 10a : la victime n'est plus connue du serveur, le clip est refuse.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-sb.noms[1] = nil
-rendre(sb, ticket, { segment(64) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0,
-    'cas 10a : clip refuse si la victime n est plus connectee')
-sb:advance(sb.env.Config.Video.WaitMs)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1,
-    'cas 10a : le repli reste possible apres le refus')
-
--- 10b : playerDropped oublie l'attente, donc plus aucun repli.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-sb.env.source = 1
-sb.events['playerDropped'][1]()
-rendre(sb, ticket, { segment(64) })
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0,
-    'cas 10b : attente oubliee apres la deconnexion')
-sb:advance(sb.env.Config.Video.WaitMs + 1)
-T.equal(#evenements(sb, 'gf_killcam:play'), 0,
-    'cas 10b : aucun repli vers une victime partie')
-T.equal(sb.provided.RemainingMs(1), 0, 'cas 10b : Restants efface a la deconnexion')
-
--- 10c : la deconnexion du tueur oublie aussi l'attente.
-sb = serveur()
-jouer(sb)
-ticket = ticketDe(sb)
-sb.env.source = 2
-sb.events['playerDropped'][1]()
-rendre(sb, ticket, { segment(64) }, 2)
-T.equal(#evenements(sb, 'gf_killcam:playVideo'), 0,
-    'cas 10c : attente oubliee quand le tueur part')
--- Le tueur ne peut plus rendre son clip : le repli part tout de suite, sans
--- attendre l'echeance du ticket.
-local replis = evenements(sb, 'gf_killcam:play')
-T.equal(#replis, 1, 'cas 10c : repli immediat au depart du tueur')
-T.equal(replis[1].cible, 1, 'cas 10c : repli destine a la victime')
-T.equal(sb.provided.RemainingMs(1), 8000 + 300,
-    'cas 10c : attente ramenee a la duree du repli')
-sb:advance(sb.env.Config.Video.WaitMs + 1)
-T.equal(#evenements(sb, 'gf_killcam:play'), 1,
-    'cas 10c : aucun second repli apres le depart du tueur')
-
--- Cas 11 : Config.Video.Enabled = false, la killcam de donnees reste seule.
-sb = serveur()
-sb.env.Config.Video.Enabled = false
-jouer(sb)
-T.equal(#evenements(sb, 'gf_killcam:clipRequest'), 0,
-    'cas 11 : aucune demande de clip quand la video est desactivee')
-local immediat = evenements(sb, 'gf_killcam:play')
-T.equal(#immediat, 1, 'cas 11 : repli immediat sans attente')
-T.equal(immediat[1].cible, 1, 'cas 11 : repli destine a la victime')
-T.equal(sb.provided.RemainingMs(1), 8000,
-    'cas 11 : aucune marge de transfert quand la video est desactivee')
-T.equal(#sb.timeouts, 0,
-    'cas 11 : aucun timeout arme quand la video est desactivee')
-
--- ------------------------------------------------ Serveur : heure du serveur
-
--- Cas 11 bis : base = os.time() * 1000 - GetGameTimer() au chargement.
-sb = serveur()
-sb:advance(1234)
-T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
-    'cas 11 bis : aucune reponse sans demande')
-demanderHeure(sb, 1)
-local heures = evenements(sb, 'gf_killcam:heure')
-T.equal(#heures, 1, 'cas 11 bis : une reponse a la demande')
-T.equal(heures[1].cible, 1, 'cas 11 bis : reponse au seul demandeur')
-T.equal(heures[1].args[1], BASE_HEURE + 1234,
-    'cas 11 bis : heure = base + GetGameTimer')
-
--- Cas 11 ter : une reponse par joueur toutes les 5000 ms, et un refus ne
--- repousse pas l'echeance (4999 ms refuse, 5000 ms accepte).
-sb:advance(4999)
-demanderHeure(sb, 1)
-T.equal(#evenements(sb, 'gf_killcam:heure'), 1,
-    'cas 11 ter : demande a 4999 ms refusee')
-sb:advance(1)
-demanderHeure(sb, 1)
-heures = evenements(sb, 'gf_killcam:heure')
-T.equal(#heures, 2, 'cas 11 ter : demande a 5000 ms acceptee')
-T.equal(heures[2].args[1], BASE_HEURE + 6234,
-    'cas 11 ter : heure de la seconde reponse')
-
--- Cas 11 quater : sources invalides, sans nom de joueur, sans reponse.
-sb = serveur()
-demanderHeure(sb, 0)
-demanderHeure(sb, -1)
-demanderHeure(sb, '1')
-sb.noms[3] = nil
-demanderHeure(sb, 3)
-T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
-    'cas 11 quater : sources invalides ignorees')
-
--- Cas 11 quinquies : video desactivee, le serveur ne repond pas.
-sb = serveur()
-sb.env.Config.Video.Enabled = false
-demanderHeure(sb, 1)
-T.equal(#evenements(sb, 'gf_killcam:heure'), 0,
-    'cas 11 quinquies : aucune reponse quand la video est coupee')
-sb.env.Config.Video.Enabled = true
-
--- ---------------------------------------------------------------- Client
-
--- Faux client : etat d'enregistrement pilotable (mode, vie) et traces NUI.
-local function client()
-    local etat = { mort = false }
-    local latents = {}
-    local calques = {}
-    local etatHud = {
-        hud = { title = 'HUD sentinelle' },
-        vitals = { health = 100, armour = 0 },
-    }
-
-    local sb = F.sandbox({
-        resource = 'gf_killcam',
-        globals = {
-            joaat = function() return 1 end,
-            LocalPlayer = { state = { gf_mode = 'attack' } },
-            PlayerId = function() return 1 end,
-            GetPlayerName = function(id) return id == 1 and 'Tueur' or ('Joueur' .. id) end,
-            GetPlayerServerId = function(id) return id == 1 and 7 or id end,
-            PlayerPedId = function() return 1 end,
-            IsEntityDead = function() return etat.mort end,
-            TriggerLatentServerEvent = function(nom, bps, ...)
-                latents[#latents + 1] = { nom = nom, bps = bps, args = { ... } }
-            end,
-            -- Pile de calques gf_ui et etat du HUD partage avec la capture.
-            exports = {
-                gf_ui = {
-                    PushLayer = function(_, nom) calques[#calques + 1] = 'push:' .. nom end,
-                    PopLayer = function(_, nom) calques[#calques + 1] = 'pop:' .. nom end,
-                    GetHudState = function() return etatHud end,
-                },
-            },
-        },
-    })
-
-    -- Ordre du manifeste : record, capture, replay. Flux vidéo testé : activé,
-    -- quelle que soit la valeur par défaut de config.lua.
-    sb:load(RESSOURCE .. 'config.lua')
-    sb.env.Config.Video.Enabled = true
-    for _, fichier in ipairs({ 'record.lua', 'capture.lua', 'replay.lua' }) do
-        sb:load(RESSOURCE .. fichier)
+-- Envois (serveur ou latents) portant ce nom.
+local function envois(sb, nom)
+    local liste = {}
+    for _, envoi in ipairs(sb.sent) do
+        if envoi.nom == nom then liste[#liste + 1] = envoi end
     end
-
-    sb.etat = etat
-    sb.latents = latents
-    sb.calques = calques
-    sb.etatHud = etatHud
-    return sb
+    return liste
 end
 
-local cl = client()
+-- Morceaux envoyés au serveur pour un ticket donné (args : débit, ticket, index, total, données).
+local function morceauxDe(sb, ticket)
+    local liste = {}
+    for _, envoi in ipairs(envois(sb, 'gf_killcam:clipPart')) do
+        if envoi.args[2] == ticket then liste[#liste + 1] = envoi end
+    end
+    return liste
+end
 
--- Cas 12 : init envoye au chargement, puis a nouveau sur killcamReady.
-T.deepEqual(cl.nuiMessages[1], {
-    action = 'init',
-    config = {
-        width = 854, height = 480, fps = 30, bitrate = 1000000,
-        ringMs = 30000, maxClipChars = 4 * 1024 * 1024,
-    },
-}, 'cas 12 : init du contrat au chargement')
-local reponse = cl:nuiCall('killcamReady', {})
-T.deepEqual(reponse, { ok = true }, 'cas 12 : killcamReady repond ok')
-T.equal(#cl.nuiMessages, 2, 'cas 12 : init renvoye sur killcamReady')
-T.equal(cl.nuiMessages[2].action, 'init', 'cas 12 : second init')
+-- Un passage de la boucle de capture : Wait arrête le passage à cet endroit.
+local function passage(sb)
+    sb:runThread(1)
+end
 
--- Cas 13 : ordres start/stop envoyes uniquement au changement d'etat. Chaque
--- start est precede de l'identite du joueur et de l'etat du HUD gf_ui.
-T.equal(#cl.threads, 2, 'cas 13 : un thread par fichier client (record, capture)')
-local thread = 2
-vider(cl)
+-- Erreur levée par un scénario : signalée, sans interrompre les autres.
+local function scenario(nom, fn)
+    local ok, erreur = pcall(fn)
+    if not ok then T.check(false, nom .. ' : erreur ' .. tostring(erreur)) end
+end
 
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start' },
-    'cas 13 : identite, hudEtat puis start au retour en vie')
-T.deepEqual(cl.nuiMessages[1], { action = 'identite', nom = 'Tueur', id = 7 },
-    'cas 13 : identite du joueur avant le start')
-T.deepEqual(cl.nuiMessages[2], { action = 'hudEtat', etat = cl.etatHud },
-    'cas 13 : etat du HUD gf_ui avant le start')
+local function metaVictime(admin)
+    return {
+        durationMs = 8000, killerName = 'Tueur', killerId = 2,
+        victimName = 'Victime', victimId = 1, weapon = 24, mode = 'attack',
+        killedAt = EPOCH, admin = admin,
+    }
+end
 
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start' },
-    'cas 13 : start non repete')
+-- Réception complète d'un clip de victime : deux morceaux, meta sur le premier.
+local function recevoirClipVictime(sb, id)
+    sb:emit('gf_killcam:videoPart', id, 1, 2, 'GkXfAAAA', metaVictime(false))
+    sb:emit('gf_killcam:videoPart', id, 2, 2, 'BBBB')
+end
 
-cl.env.LocalPlayer.state.gf_mode = nil
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start', 'stop' },
-    'cas 13 : stop hors mode')
+-- ---------------------------------------------------------------- init
+scenario('init', function()
+    local sb = client()
+    local inits = messages(sb, 'init')
+    T.equal(#inits, 1, 'init : envoyé au chargement')
+    local c = inits[1] and inits[1].config or {}
+    T.equal(c.width, 854, 'init : largeur 854')
+    T.equal(c.height, 480, 'init : hauteur 480')
+    T.equal(c.fps, 30, 'init : 30 images par seconde')
+    T.equal(c.bitrate, 600000, 'init : débit 600000 bit/s')
+    T.equal(c.ringMs, 30000, 'init : anneau de 30 s')
+    T.equal(c.maxClipChars, 2 * 1024 * 1024, 'init : clip de 2 Mi caractères au plus')
+    local reponse = sb:nuiCall('killcamReady', {})
+    T.equal(reponse and reponse.ok, true, 'init : killcamReady répond ok')
+    T.equal(#messages(sb, 'init'), 2, 'init : renvoyé à la page quand elle se recharge')
+end)
 
-cl.env.LocalPlayer.state.gf_mode = 'redzone'
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start' },
-    'cas 13 : start au retour en jeu')
+-- ---------------------------------------------------------------- horloge
+scenario('horloge', function()
+    local sb = client()
+    sb.now = 100
+    passage(sb)
+    T.equal(#envois(sb, 'gf_killcam:heure'), 1, 'horloge : demande au démarrage de la capture')
+    sb.now = 140
+    sb:emit('gf_killcam:heure', EPOCH + 100)
+    local horloges = messages(sb, 'horloge')
+    T.equal(#horloges, 1, 'horloge : réponse transmise à la page')
+    T.equal(horloges[1] and horloges[1].epochMs, EPOCH + 120, 'horloge : moitié de l aller-retour (40 ms) ajoutée')
+    sb:emit('gf_killcam:heure', EPOCH + 100)
+    T.equal(#messages(sb, 'horloge'), 1, 'horloge : réponse sans demande en attente ignorée')
 
-cl.env.LocalPlayer.state.gf_mode = 'attack'
-cl:runThread(thread)
-T.deepEqual(actions(cl), {
-    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
-    'stop', 'identite', 'hudEtat', 'start',
-}, 'cas 13 : anneau vide quand le mode change')
+    sb.now = 100 + 60000
+    passage(sb)
+    T.equal(#envois(sb, 'gf_killcam:heure'), 2, 'horloge : nouvelle demande après ClockMs')
+    sb:emit('gf_killcam:heure', 0 / 0)
+    sb:emit('gf_killcam:heure', -5)
+    sb:emit('gf_killcam:heure', math.huge)
+    T.equal(#messages(sb, 'horloge'), 1, 'horloge : valeurs non finies ou négatives ignorées')
+    sb.now = 60140
+    sb:emit('gf_killcam:heure', EPOCH + 60000)
+    T.equal(#messages(sb, 'horloge'), 2, 'horloge : une valeur valide après des invalides est acceptée')
+end)
 
-cl.etat.mort = true
-cl:runThread(thread)
-T.deepEqual(actions(cl), {
-    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
-    'stop', 'identite', 'hudEtat', 'start', 'stop',
-}, 'cas 13 : stop a la mort')
+-- ---------------------------------------------------------------- relais du HUD
+scenario('relais HUD', function()
+    local sb = client()
+    sb:emit('gf_ui:hudMessage', { texte = 'Frag' })
+    local huds = messages(sb, 'hud')
+    T.equal(#huds, 1, 'relais HUD : message de gf_ui relayé à la page')
+    T.equal(huds[1] and huds[1].message and huds[1].message.texte, 'Frag', 'relais HUD : contenu inchangé')
+    sb:emit('gf_ui:hudMessage', 'texte brut')
+    T.equal(#messages(sb, 'hud'), 1, 'relais HUD : message qui n est pas une table ignoré')
+    sb.env.Config.Video.Enabled = false
+    sb:emit('gf_ui:hudMessage', { texte = 'Mort' })
+    T.equal(#messages(sb, 'hud'), 1, 'relais HUD : vidéo coupée, rien relayé')
+end)
 
-cl.etat.mort = false
-cl:runThread(thread)
-T.deepEqual(actions(cl), {
-    'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
-    'stop', 'identite', 'hudEtat', 'start', 'stop', 'identite', 'hudEtat', 'start',
-}, 'cas 13 : start au retour apres la mort')
+-- ---------------------------------------------------------------- capture
+scenario('démarrage, arrêt et changement de mode', function()
+    local sb = client()
+    sb.now = 0
+    passage(sb)
+    T.equal(#messages(sb, 'start'), 1, 'capture : start au premier passage en jeu')
+    T.equal(#messages(sb, 'identite'), 1, 'capture : identité envoyée avant le start')
+    T.equal(#messages(sb, 'hudEtat'), 1, 'capture : état du HUD envoyé avant le start')
+    sb.now = 500
+    passage(sb)
+    T.equal(#messages(sb, 'start'), 1, 'capture : pas de nouveau start sans changement')
+    sb.ctx.mort = true
+    sb.now = 1000
+    passage(sb)
+    T.equal(#messages(sb, 'stop'), 1, 'capture : stop à la mort')
+    sb.ctx.mort = false
+    sb.now = 1500
+    passage(sb)
+    T.equal(#messages(sb, 'start'), 2, 'capture : start à la réapparition')
+    sb.etat.gf_mode = 'redzone'
+    sb.now = 2000
+    passage(sb)
+    T.equal(#messages(sb, 'stop'), 2, 'capture : changement de mode vide l anneau')
+    T.equal(#messages(sb, 'start'), 3, 'capture : nouveau start dans le nouveau mode')
+end)
 
--- Cas 13 bis : la page (re)charge pendant la capture, par exemple apres un
--- restart. Le premier start est parti avant qu'elle existe : il repart.
-vider(cl)
-cl:nuiCall('killcamReady', {})
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'init', 'identite', 'hudEtat', 'start' },
-    'cas 13 bis : killcamReady relance la capture')
-cl:runThread(thread)
-T.deepEqual(actions(cl), { 'init', 'identite', 'hudEtat', 'start' },
-    'cas 13 bis : une seule fois')
+scenario('conditions de capture', function()
+    local cas = {
+        { 'ressource coupée', function(sb) sb.env.Config.Enabled = false end },
+        { 'vidéo coupée', function(sb) sb.env.Config.Video.Enabled = false end },
+        { 'mode non reconnu', function(sb) sb.etat.gf_mode = 'lobby' end },
+        { 'ped absent', function(sb) sb.ctx.ped = 0 end },
+    }
+    for _, cond in ipairs(cas) do
+        local sb = client()
+        cond[2](sb)
+        passage(sb)
+        T.equal(#messages(sb, 'start'), 0, 'conditions : pas de capture si ' .. cond[1])
+    end
+end)
 
--- Cas 14 : clipRequest refuse les tickets invalides, accepte les autres.
-vider(cl)
-cl:emit('gf_killcam:clipRequest', 7, 8000)
-T.equal(#cl.nuiMessages, 0, 'cas 14 : ticket non chaine refuse')
-cl:emit('gf_killcam:clipRequest', string.rep('k', 49), 8000)
-T.equal(#cl.nuiMessages, 0, 'cas 14 : ticket trop long refuse')
+-- ---------------------------------------------------------------- demande de clip
+scenario('clip demandé', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k1-abc', 8000)
+    local demandes = messages(sb, 'clip')
+    T.equal(#demandes, 1, 'clip : demande transmise à la page')
+    T.equal(demandes[1] and demandes[1].ticket, 'k1-abc', 'clip : ticket transmis')
+    T.equal(demandes[1] and demandes[1].durationMs, 8000, 'clip : durée transmise')
+    sb:emit('gf_killcam:clipRequest', 'a b', 8000)
+    sb:emit('gf_killcam:clipRequest', string.rep('k', 49), 8000)
+    sb:emit('gf_killcam:clipRequest', 42, 8000)
+    T.equal(#messages(sb, 'clip'), 1, 'clip : ticket mal formé ignoré')
+end)
 
-cl:emit('gf_killcam:clipRequest', 'k1-abc', 8000)
-T.deepEqual(cl.nuiMessages[1], {
-    action = 'clip', ticket = 'k1-abc', durationMs = 8000,
-}, 'cas 14 : clip demande a la page')
+-- ---------------------------------------------------------------- envoi par morceaux
+scenario('envoi par morceaux', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k1-abc', 8000)
+    -- 65546 caractères : deux morceaux, le second de 10 caractères.
+    local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
+    local reponse = sb:nuiCall('killcamClip', { ticket = 'k1-abc', ok = true, segments = { segment } })
+    T.equal(reponse and reponse.ok, true, 'envoi : la page reçoit ok aussitôt')
+    local premiers = envois(sb, 'gf_killcam:clipPart')
+    T.equal(#premiers, 1, 'envoi : premier morceau parti aussitôt')
+    T.equal(premiers[1] and premiers[1].args[1], DEBIT, 'envoi : débit UploadBps')
+    T.equal(premiers[1] and premiers[1].args[2], 'k1-abc', 'envoi : ticket transmis')
+    T.equal(premiers[1] and premiers[1].args[3], 1, 'envoi : index 1')
+    T.equal(premiers[1] and premiers[1].args[4], 2, 'envoi : total de 2 morceaux')
+    T.equal(premiers[1] and #premiers[1].args[5], PARTIE, 'envoi : premier morceau de 65536 caractères')
+    sb:advance(PAUSE - 1)
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 1, 'envoi : le suivant attend le transfert du premier')
+    sb:advance(1)
+    local tous = envois(sb, 'gf_killcam:clipPart')
+    T.equal(#tous, 2, 'envoi : suivant après ceil(taille / débit) + 50 ms')
+    T.equal(tous[2] and tous[2].args[3], 2, 'envoi : index 2')
+    T.equal(tous[2] and tous[2].args[5], string.rep('B', 10), 'envoi : dernier morceau')
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'envoi : aucun échec annoncé')
+    sb:nuiCall('killcamClip', { ticket = 'k1-abc', ok = true, segments = { segment } })
+    sb:advance(10000)
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'envoi : ticket consommé, rien de plus envoyé')
+end)
 
--- Cas 15 : un ticket qui n'est pas en attente est ignore, callback compris.
-local cb = cl:nuiCall('killcamClip',
-    { ticket = 'inconnu', ok = true, segments = { segment(32) } })
-T.deepEqual(cb, { ok = true }, 'cas 15 : killcamClip repond toujours ok')
-T.equal(#cl.latents, 0, 'cas 15 : ticket inconnu ignore')
+scenario('échec annoncé par la page', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k2-abc', 8000)
+    sb:nuiCall('killcamClip', { ticket = 'k2-abc', ok = false, reason = 'encodeur' })
+    local echecs = envois(sb, 'gf_killcam:clipFailed')
+    T.equal(#echecs, 1, 'échec : clipFailed envoyé au serveur')
+    T.equal(echecs[1] and echecs[1].args[1], 'k2-abc', 'échec : ticket transmis')
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 0, 'échec : aucun morceau envoyé')
+end)
 
--- Cas 16 : un clip rendu sans succes n'est pas transmis.
-cl:emit('gf_killcam:clipRequest', 'k2-abc', 8000)
-cl:nuiCall('killcamClip', { ticket = 'k2-abc', ok = false, reason = 'encodeur' })
-T.equal(#cl.latents, 0, 'cas 16 : echec de capture non transmis')
+scenario('clip trop gros', function()
+    local sb = client()
+    sb.env.Config.Video.MaxParts = 1
+    sb:emit('gf_killcam:clipRequest', 'k3-abc', 8000)
+    sb:nuiCall('killcamClip', { ticket = 'k3-abc', ok = true, segments = { 'GkXf' .. string.rep('A', PARTIE) } })
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 1, 'trop gros : deux morceaux pour MaxParts 1, clipFailed')
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 0, 'trop gros : aucun morceau envoyé')
+end)
 
--- Cas 17 : un ticket expire avant l'arrivee du clip est ignore.
-cl:emit('gf_killcam:clipRequest', 'k3-abc', 8000)
-cl:advance(cl.env.Config.Video.WaitMs + 1)
-cl:nuiCall('killcamClip', { ticket = 'k3-abc', ok = true, segments = { segment(32) } })
-T.equal(#cl.latents, 0, 'cas 17 : ticket expire ignore')
+scenario('réponse tardive', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k4-abc', 8000)
+    sb:advance(ATTENTE_MS + 1)
+    sb:nuiCall('killcamClip', { ticket = 'k4-abc', ok = true, segments = { 'GkXfAAAA' } })
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 0, 'tardif : aucun morceau envoyé après WaitMs')
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'tardif : rien envoyé, le serveur abandonne de lui-même')
+end)
 
--- Cas 18 : un clip valide part en latent, le ticket est oublie.
-local segments = { segment(64), segment(96) }
-cl:emit('gf_killcam:clipRequest', 'k4-abc', 8000)
-cb = cl:nuiCall('killcamClip', { ticket = 'k4-abc', ok = true, segments = segments })
-T.deepEqual(cb, { ok = true }, 'cas 18 : killcamClip repond ok')
-T.equal(#cl.latents, 1, 'cas 18 : clip transmis au serveur')
-T.equal(cl.latents[1].nom, 'gf_killcam:clip', 'cas 18 : evenement latent du contrat')
-T.equal(cl.latents[1].bps, cl.env.Config.Video.Bps, 'cas 18 : debit latent du contrat')
-T.equal(cl.latents[1].args[1], 'k4-abc', 'cas 18 : ticket transmis')
-T.equal(cl.latents[1].args[2], segments, 'cas 18 : segments transmis')
-cl:nuiCall('killcamClip', { ticket = 'k4-abc', ok = true, segments = segments })
-T.equal(#cl.latents, 1, 'cas 18 : ticket oublie apres transmission')
+-- ---------------------------------------------------------------- file d envoi
+-- Les clips partent un par un, dans l'ordre des demandes : le second ne démarre
+-- qu'après la pause du dernier morceau du premier.
+scenario('file d envoi : un clip à la fois', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k11-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k12-abc', 8000)
+    -- Deux morceaux par clip : PARTIE caractères, puis 10 (PAUSE puis 51 ms).
+    local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
+    sb:nuiCall('killcamClip', { ticket = 'k11-abc', ok = true, segments = { segment } })
+    sb:nuiCall('killcamClip', { ticket = 'k12-abc', ok = true, segments = { segment } })
+    local envoyes = envois(sb, 'gf_killcam:clipPart')
+    T.equal(#envoyes, 1, 'file : le second clip ne part pas en parallèle du premier')
+    T.equal(envoyes[1] and envoyes[1].args[2], 'k11-abc', 'file : le premier clip part en premier')
+    sb:advance(PAUSE)
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'file : deuxième morceau du premier clip à PAUSE')
+    sb:advance(50)
+    T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'file : le second clip attend la pause du dernier morceau du premier')
+    sb:advance(1)
+    envoyes = envois(sb, 'gf_killcam:clipPart')
+    T.equal(#envoyes, 3, 'file : premier morceau du second clip à la fin de la pause du premier')
+    T.equal(envoyes[3] and envoyes[3].args[2], 'k12-abc', 'file : le second clip part après le premier')
+    T.equal(envoyes[3] and envoyes[3].args[3], 1, 'file : morceau 1 du second clip')
+    sb:advance(PAUSE)
+    T.equal(#morceauxDe(sb, 'k12-abc'), 2, 'file : deuxième morceau du second clip')
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : aucun échec annoncé')
+end)
 
--- Cas 19 : fermeture de la lecture video par la page.
-vider(cl)
-local rep = cl:nuiCall('killcamEnded', {})
-T.deepEqual(rep, { ok = true }, 'cas 19 : killcamEnded repond ok')
-T.deepEqual(cl.focus, { false, false }, 'cas 19 : focus rendu sur killcamEnded')
-T.deepEqual(actions(cl), { 'close' }, 'cas 19 : close envoye sur killcamEnded')
-T.deepEqual(cl.calques, {}, 'cas 19 : aucun calque empile hors lecture')
+-- Un clip qui ne peut plus partir entier avant son échéance (7000 ms depuis la demande)
+-- est abandonné par clipFailed, sans morceau envoyé ; le clip suivant de la file part
+-- quand même. L'estimation porte sur tout le clip : 21 morceaux pleins et un de
+-- 44500 caractères occupent 6650 ms. Le clip k22 (306 + 51 ms) finirait à 7007 ms,
+-- alors que son premier morceau seul tiendrait (6650 + 306 = 6956 ms).
+scenario('file d envoi : clip trop tardif abandonné, le suivant part', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k21-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k22-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k23-abc', 8000)
+    local longue = 'GkXf' .. string.rep('A', 21 * PARTIE + 44500 - 4)
+    local courte = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
+    sb:nuiCall('killcamClip', { ticket = 'k21-abc', ok = true, segments = { longue } })
+    sb:nuiCall('killcamClip', { ticket = 'k22-abc', ok = true, segments = { courte } })
+    sb:nuiCall('killcamClip', { ticket = 'k23-abc', ok = true, segments = { 'GkXfAAAA' } })
+    -- Vingt et une pauses de 306 ms : les 22 morceaux du premier clip sont partis.
+    for _ = 1, 21 do sb:advance(PAUSE) end
+    T.equal(#morceauxDe(sb, 'k21-abc'), 22, 'file : 22 morceaux du premier clip partis')
+    sb:advance(223)
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : rien décidé avant la fin de la pause du premier clip (6649 ms)')
+    T.equal(#morceauxDe(sb, 'k23-abc'), 0, 'file : le clip suivant n a pas encore démarré (6649 ms)')
+    sb:advance(1)
+    local echecs = envois(sb, 'gf_killcam:clipFailed')
+    T.equal(#echecs, 1, 'file : clip trop tardif annoncé au serveur (6650 ms)')
+    T.equal(echecs[1] and echecs[1].args[1], 'k22-abc', 'file : le clip abandonné est k22')
+    T.equal(#morceauxDe(sb, 'k22-abc'), 0, 'file : aucun morceau du clip abandonné')
+    local suivants = morceauxDe(sb, 'k23-abc')
+    T.equal(#suivants, 1, 'file : le clip suivant tient encore et part (6650 ms)')
+    T.equal(suivants[1] and suivants[1].args[3], 1, 'file : clip suivant, morceau 1')
+    T.equal(suivants[1] and suivants[1].args[4], 1, 'file : clip suivant, un seul morceau')
+end)
 
-vider(cl)
-cl:nuiCall('killcamSkip', {})
-T.deepEqual(cl.focus, { false, false }, 'cas 19 : focus rendu sur killcamSkip')
-T.deepEqual(actions(cl), { 'close' }, 'cas 19 : close envoye sur killcamSkip')
+-- Un clip qui ne tiendrait pas entre sa demande et son échéance n'est pas envoyé du tout :
+-- 30 morceaux pleins occupent 9180 ms, pour 7000 ms.
+scenario('file d envoi : clip trop long abandonné sans envoi', function()
+    local sb = client()
+    sb:emit('gf_killcam:clipRequest', 'k31-abc', 8000)
+    sb:nuiCall('killcamClip', { ticket = 'k31-abc', ok = true, segments = { 'GkXf' .. string.rep('A', 30 * PARTIE - 4) } })
+    T.equal(#morceauxDe(sb, 'k31-abc'), 0, 'trop long : aucun morceau envoyé')
+    local echecs = envois(sb, 'gf_killcam:clipFailed')
+    T.equal(#echecs, 1, 'trop long : clipFailed envoyé au serveur')
+    T.equal(echecs[1] and echecs[1].args[1], 'k31-abc', 'trop long : ticket transmis')
+end)
 
-vider(cl)
-cl:nuiCall('killcamError', { reason = 'decode' })
-T.deepEqual(cl.focus, { false, false }, 'cas 19 : focus rendu sur killcamError')
-T.deepEqual(actions(cl), { 'close' }, 'cas 19 : close envoye sur killcamError')
+-- ---------------------------------------------------------------- lecture victime
+scenario('lecture victime', function()
+    local sb = client()
+    sb:emit('gf_killcam:videoPart', 'k5-abc', 1, 2, 'GkXfAAAA', metaVictime(false))
+    T.equal(#messages(sb, 'play'), 0, 'victime : rien avant le dernier morceau')
+    sb:emit('gf_killcam:videoPart', 'k5-abc', 2, 2, 'BBBB')
+    local lectures = messages(sb, 'play')
+    T.equal(#lectures, 1, 'victime : lecture lancée à la réception complète')
+    T.equal(lectures[1] and lectures[1].segments[1], 'GkXfAAAABBBB', 'victime : clip concaténé dans l ordre')
+    T.equal(lectures[1] and lectures[1].durationMs, 8000, 'victime : durée du clip')
+    T.equal(lectures[1] and lectures[1].killerName, 'Tueur', 'victime : nom du tueur')
+    T.equal(lectures[1] and lectures[1].meta.admin, false, 'victime : meta transmise')
+    T.deepEqual(sb.focus, { true, true }, 'victime : focus NUI pris')
+    T.deepEqual(sb.calques.push, { 'gf_killcam' }, 'victime : calque empilé une fois')
+    sb:advance(8000 + MARGE_MS - 1)
+    T.equal(#messages(sb, 'close'), 0, 'victime : page ouverte jusqu à durationMs + EndMarginMs')
+    sb:advance(1)
+    T.equal(#messages(sb, 'close'), 1, 'victime : fermeture à durationMs + EndMarginMs')
+    T.deepEqual(sb.focus, { false, false }, 'victime : focus rendu à la fermeture')
+    T.deepEqual(sb.calques.pop, { 'gf_killcam' }, 'victime : calque retiré une fois')
+end)
 
--- Un incident de capture ne ferme aucune lecture et ne touche pas au focus.
-vider(cl)
-cl:nuiCall('captureError', { reason = 'hud : dessin impossible' })
-T.deepEqual(actions(cl), {}, 'captureError : aucun message a la page')
-T.equal(#cl.focusCalls, 0, 'captureError : focus intact')
+scenario('fin de lecture victime', function()
+    for _, nom in ipairs({ 'killcamEnded', 'killcamSkip', 'killcamError' }) do
+        local sb = client()
+        recevoirClipVictime(sb, 'k6-abc')
+        sb:nuiCall(nom, {})
+        T.equal(#messages(sb, 'close'), 1, 'fin (' .. nom .. ') : page fermée')
+        T.deepEqual(sb.focus, { false, false }, 'fin (' .. nom .. ') : focus rendu')
+        T.equal(#sb.calques.pop, 1, 'fin (' .. nom .. ') : calque retiré')
+        sb:advance(20000)
+        T.equal(#messages(sb, 'close'), 1, 'fin (' .. nom .. ') : la minuterie ne referme pas une seconde fois')
+        T.equal(#sb.calques.pop, 1, 'fin (' .. nom .. ') : calque retiré une seule fois')
+    end
+end)
 
--- Cas 20 : playVideo ferme le rejeu, prend le focus, puis le rend.
-local arrets = 0
-cl.env.GFKillcamReplay.stop = function() arrets = arrets + 1 end
-vider(cl)
-local lecture = { segment(64) }
-cl:emit('gf_killcam:playVideo', lecture, 8000, 'Tueur')
-T.equal(arrets, 1, 'cas 20 : rejeu de donnees arrete avant la video')
-T.deepEqual(cl.focusCalls[1], { true, true }, 'cas 20 : focus et curseur pris pour la video')
-T.deepEqual(cl.nuiMessages[1], {
-    action = 'play',
-    segments = lecture,
-    durationMs = 8000,
-    killerName = 'Tueur',
-}, 'cas 20 : lecture video demandee a la page')
-T.deepEqual(cl.calques, { 'push:gf_killcam' }, 'cas 20 : calque NUI empile pendant la lecture')
-cl:advance(8000 + cl.env.Config.Video.EndMarginMs)
-T.deepEqual(cl.focus, { false, false }, 'cas 20 : focus rendu par le delai de securite')
-T.deepEqual(cl.calques, { 'push:gf_killcam', 'pop:gf_killcam' },
-    'cas 20 : calque NUI retire au delai de securite')
+scenario('abandon et délai de réception', function()
+    local sb = client()
+    sb:emit('gf_killcam:videoPart', 'k7-abc', 1, 2, 'GkXfAAAA', metaVictime(false))
+    sb:emit('gf_killcam:videoAbort', 'k7-abc')
+    sb:emit('gf_killcam:videoPart', 'k7-abc', 2, 2, 'BBBB')
+    T.equal(#messages(sb, 'play'), 0, 'abandon : le clip abandonné ne joue pas')
+    sb:emit('gf_killcam:videoPart', 'k8-abc', 1, 2, 'GkXfAAAA', metaVictime(false))
+    sb:advance(15001)
+    sb:emit('gf_killcam:videoPart', 'k8-abc', 2, 2, 'BBBB')
+    T.equal(#messages(sb, 'play'), 0, 'délai : clip incomplet après 15 s jeté')
+    sb:emit('gf_killcam:videoPart', 'a b', 1, 1, 'GkXfAAAA', metaVictime(false))
+    T.equal(#messages(sb, 'play'), 0, 'arguments : identifiant mal formé ignoré')
+end)
 
--- Cas 21 : une lecture fermee par la page desarme le delai de securite.
-vider(cl)
-cl:emit('gf_killcam:playVideo', lecture, 8000, 'Tueur')
-cl:nuiCall('killcamEnded', {})
-local appels = #cl.focusCalls
-cl:advance(8000 + cl.env.Config.Video.EndMarginMs)
-T.equal(#cl.focusCalls, appels,
-    'cas 21 : delai de securite inactif apres fermeture par la page')
+-- ---------------------------------------------------------------- lecture admin
+scenario('lecture admin', function()
+    local sb = client()
+    sb:emit('gf_killcam:videoPart', 'k9-abc', 1, 1, 'GkXfAAAA', metaVictime(true))
+    local lectures = messages(sb, 'play')
+    T.equal(#lectures, 1, 'admin : lecture lancée')
+    T.equal(lectures[1] and lectures[1].meta.admin, true, 'admin : meta admin vraie')
+    sb:advance(600000)
+    T.equal(#messages(sb, 'close'), 0, 'admin : aucune fermeture automatique')
+    sb:nuiCall('killcamEnded', {})
+    T.equal(#messages(sb, 'close'), 0, 'admin : la fin du clip ne ferme pas la page')
+    sb:nuiCall('killcamSkip', {})
+    T.equal(#messages(sb, 'close'), 0, 'admin : Échap géré par la page, sans fermeture')
+    T.equal(#sb.calques.push, 1, 'admin : calque empilé une fois')
+end)
 
--- Cas 21 bis : le delai de securite suit Config.Video.EndMarginMs, pas une
--- constante recopiee dans capture.lua.
-vider(cl)
-local marge = cl.env.Config.Video.EndMarginMs
-cl.env.Config.Video.EndMarginMs = 4500
-cl:emit('gf_killcam:playVideo', lecture, 8000, 'Tueur')
-cl:advance(8000 + 4499)
-T.deepEqual(cl.focus, { true, true }, 'cas 21 bis : page gardee avant la marge')
-cl:advance(2)
-T.deepEqual(cl.focus, { false, false }, 'cas 21 bis : marge lue dans la config')
-cl.env.Config.Video.EndMarginMs = marge
+-- ---------------------------------------------------------------- liste admin
+scenario('liste admin', function()
+    local sb = client()
+    local liste = { { id = 'k10-abc', killerName = 'Tueur', chars = 20 } }
+    sb:emit('gf_killcam:adminList', liste)
+    local listes = messages(sb, 'adminList')
+    T.equal(#listes, 1, 'liste : affichée')
+    T.deepEqual(listes[1] and listes[1].clips, liste, 'liste : clips transmis tels quels')
+    T.deepEqual(sb.focus, { true, true }, 'liste : focus NUI pris')
+    T.equal(#sb.calques.push, 1, 'liste : calque empilé')
+    sb:nuiCall('killcamAdminWatch', { id = 'k10-abc' })
+    local demandes = envois(sb, 'gf_killcam:adminWatch')
+    T.equal(#demandes, 1, 'liste : visionnage demandé au serveur')
+    T.equal(demandes[1] and demandes[1].args[1], 'k10-abc', 'liste : identifiant transmis')
+    sb:nuiCall('killcamAdminWatch', { id = 'a b' })
+    T.equal(#envois(sb, 'gf_killcam:adminWatch'), 1, 'liste : identifiant mal formé non transmis')
+    sb:nuiCall('killcamAdminClose', {})
+    T.equal(#messages(sb, 'close'), 1, 'liste : Fermer ferme la page')
+    T.deepEqual(sb.focus, { false, false }, 'liste : focus rendu')
+    T.equal(#sb.calques.pop, 1, 'liste : calque retiré une fois')
+end)
 
--- Cas 22 : une lecture incomplete est ignoree.
-vider(cl)
-arrets = 0
-cl:emit('gf_killcam:playVideo', nil, 8000, 'Tueur')
-T.equal(arrets, 0, 'cas 22 : pas d arret du rejeu sans segments')
-T.equal(#cl.nuiMessages, 0, 'cas 22 : aucune lecture demandee sans segments')
-T.equal(#cl.focusCalls, 0, 'cas 22 : focus non pris sans segments')
+scenario('commande /killcams', function()
+    local sb = client()
+    T.check(type(sb.commandes.killcams) == 'function', 'commande : /killcams enregistrée')
+    if type(sb.commandes.killcams) == 'function' then sb.commandes.killcams() end
+    T.equal(#envois(sb, 'gf_killcam:adminList'), 1, 'commande : /killcams demande la liste au serveur')
+end)
 
--- Cas 23 : relais gf_ui:hudMessage, coupe avec la video.
-local relaisClient = client()
-relaisClient.env.Config.Video.Enabled = false
-vider(relaisClient)
-local messageHud = { type = 'hud', data = { title = 'Relais' } }
-relaisClient:emit('gf_ui:hudMessage', messageHud)
-T.equal(#relaisClient.nuiMessages, 0,
-    'cas 23 : relais ignore quand la video est coupee')
+-- ---------------------------------------------------------------- arrêt et anciens chemins
+scenario('arrêt de la ressource', function()
+    local sb = client()
+    sb:emit('gf_killcam:adminList', {})
+    sb:emit('onResourceStop', 'autre')
+    T.deepEqual(sb.focus, { true, true }, 'arrêt : une autre ressource ne touche pas au focus')
+    sb:emit('onResourceStop', 'gf_killcam')
+    T.deepEqual(sb.focus, { false, false }, 'arrêt : focus rendu')
+    T.equal(#sb.calques.pop, 1, 'arrêt : calque retiré')
+end)
 
-relaisClient.env.Config.Video.Enabled = true
-relaisClient:emit('gf_ui:hudMessage', messageHud)
-T.equal(#relaisClient.nuiMessages, 1, 'cas 23 : relais envoye quand la video est active')
-T.deepEqual(relaisClient.nuiMessages[1], { action = 'hud', message = messageHud },
-    'cas 23 : message du relais transmis a la page')
-relaisClient:emit('gf_ui:hudMessage', 'pas une table')
-T.equal(#relaisClient.nuiMessages, 1, 'cas 23 : message non table ignore')
-
--- Cas 24 : un export GetHudState en echec ou non table donne un etat vide,
--- et le start part quand meme.
-local sansExport = client()
-vider(sansExport)
-sansExport.env.exports.gf_ui.GetHudState = function() error('export indisponible') end
-sansExport:runThread(thread)
-T.deepEqual(actions(sansExport), { 'identite', 'hudEtat', 'start' },
-    'cas 24 : start malgre un export en echec')
-T.deepEqual(sansExport.nuiMessages[2], { action = 'hudEtat', etat = {} },
-    'cas 24 : etat vide apres une erreur')
-
-local etatInvalide = client()
-vider(etatInvalide)
-etatInvalide.env.exports.gf_ui.GetHudState = function() return 'pas une table' end
-etatInvalide:runThread(thread)
-T.deepEqual(etatInvalide.nuiMessages[2], { action = 'hudEtat', etat = {} },
-    'cas 24 : etat vide quand l export ne rend pas une table')
-
--- Cas 25 : une reponse d'heure sans demande en attente est ignoree.
-local sansDemande = client()
-vider(sansDemande)
-sansDemande:emit('gf_killcam:heure', BASE_HEURE)
-T.equal(#sansDemande.nuiMessages, 0,
-    'cas 25 : heure ignoree sans demande en attente')
-
--- Cas 26 : l'heure recue est corrigee de la moitie de l'aller-retour.
-local avecHeure = client()
-vider(avecHeure)
-avecHeure:runThread(thread)
-T.equal(#evenements(avecHeure, 'gf_killcam:heure'), 1,
-    'cas 26 : une demande d heure au start')
-T.deepEqual(actions(avecHeure), { 'identite', 'hudEtat', 'start' },
-    'cas 26 : preparation puis start')
-avecHeure:advance(101)
-avecHeure:emit('gf_killcam:heure', BASE_HEURE)
-T.equal(#avecHeure.nuiMessages, 4, 'cas 26 : horloge envoyee a la page')
-T.deepEqual(avecHeure.nuiMessages[4], { action = 'horloge', epochMs = BASE_HEURE + 50 },
-    'cas 26 : moitie de l aller-retour arrondie vers le bas')
-T.equal(#evenements(avecHeure, 'gf_killcam:heure'), 1,
-    'cas 26 : demande initiale envoyee une seule fois')
-avecHeure:emit('gf_killcam:heure', BASE_HEURE + 1000)
-T.equal(#avecHeure.nuiMessages, 4, 'cas 26 : seconde reponse ignoree sans demande')
-
--- Cas 27 : la boucle redemande l'heure une fois par ClockMs, pas avant.
-local boucle = client()
-vider(boucle)
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 1,
-    'cas 27 : une demande au start')
-boucle:advance(59999)
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 1,
-    'cas 27 : aucune demande avant ClockMs')
-boucle:advance(1)
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
-    'cas 27 : une demande a ClockMs')
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
-    'cas 27 : pas de double demande')
-boucle:advance(59999)
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 2,
-    'cas 27 : rien avant le second ClockMs')
-boucle:advance(1)
-boucle:runThread(thread)
-T.equal(#evenements(boucle, 'gf_killcam:heure'), 3,
-    'cas 27 : une demande au second ClockMs')
-
--- Cas 28 : aucune demande quand la video est coupee ou la capture interdite.
-local coupee = client()
-coupee.env.Config.Video.Enabled = false
-vider(coupee)
-coupee:runThread(thread)
-T.equal(#evenements(coupee, 'gf_killcam:heure'), 0,
-    'cas 28 : aucune demande quand la video est coupee')
-T.deepEqual(actions(coupee), {}, 'cas 28 : aucun ordre quand la video est coupee')
-coupee:advance(60000)
-coupee:runThread(thread)
-T.equal(#evenements(coupee, 'gf_killcam:heure'), 0,
-    'cas 28 : aucune demande periodique quand la video est coupee')
-coupee.env.Config.Video.Enabled = true
-
-local horsMode = client()
-horsMode.env.LocalPlayer.state.gf_mode = 'lobby'
-vider(horsMode)
-horsMode:runThread(thread)
-T.equal(#evenements(horsMode, 'gf_killcam:heure'), 0,
-    'cas 28 : aucune demande quand la capture est interdite')
-T.deepEqual(actions(horsMode), {}, 'cas 28 : aucun ordre hors capture')
+scenario('anciens chemins supprimés', function()
+    local sb = client()
+    for _, nom in ipairs({ 'gf_killcam:play', 'gf_killcam:playVideo', 'gf_killcam:samples' }) do
+        T.equal(sb.events[nom], nil, 'suppression : ' .. nom .. ' non écouté')
+    end
+    T.equal(sb.env.GFKillcamReplay, nil, 'suppression : GFKillcamReplay absent')
+    T.equal(sb.env.GFKillcamRecord, nil, 'suppression : GFKillcamRecord absent')
+end)
 
 T.finish('killcam video')

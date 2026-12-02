@@ -84,4 +84,4 @@ mots.
 | [0009](0009-pack-voitures-hors-git.md) | gros pack de voitures hors du dépôt Git, monté en production | accepté |
 | [0010](0010-hud-combat-jauges-et-trefle.md) | HUD de combat : kevlar en bleu, bandeau de score aux couleurs des côtés, logo du trèfle | accepté |
 | [0011](0011-sans-degats-de-chute.md) | pas de dégâts de chute dans les modes (`Config.FallDamage`) | accepté |
-| [0012](0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image | accepté (étape 1) |
+| [0012](0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image | accepté (étapes 1 à 4) |

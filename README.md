@@ -167,6 +167,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 | `freeze <id>` | admin | bascule gel/dégel de la cible, notifiée ; le gel est oublié à la déconnexion |
 | `spectate [id]` | admin | en jeu seulement : `spectate [id]` regarde le joueur, `spectate` seul arrête ; même monde, cible non prévenue, arrêt automatique si elle part |
 | `screen [id]` | admin | en jeu seulement : `screen <id>` regarde l'écran réel du joueur (2 à 5 images/s), `screen` seul arrête ; cible non prévenue, arrêt automatique après 10 min |
+| `killcams` | admin | en jeu seulement : ouvre la liste des killcams gardées 10 minutes en mémoire (vidéo de l'écran du tueur) ; même action que le bouton KILLCAMS du panneau F10, onglet OUTILS |
 | `announce <texte...>` | admin | annonce à tous (titre ANNONCE, 8 s) ; texte nettoyé de 1 à 120 caractères, auteur et texte journalisés |
 | touche **E** en Redzone | tous | prendre son véhicule sur un point véhicule |
 | touche **F** en Redzone | tous | sortir du véhicule (il disparaît) |
@@ -283,7 +284,7 @@ server-data/
   resources/[gunfight]/
     gf_db       migrations du schéma MariaDB au démarrage (gf_schema_version)
     gf_core     modes, apparition, armes, morts, anti-tir sur coéquipier
-    gf_killcam  killcam : la victime revoit les dernières secondes du point de vue du tueur
+    gf_killcam  killcam : la victime revoit la vidéo de l'écran de son tueur ; les admins relisent les clips 10 minutes
     gf_lobby    création de personnage, caméra fixe, escouade, invitations, choix du mode
     gf_attack   mode Attaque de zone
     gf_redzone  mode Redzone
@@ -704,7 +705,7 @@ Décisions consignées : [ADR 0001 — protection de branche](docs/adr/0001-prot
 [ADR 0003 — méthode de développement](docs/adr/0003-methode-de-developpement.md)
 et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md),
 puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-graphique-nui.md)
-et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md).
+et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md).
 
 État réel à ne pas surinterpréter :
 

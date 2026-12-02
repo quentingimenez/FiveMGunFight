@@ -50,7 +50,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C22 | Calques NUI possédés par gf_ui | moyenne | 🧪 | C17, C18 | A2, N2 |
 | C23 | gf_core sans connaissance des modes | moyenne | 🧪 | C17, C18, C19 | A1, A2 |
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
-| C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
+| C25 | Killcam refaite proprement | moyenne | 🧪 | — | P1, V6 |
 | C26 | Image du bot Discord publiée et suivie | basse | 🧪 | — | E3 |
 | C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
 
@@ -545,15 +545,23 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 
 ## C25 — Killcam refaite proprement
 
-- **Constat** : la killcam vidéo (ADR [0006](adr/0006-killcam-video.md)) est
-  coupée (`Config.Video.Enabled = false`, 30 novembre 2026) : en attaque de
-  zone, le jeu du tueur plantait au moment du kill, quand le serveur lui
-  demande d'encoder son clip. Seul le rejeu de données joue, en repli.
+- **Constat** (avant la livraison) : la killcam vidéo (ADR
+  [0006](adr/0006-killcam-video.md)) était coupée (`Config.Video.Enabled =
+  false`, 30 novembre 2026) : en attaque de zone, le jeu du tueur plantait au
+  moment du kill, quand le serveur lui demandait d'encoder son clip. Seul le
+  rejeu de données jouait, en repli.
 - **Faire** : les étapes de l'ADR [0012](adr/0012-killcam-video-pov.md) :
-  1. capture avec HUD et heure (faite) ; 2. envoi par morceaux et stockage ;
-  3. lecteur de la victime et retrait du rejeu de données ; 4. accès admin ;
-  5. essais à deux joueurs et plus. Ne jamais charger le jeu du tueur au
-  moment du kill.
+  1. capture avec HUD et heure (faite) ; 2. envoi par morceaux et mémoire
+  serveur (faite) ; 3. lecteur de la victime et retrait du rejeu de données
+  (faits) ; 4. accès admin (fait) ; 5. essais à deux joueurs et plus (à
+  faire). Ne jamais charger le jeu du tueur au moment du kill.
+- **Livré** : capture continue en anneau chez chaque joueur, sans encodage au
+  kill ; clip envoyé par morceaux de 64 Ki caractères à 256 000 o/s et relayé
+  aussitôt à la victime ; clips gardés 10 minutes en mémoire pour les admins
+  (`/killcams` et bouton KILLCAMS du panneau F10) ; lecteur WebCodecs sur canvas ;
+  rejeu par positions retiré, sans repli. Détail dans
+  [`killcam.md`](killcam.md). Reste la preuve : les essais à deux joueurs
+  (étape 5), à faire en jeu.
 - **Matière brute** : `gf_killcam/capture.lua`, `html/capture.js`, rapports
   de plantage du tueur (signature `GTA5_b3889.exe+…`) à récupérer en test.
 - **Outils** : test à deux joueurs (T6), journal client

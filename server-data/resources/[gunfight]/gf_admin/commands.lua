@@ -21,6 +21,8 @@ local ARGS = {
     editor = 0,
     maps = 0,
     armes = 0,
+    -- killcams ouvre la liste des clips (commande client de gf_killcam, sans argument).
+    killcams = 0,
     -- kick accepte une raison optionnelle (1 ou 2 arguments), traitée à part.
     kick = -1,
     -- spectate accepte 0 ou 1 argument (id), traité à part.
@@ -38,7 +40,7 @@ local MODES = { lobby = true, attack = true, redzone = true }
 local TEAMS = { A = true, B = true }
 -- Préréglages de capture : liste blanche locale, sans dépendance à Config.
 local PRESETS = { basse = true, moyenne = true, haute = true, ultra = true }
-local UI_COMMANDES = { editor = true, maps = true, armes = true, spectate = true, screen = true }
+local UI_COMMANDES = { editor = true, maps = true, armes = true, spectate = true, screen = true, killcams = true }
 
 --- Identifiant joueur : chaîne correspondant à ^[1-9][0-9]*$
 --- (entier positif, sans signe, sans zéro initial, sans espace).
@@ -158,7 +160,7 @@ function GFAdminCommands.build(command, args)
     end
 
     -- Commandes sans argument (startround, endmatch, nextzone, endgame,
-    -- nextmap, editor, maps, armes) : la ligne est le nom seul.
+    -- nextmap, editor, maps, armes, killcams) : la ligne est le nom seul.
     return finir(command)
 end
 

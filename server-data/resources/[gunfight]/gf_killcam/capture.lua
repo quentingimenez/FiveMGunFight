@@ -1,36 +1,50 @@
 -- =============================================================================
 --  gf_killcam - CAPTURE (client)
---  Killcam video : la page NUI du tueur encode l'anneau des dernieres secondes
---  et rend un clip que la victime relit. Ce fichier ne decide de rien : il
---  transmet les ordres du serveur a la page et les clips rendus au serveur.
---  Le repli (killcam de donnees) reste entierement cote serveur.
+--  Le tueur : la page NUI encode l'anneau des dernières secondes ; le client
+--  envoie le clip rendu au serveur, morceau par morceau.
+--  La victime (ou un admin) : le client rassemble les morceaux relayés par le
+--  serveur, puis confie le clip complet à la page pour lecture.
+--  Ce fichier ne décide d'aucune règle : destinataires et délais viennent du
+--  serveur.
 -- =============================================================================
 
--- luacheck: globals GFKillcamRecord GFKillcamReplay
-
--- Tickets recus et non encore rendus : ticket -> echeance (horloge client).
--- Un ticket absent, expire ou rendu en echec laisse jouer le repli serveur.
+-- Tickets reçus et non encore rendus : ticket -> échéance (horloge client).
+-- Un ticket absent ou expiré ne produit aucun envoi.
 local Attente = {}
+-- Longueur maximale d'un identifiant de ticket ou de clip (contrat réseau).
+local IDENTIFIANT_MAX = 48
 
--- Longueur maximale d'un ticket accepte par le contrat reseau.
-local TICKET_MAX = 48
-
--- Jeton de la lecture video en cours : un arret, une nouvelle lecture ou le
--- delai de securite invalident les jetons precedents.
+-- Jeton de l'affichage en cours : une fermeture ou un nouvel affichage invalide
+-- les minuteries précédentes.
 local session = 0
+-- Vrai quand l'affichage en cours est la liste admin ou une lecture admin : la
+-- page ne se ferme pas toute seule à la fin du clip.
+local affichageAdmin = false
 
--- Delai de securite apres la fin annoncee du clip (rendu du focus NUI),
--- partage avec le serveur pour que la victime ne reapparaisse pas avant. Lu a
--- chaque lecture : une config rechargee en jeu s'applique sans redemarrage.
+-- Rassemblement des morceaux reçus (victime ou admin), un clip à la fois.
+local assemblage = GFKillcamParts.assembleur({
+    delaiMs = 15000,
+    maxParts = Config.Video.MaxParts,
+    partChars = Config.Video.PartChars,
+})
+
+-- Délai de sécurité après la fin annoncée du clip (rendu du focus NUI). Lu à
+-- chaque lecture : une configuration rechargée s'applique sans redémarrage.
 local function margeFinMs()
     return Config.Video.EndMarginMs or 3000
 end
 
+-- Vrai si la valeur est un identifiant de ticket ou de clip valide.
+local function identifiantValide(valeur)
+    return type(valeur) == 'string' and #valeur >= 1 and #valeur <= IDENTIFIANT_MAX
+        and valeur:find('^[%w%-]+$') ~= nil
+end
+
 -- ------------------------------------------------------------------- Init
 
--- Envoie a la page la configuration de capture (resolution, debit, anneau).
--- Appelee au chargement et sur killcamReady : la page peut charger apres ce
--- fichier et a alors besoin des valeurs a nouveau.
+-- Envoie à la page la configuration de capture (résolution, débit, anneau).
+-- Appelée au chargement et sur killcamReady : la page peut charger après ce
+-- fichier et a alors besoin des valeurs à nouveau.
 local function envoyerInit()
     local video = Config.Video
     SendNUIMessage({
@@ -48,12 +62,12 @@ end
 
 envoyerInit()
 
--- Etat precedent de la capture : nil tant que la premiere comparaison n'a pas
--- eu lieu. On n'envoie un ordre a la page qu'au changement d'etat.
+-- État précédent de la capture : nil tant que la première comparaison n'a pas
+-- eu lieu. On n'envoie un ordre à la page qu'au changement d'état.
 local etatPrecedent = nil
 
--- La page vient de (re)charger : un start deja envoye est perdu, la boucle
--- reprend donc depuis le debut.
+-- La page vient de (re)charger : un start déjà envoyé est perdu, la boucle
+-- reprend donc depuis le début.
 RegisterNUICallback('killcamReady', function(_, cb)
     envoyerInit()
     etatPrecedent = nil
@@ -63,17 +77,17 @@ end)
 -- ------------------------------------------------------------------- Horloge
 
 -- Horloge client au moment de la demande d'heure, nil si aucune demande
--- n'attend de reponse. Sert a corriger l'heure de la moitie de l'aller-retour.
+-- n'attend de réponse. Sert à corriger l'heure de la moitié de l'aller-retour.
 local heureDemandee = nil
 
--- Demande l'heure du serveur : la reponse arrive par gf_killcam:heure.
+-- Demande l'heure du serveur : la réponse arrive par gf_killcam:heure.
 local function demanderHeure()
     heureDemandee = GetGameTimer()
     TriggerServerEvent('gf_killcam:heure')
 end
 
--- Reponse du serveur (heure UTC en millisecondes) : ignoree si elle n'est pas
--- un nombre fini strictement positif ou si aucune demande n'est en attente.
+-- Réponse du serveur (heure UTC en millisecondes) : ignorée si elle n'est pas
+-- un nombre fini strictement positif, ou si aucune demande n'est en attente.
 RegisterNetEvent('gf_killcam:heure', function(epochMs)
     if type(epochMs) ~= 'number' or epochMs ~= epochMs or epochMs <= 0 or epochMs == math.huge then return end
     if heureDemandee == nil then return end
@@ -84,8 +98,8 @@ end)
 
 -- ------------------------------------------------------------- Relais du HUD
 
--- Chaque message deja envoye par gf_ui a sa page part aussi dans la capture :
--- la page de la killcam redessine le HUD dans l'image video.
+-- Chaque message déjà envoyé par gf_ui à sa page part aussi dans la capture :
+-- la page de la killcam redessine le HUD dans l'image vidéo.
 AddEventHandler('gf_ui:hudMessage', function(msg)
     if Config.Video.Enabled == true and type(msg) == 'table' then
         SendNUIMessage({ action = 'hud', message = msg })
@@ -94,8 +108,19 @@ end)
 
 -- -------------------------------------------------------------- Enregistrement
 
--- Avant chaque start : identite du joueur, etat du HUD gf_ui et heure serveur.
--- La page dispose ainsi de tout ce qu'il faut pour dessiner l'image des le
+-- Capture autorisée : ressource active, mode reconnu, joueur en vie. Le ped doit
+-- exister (0 signifie « pas encore créé »).
+local function peutCapturer()
+    if not Config.Enabled then return false end
+    local mode = LocalPlayer.state.gf_mode
+    if type(mode) ~= 'string' or Config.Modes[mode] ~= true then return false end
+    local ped = PlayerPedId()
+    if ped == 0 or IsEntityDead(ped) then return false end
+    return true
+end
+
+-- Avant chaque start : identité du joueur, état du HUD gf_ui et heure serveur.
+-- La page dispose ainsi de tout ce qu'il faut pour dessiner l'image dès le
 -- premier instant de la capture.
 local function preparerCapture()
     SendNUIMessage({
@@ -111,24 +136,23 @@ local function preparerCapture()
     demanderHeure()
 end
 
--- Prochaine demande periodique d'heure (nil quand la capture est arretee).
--- Un start la planifie a maintenant + ClockMs : preparerCapture a deja demande
--- l'heure, il ne faut pas doubler la demande au demarrage.
+-- Prochaine demande périodique d'heure (nil quand la capture est arrêtée).
+-- Un start la planifie à maintenant + ClockMs : preparerCapture a déjà demandé
+-- l'heure, il ne faut pas doubler la demande au démarrage.
 local prochaineHeure = nil
 
 CreateThread(function()
     while true do
         local maintenant = GetGameTimer()
         local mode = LocalPlayer.state.gf_mode
-        local autorise = Config.Video.Enabled == true and GFKillcamRecord ~= nil
-            and GFKillcamRecord.peutEnregistrer() == true
+        local autorise = Config.Video.Enabled == true and peutCapturer()
 
         local precedent = etatPrecedent
         etatPrecedent = { autorise = autorise, mode = mode }
 
         if precedent == nil then
-            -- Premier passage : on aligne la capture sur l'etat courant, sans
-            -- envoyer d'arret a une page qui vient de charger.
+            -- Premier passage : on aligne la capture sur l'état courant, sans
+            -- envoyer d'arrêt à une page qui vient de charger.
             if autorise then
                 preparerCapture()
                 SendNUIMessage({ action = 'start' })
@@ -142,14 +166,14 @@ CreateThread(function()
             SendNUIMessage({ action = 'stop' })
             prochaineHeure = nil
         elseif autorise and precedent.autorise and precedent.mode ~= mode then
-            -- Deux modes actifs ne partagent pas le meme anneau : on le vide,
-            -- et le nouveau start redemande aussitot l'heure du serveur.
+            -- Deux modes actifs ne partagent pas le même anneau : on le vide,
+            -- et le nouveau start redemande aussitôt l'heure du serveur.
             SendNUIMessage({ action = 'stop' })
             preparerCapture()
             SendNUIMessage({ action = 'start' })
             prochaineHeure = maintenant + Config.Video.ClockMs
         elseif autorise and prochaineHeure ~= nil and maintenant >= prochaineHeure then
-            -- La capture dure : on rafraichit l'heure sans repasser par un start.
+            -- La capture dure : on rafraîchit l'heure sans repasser par un start.
             demanderHeure()
             prochaineHeure = maintenant + Config.Video.ClockMs
         end
@@ -158,47 +182,115 @@ CreateThread(function()
     end
 end)
 
--- -------------------------------------------------------------- Clip demande
+-- -------------------------------------------------------------- Clip demandé
 
--- Le serveur demande au tueur le clip des dernieres secondes : le ticket est
--- memorise avec son echeance, le clip revient par la page (killcamClip).
+-- Le serveur demande au tueur le clip des dernières secondes : le ticket est
+-- mémorisé avec son échéance, le clip revient par la page (killcamClip).
 RegisterNetEvent('gf_killcam:clipRequest', function(ticket, durationMs)
-    if type(ticket) ~= 'string' or #ticket > TICKET_MAX then return end
+    if not identifiantValide(ticket) then return end
 
-    Attente[ticket] = GetGameTimer() + Config.Video.WaitMs
+    local maintenant = GetGameTimer()
+    -- Les tickets expirés sont retirés à chaque demande : la table reste bornée.
+    for ancien, echeance in pairs(Attente) do
+        if maintenant > echeance then Attente[ancien] = nil end
+    end
+    Attente[ticket] = maintenant + Config.Video.WaitMs
     SendNUIMessage({ action = 'clip', ticket = ticket, durationMs = durationMs })
 end)
 
+-- ------------------------------------------------------------ Envoi au serveur
+
+-- Découpe le clip rendu par la page en morceaux, ou nil s'il est invalide ou trop gros.
+local function decouper(segments)
+    local clip = type(segments) == 'table' and segments[1] or nil
+    if type(clip) ~= 'string' or #clip > Config.Video.MaxClipChars then return nil end
+    local morceaux = GFKillcamParts.split(clip, Config.Video.PartChars)
+    if morceaux == nil or #morceaux > Config.Video.MaxParts then return nil end
+    return morceaux
+end
+
+-- Durée d'envoi d'un clip, pause du dernier morceau comprise : pour chaque morceau,
+-- son temps de transfert (ceil(taille × 1000 / débit)) plus 50 ms de marge.
+local function dureeEnvoiMs(morceaux)
+    local total = 0
+    for _, data in ipairs(morceaux) do
+        total = total + math.ceil(#data * 1000 / Config.Video.UploadBps) + 50
+    end
+    return total
+end
+
+-- File d'envoi : un clip à la fois, dans l'ordre des demandes. Chaque entrée porte
+-- son ticket, ses morceaux et son échéance (celle de Attente, horloge client).
+local fileEnvoi = {}
+-- Vrai tant qu'un clip est en cours d'envoi, pause finale comprise.
+local envoiEnCours = false
+
+local demarrerProchain
+
+-- Envoie le morceau `index` du clip. Après sa pause : le morceau suivant, ou, pour le
+-- dernier, la fin du clip et le démarrage du clip suivant de la file.
+local function envoyerMorceau(clip, index)
+    local data = clip.morceaux[index]
+    TriggerLatentServerEvent('gf_killcam:clipPart', Config.Video.UploadBps, clip.ticket, index, #clip.morceaux, data)
+    SetTimeout(math.ceil(#data * 1000 / Config.Video.UploadBps) + 50, function()
+        if index < #clip.morceaux then
+            envoyerMorceau(clip, index + 1)
+        else
+            envoiEnCours = false
+            demarrerProchain()
+        end
+    end)
+end
+
+-- Prend le clip suivant de la file. Un clip qui ne peut plus être envoyé entier avant
+-- son échéance n'est pas envoyé : le serveur est prévenu, et on passe au suivant.
+demarrerProchain = function()
+    while not envoiEnCours and #fileEnvoi > 0 do
+        local clip = table.remove(fileEnvoi, 1)
+        if GetGameTimer() + dureeEnvoiMs(clip.morceaux) > clip.echeance then
+            TriggerServerEvent('gf_killcam:clipFailed', clip.ticket)
+        else
+            envoiEnCours = true
+            envoyerMorceau(clip, 1)
+        end
+    end
+end
+
 -- ---------------------------------------------------------------- Clip rendu
 
--- La page rend le clip, ou annonce son echec. La reponse du callback part
+-- La page rend le clip, ou annonce son échec. La réponse du callback part
 -- toujours en premier : la page ne doit jamais attendre.
 RegisterNUICallback('killcamClip', function(body, cb)
     cb({ ok = true })
+    if type(body) ~= 'table' or not identifiantValide(body.ticket) then return end
 
-    if type(body) ~= 'table' then return end
     local ticket = body.ticket
-    if type(ticket) ~= 'string' then return end
-
     local echeance = Attente[ticket]
     if echeance == nil then return end
-    -- Le ticket est consomme dans tous les cas : un echec de la page ne doit pas
-    -- laisser une entree morte jusqu'a l'echeance, ni etre rejoue par elle.
+    -- Le ticket est consommé dans tous les cas : un échec de la page ne laisse
+    -- pas d'entrée morte, et il ne peut pas être rejoué.
     Attente[ticket] = nil
+    -- Réponse trop tardive : le serveur a déjà abandonné le ticket de son côté.
     if GetGameTimer() > echeance then return end
-    if body.ok ~= true then return end
 
-    TriggerLatentServerEvent('gf_killcam:clip', Config.Video.Bps, ticket, body.segments)
+    local morceaux = body.ok == true and decouper(body.segments) or nil
+    if morceaux == nil then
+        TriggerServerEvent('gf_killcam:clipFailed', ticket)
+        return
+    end
+    -- Le clip rejoint la file : il ne part qu'une fois le précédent entièrement envoyé.
+    fileEnvoi[#fileEnvoi + 1] = { ticket = ticket, morceaux = morceaux, echeance = echeance }
+    demarrerProchain()
 end)
 
 -- ------------------------------------------------------------------- Lecture
 
--- Calque NUI : la killcam empile son nom pendant la lecture, comme les menus
--- du depot, pour que gf_ui sache qui detient le focus.
+-- Calque NUI : la killcam empile son nom pendant l'affichage, comme les menus
+-- du dépôt, pour que gf_ui sache qui détient le focus.
 local CALQUE = GetCurrentResourceName()
 
--- Le calque n'est empile qu'une fois par lecture : pop sans push laisserait la
--- pile gf_ui desequilibree.
+-- Le calque n'est empilé qu'une fois par affichage : pop sans push laisserait la
+-- pile gf_ui déséquilibrée.
 local calquePose = false
 
 local function pousserCalque()
@@ -213,34 +305,80 @@ local function retirerCalque()
     pcall(function() exports.gf_ui:PopLayer(CALQUE) end)
 end
 
--- Ferme la lecture video en cours : rendu du focus NUI et fermeture de la
--- page. Le jeton change pour que le delai de securite ne fasse rien ensuite.
+-- Ferme l'affichage en cours : rendu du focus NUI, fermeture de la page. Le jeton
+-- change pour que la minuterie de sécurité ne fasse rien ensuite.
 local function fermerLecture()
     session = session + 1
+    affichageAdmin = false
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
-    -- En dernier : le lobby reprend le focus apres nous.
+    -- En dernier : le lobby reprend le focus après nous.
     retirerCalque()
 end
 
+-- Affiche un clip complet. La victime voit le clip puis la page se ferme seule ;
+-- l'admin reste sur la dernière image jusqu'à revenir à la liste.
+local function jouer(clip)
+    local meta = clip.meta
+    if type(meta.durationMs) ~= 'number' then return end
+    local admin = meta.admin == true
+
+    session = session + 1
+    local jeton = session
+    affichageAdmin = admin
+
+    pousserCalque()
+    -- Curseur actif : le bouton « Passer » de la page doit être cliquable.
+    SetNuiFocus(true, true)
+    SendNUIMessage({
+        action = 'play',
+        segments = { clip.data },
+        durationMs = meta.durationMs,
+        killerName = type(meta.killerName) == 'string' and meta.killerName or '?',
+        meta = meta,
+    })
+
+    if not admin then
+        -- Sécurité : si la page ne rend jamais la main, focus rendu et page fermée.
+        SetTimeout(meta.durationMs + margeFinMs(), function()
+            if session ~= jeton then return end
+            fermerLecture()
+        end)
+    end
+end
+
+-- Morceau d'un clip (victime ou admin) : une fois le clip complet, il est joué.
+RegisterNetEvent('gf_killcam:videoPart', function(id, index, total, data, meta)
+    local clip = assemblage:recevoir(GetGameTimer(), id, index, total, data, meta)
+    if clip ~= nil then jouer(clip) end
+end)
+
+-- Le serveur annonce l'abandon d'un clip : le morceau en cours est jeté.
+RegisterNetEvent('gf_killcam:videoAbort', function(id)
+    assemblage:abandonner(id)
+end)
+
+-- Fin de clip ou Échap côté victime : fermeture. Côté admin, la page garde la
+-- dernière image (fin du clip) ou gère Échap elle-même (retour à la liste, sans
+-- callback) : ces deux callbacks ne ferment rien.
 RegisterNUICallback('killcamEnded', function(_, cb)
-    fermerLecture()
+    if not affichageAdmin then fermerLecture() end
     cb({ ok = true })
 end)
 
 RegisterNUICallback('killcamSkip', function(_, cb)
-    fermerLecture()
+    if not affichageAdmin then fermerLecture() end
     cb({ ok = true })
 end)
 
--- La page signale une erreur de lecture : meme sortie qu'un arret, sinon le
+-- La page signale une erreur de lecture : même sortie qu'un arrêt, sinon le
 -- focus NUI resterait pris.
 RegisterNUICallback('killcamError', function(_, cb)
     fermerLecture()
     cb({ ok = true })
 end)
 
--- Incident de capture : journal client seulement. Il ne ferme aucune lecture et
+-- Incident de capture : journal client seulement. Il ne ferme aucun affichage et
 -- ne touche pas au focus.
 RegisterNUICallback('captureError', function(body, cb)
     cb({ ok = true })
@@ -248,37 +386,35 @@ RegisterNUICallback('captureError', function(body, cb)
     print(('[gf_killcam] capture : %s'):format(tostring(raison):sub(1, 160)))
 end)
 
--- Lecture du clip video chez la victime. Le rejeu de donnees est ferme d'abord :
--- une seule killcam occupe le focus NUI.
-RegisterNetEvent('gf_killcam:playVideo', function(segments, durationMs, killerName)
-    if type(segments) ~= 'table' or #segments == 0 then return end
-    if type(durationMs) ~= 'number' then return end
+-- ---------------------------------------------------------------- Liste admin
 
-    if GFKillcamReplay ~= nil then
-        GFKillcamReplay.stop()
-    end
-
+-- Liste des clips gardés, réponse du serveur à la commande /killcams (admins).
+RegisterNetEvent('gf_killcam:adminList', function(liste)
+    if type(liste) ~= 'table' then return end
     session = session + 1
-    local jeton = session
-
+    affichageAdmin = true
     pousserCalque()
-    -- Curseur actif : le bouton « Passer » de la page doit etre cliquable.
     SetNuiFocus(true, true)
-    SendNUIMessage({
-        action = 'play',
-        segments = segments,
-        durationMs = durationMs,
-        killerName = type(killerName) == 'string' and killerName or '?',
-    })
-
-    -- Securite : si la page ne rend jamais la main, focus rendu et page fermee.
-    SetTimeout(durationMs + margeFinMs(), function()
-        if session ~= jeton then return end
-        fermerLecture()
-    end)
+    SendNUIMessage({ action = 'adminList', clips = liste })
 end)
 
--- Arret de la ressource : rendu du focus NUI, sinon le joueur reste bloque.
+RegisterCommand('killcams', function()
+    TriggerServerEvent('gf_killcam:adminList')
+end, false)
+
+-- Visionnage d'un clip de la liste : le serveur renvoie les morceaux.
+RegisterNUICallback('killcamAdminWatch', function(body, cb)
+    cb({ ok = true })
+    if type(body) ~= 'table' or not identifiantValide(body.id) then return end
+    TriggerServerEvent('gf_killcam:adminWatch', body.id)
+end)
+
+RegisterNUICallback('killcamAdminClose', function(_, cb)
+    fermerLecture()
+    cb({ ok = true })
+end)
+
+-- Arrêt de la ressource : rendu du focus NUI, sinon le joueur reste bloqué.
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
         SetNuiFocus(false, false)

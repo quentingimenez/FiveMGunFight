@@ -1,5 +1,5 @@
-/* gf_killcam : calque de lecture de la killcam.
-   La page reste transparente hors lecture : le jeu reste visible. */
+/* gf_killcam : lecture de la killcam (plein ecran, image 16:9) et liste admin.
+   La page reste transparente hors affichage : le jeu reste visible. */
 
 *,
 *::before,
@@ -25,7 +25,167 @@ body {
   display: none !important;
 }
 
+/* --- Lecture ------------------------------------------------------------ */
+
 #replay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #000;
+}
+
+/* Le canvas garde le ratio de l image : les bandes restent noires. */
+#ecran {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.bandeau {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 26px 28px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
+  font-size: 17px;
+  letter-spacing: 0.05em;
+}
+
+.label {
+  flex: 0 0 auto;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: #e6e6e6;
+}
+
+.tueur {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ffd479;
+}
+
+.detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #cfcfcf;
+}
+
+.commandes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 26px 26px 18px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0));
+}
+
+/* Zone de clic large ; la piste fine est dessinee par les pseudo-elements. */
+.progression {
+  position: relative;
+  height: 22px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.progression::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.remplissage {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 3px;
+  background: #ffd479;
+}
+
+.ligne {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.bouton {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  padding: 7px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f5f5;
+  font: inherit;
+  letter-spacing: 0.04em;
+}
+
+.bouton:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.bouton:focus-visible {
+  outline: 2px solid #ffd479;
+  outline-offset: 2px;
+}
+
+.bouton.actif {
+  border-color: #ffd479;
+  color: #ffd479;
+}
+
+.vitesses {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.temps {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: #e6e6e6;
+}
+
+.key {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+  font-size: 12px;
+  color: #cfcfcf;
+}
+
+/* --- Liste admin -------------------------------------------------------- */
+
+#liste {
   position: fixed;
   top: 0;
   left: 0;
@@ -34,73 +194,90 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000;
+  background: rgba(0, 0, 0, 0.92);
 }
 
-#player {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  background: #000;
-  outline: none;
+#liste * {
+  pointer-events: auto;
 }
 
-.bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+.panneau {
+  width: min(900px, 92vw);
+  max-height: 84vh;
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px 26px 20px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0));
-  font-size: 17px;
-  letter-spacing: 0.05em;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: #101010;
 }
 
-.label {
+.panneau h1 {
+  margin: 0;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.06em;
   color: #e6e6e6;
 }
 
-.killer {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.vide,
+.statut {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 15px;
+  color: #cfcfcf;
+}
+
+.statut {
   color: #ffd479;
 }
 
-#skip {
-  flex: 0 0 auto;
-  pointer-events: auto;
-  cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 6px;
-  padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f5f5f5;
-  font: inherit;
+.zone {
+  overflow-y: auto;
+  max-height: 58vh;
+}
+
+#tableau {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tableau th {
+  position: sticky;
+  top: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  background: #101010;
+  text-align: left;
+  font-weight: 600;
   letter-spacing: 0.04em;
+  color: #bdbdbd;
 }
 
-#skip:hover {
-  background: rgba(255, 255, 255, 0.18);
+#tableau td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
 }
 
-#skip:focus-visible {
-  outline: 2px solid #ffd479;
-  outline-offset: 2px;
+#tableau tbody tr {
+  cursor: pointer;
 }
 
-.key {
-  margin-left: 6px;
-  padding: 1px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 4px;
-  font-size: 13px;
-  color: #cfcfcf;
+#tableau tbody tr:hover,
+#tableau tbody tr:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#tableau tbody tr.en-attente {
+  background: rgba(255, 212, 121, 0.14);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
 }

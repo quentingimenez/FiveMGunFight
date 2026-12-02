@@ -73,7 +73,7 @@ l'identique d'un écran à l'autre.
 
 1. **Situer** la page : quelle ressource, quels composants elle utilise déjà
    (voir l'inventaire dans [`ecrans.md`](ecrans.md)).
-2. **Copier le bloc de jetons** du [§ Mise en œuvre](mise-en-oeuvre.md#le-bloc-de-jetons-canonique)
+2. **Copier le bloc de jetons** du [§ Mise en œuvre](mise-en-oeuvre.md#2-le-bloc-de-jetons-canonique)
    dans le CSS de la page, sans le modifier.
 3. **Reprendre les composants** de [`composants.md`](composants.md) au lieu
    d'en inventer : si un composant manque, il s'ajoute au document avant
@@ -87,7 +87,7 @@ l'identique d'un écran à l'autre.
 ## Ce que la charte ne couvre pas
 
 - **Les écrans sans maquette** : accueil, création de personnage, vote de
-  carte, résultats de partie, killcam, HUD en jeu. Ils se réalignent sur les
+  carte, résultats de partie, killcam (lecteur et liste admin), HUD en jeu. Ils se réalignent sur les
   jetons, mais leur composition reste à concevoir (voir
   [`ecrans.md`](ecrans.md#écrans-sans-maquette)).
 - **Les images de jeu** (photos d'armes, de véhicules) : elles gardent leur

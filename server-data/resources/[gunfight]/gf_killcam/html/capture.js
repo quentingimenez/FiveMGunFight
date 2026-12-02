@@ -121,6 +121,7 @@
 
     function arreterSynchrone() {
       vivant = false;
+      mode = 'none';
       annulerRaf();
       if (encodeur) {
         var enc = encodeur;
@@ -129,9 +130,11 @@
       }
     }
 
-    /* Arret normal : flush puis close, sans vider l anneau ni changer le mode. */
+    /* Arret normal : flush puis close. L anneau reste lisible jusqu au prochain start
+       (clip possible) ; seul le mode passe a none, l encodeur n existant plus. */
     function arreterInterne() {
       vivant = false;
+      mode = 'none';
       annulerRaf();
       var enc = encodeur;
       encodeur = null;
@@ -476,63 +479,53 @@
 
     /* --- Clip -------------------------------------------------------------- */
 
-    function clip(durationMs) {
+    /* Clip lu dans l anneau deja encode : ni encodage ni flush au moment du kill.
+       L encodeur peut etre arrete (mode none) tant que l anneau contient des images. */
+    function construireClip(durationMs) {
       var duree = Math.round(Number(durationMs));
       if (!isFinite(duree) || duree <= 0) duree = 8000;
       var dureeUs = duree * 1000;
 
-      if (!ring) return Promise.resolve({ ok: false, reason: 'anneau indisponible' });
-      if (mode === 'none') return Promise.resolve({ ok: false, reason: 'aucun encodeur actif' });
-
-      var attente;
-      if (encodeur) {
-        try {
-          attente = Promise.resolve(encodeur.flush()).then(
-            function () { return null; },
-            function () { return null; }
-          );
-        } catch (e) {
-          attente = Promise.resolve(null); /* chunk perdu, l anneau suffit */
-        }
-      } else {
-        attente = Promise.resolve(null);
+      if (!ring) return { ok: false, reason: 'anneau indisponible' };
+      if (ring.size() === 0) {
+        return { ok: false, reason: mode === 'none' ? 'aucun encodeur actif' : 'anneau vide' };
       }
-
-      return attente.then(function () {
-        try {
-          var maintenantUs = Math.round(maintenantMs() * 1000);
-          var morceaux = ring.select(maintenantUs, dureeUs, config.ringMs * 1000);
-          if (!morceaux || morceaux.length === 0) {
-            return { ok: false, reason: 'anneau vide' };
-          }
-          var webm = global.GFKillcamWebm;
-          if (!webm || typeof webm.buildWebm !== 'function') {
-            return { ok: false, reason: 'muxeur webm absent' };
-          }
-          var octets;
-          try {
-            octets = webm.buildWebm(morceaux, {
-              width: config.width,
-              height: config.height,
-              fps: config.fps
-            });
-          } catch (e) {
-            return { ok: false, reason: 'muxage impossible : ' + raisonDe(e) };
-          }
-          var base64;
-          try {
-            base64 = bytesToBase64(octets);
-          } catch (e) {
-            return { ok: false, reason: 'encodage base64 impossible : ' + raisonDe(e) };
-          }
-          if (config.maxClipChars && base64.length > config.maxClipChars) {
-            return { ok: false, reason: 'clip trop volumineux' };
-          }
-          return { ok: true, segments: [base64] };
-        } catch (e) {
-          return { ok: false, reason: 'clip impossible : ' + raisonDe(e) };
+      try {
+        var morceaux = ring.select(support.instantFinUs(ring), dureeUs, config.ringMs * 1000);
+        if (!morceaux || morceaux.length === 0) {
+          return { ok: false, reason: 'anneau vide' };
         }
-      });
+        var webm = global.GFKillcamWebm;
+        if (!webm || typeof webm.buildWebm !== 'function') {
+          return { ok: false, reason: 'muxeur webm absent' };
+        }
+        var octets;
+        try {
+          octets = webm.buildWebm(morceaux, {
+            width: config.width,
+            height: config.height,
+            fps: config.fps
+          });
+        } catch (e) {
+          return { ok: false, reason: 'muxage impossible : ' + raisonDe(e) };
+        }
+        var base64;
+        try {
+          base64 = bytesToBase64(octets);
+        } catch (e) {
+          return { ok: false, reason: 'encodage base64 impossible : ' + raisonDe(e) };
+        }
+        if (config.maxClipChars && base64.length > config.maxClipChars) {
+          return { ok: false, reason: 'clip trop volumineux' };
+        }
+        return { ok: true, segments: [base64] };
+      } catch (e) {
+        return { ok: false, reason: 'clip impossible : ' + raisonDe(e) };
+      }
+    }
+
+    function clip(durationMs) {
+      return Promise.resolve(construireClip(durationMs));
     }
 
     /* --- Configuration ----------------------------------------------------- */

@@ -1,114 +1,141 @@
 -- =============================================================================
 --  gf_killcam - SERVEUR
---  Réception des échantillons, horodatage, construction et envoi des clips.
---  Aucun identifiant (license, ip, ...) n'est jamais inclus dans un clip.
+--  Un ticket par kill : le tueur envoie son clip par morceaux, le serveur le
+--  relaie à la victime, puis le range en RAM pour les admins. Abandon si le clip
+--  n'arrive pas à temps ou si un morceau est refusé. Aucun identifiant (licence,
+--  IP, ...) n'est lu, gardé ni envoyé. Aucun clip n'est écrit sur disque ni en base.
 -- =============================================================================
 
--- Tampons par joueur : liste d'échantillons horodatés (horloge serveur).
-local Tampons = {}
--- Dernier lot accepté par joueur (horloge serveur), pour le rate-limit.
-local DernierLot = {}
--- Fin du clip en cours par victime (horloge serveur).
-local Restants = {}
--- Demandes de clip video en attente : ticket -> { victime, tueur, durationMs, echeance }.
-local EnAttente = {}
--- Compteur des tickets : garantit l'unicite meme si math.random se repete.
-local compteurTicket = 0
--- Heure serveur (UTC) estimee : base + GetGameTimer(). Fixee une fois au
--- chargement pour ne pas suivre les changements de l'horloge systeme.
+-- Heure serveur (UTC) estimée : base + GetGameTimer(). Fixée une fois au
+-- chargement pour ne pas suivre les changements de l'horloge système.
 local base = os.time() * 1000 - GetGameTimer()
--- Derniere reponse d'heure par joueur (horloge serveur), pour le rate-limit.
+
+-- Tickets ouverts : ticket -> { victime, tueur, durationMs, meta, assemblage,
+-- total, chars, recus, victimeAbsente }.
+local Tickets = {}
+-- Compteur des tickets : garantit l'unicité même si math.random se répète.
+local compteurTicket = 0
+-- Fin de l'attente de réapparition par victime (horloge serveur).
+local Restants = {}
+-- Dernière réponse d'heure par joueur, pour le rate-limit.
 local DerniereHeure = {}
 local HEURE_INTERVALLE = 5000
+-- Dernière demande de liste admin par joueur : une par seconde au plus.
+local DerniereListe = {}
+local LISTE_INTERVALLE = 1000
+-- Envoi admin en cours, par admin : un seul à la fois.
+local EnvoiAdmin = {}
+
+local PREFIXE_WEBM = 'GkXf'
+local IDENTIFIANT_MAX = 48
+
+-- Stock des clips pour les admins (RAM uniquement). Nil si la configuration est
+-- invalide : aucun clip n'est alors gardé.
+local Store = GFKillcamStore.nouveau({
+    keepMs = Config.Video.KeepMs,
+    maxClips = Config.Video.MaxClips,
+    maxChars = Config.Video.MaxStoreChars,
+})
 
 -- ---------------------------------------------------------------- Utilitaires
 
--- Entier (nombre sans partie fractionnaire), utilisé pour les ids de joueurs.
-local function estEntier(n)
-    return math.tointeger(n) ~= nil
+-- Entier au sens strict : un nombre dont la valeur est entière, jamais une chaîne.
+local function entier(valeur)
+    if type(valeur) ~= 'number' then return nil end
+    return math.tointeger(valeur)
 end
 
--- Mode courant d'un joueur, sous pcall : une ressource absente ne doit jamais
--- interrompre le handler. Retourne nil si le mode n'est pas lisible.
-local function modeJoueur(src)
-    local ok, mode = pcall(function() return exports.gf_core:GetMode(src) end)
-    if ok and type(mode) == 'string' then return mode end
-    return nil
+-- Identifiant de ticket ou de clip : caractères [%w%-], 48 au plus.
+local function identifiantValide(valeur)
+    return type(valeur) == 'string' and #valeur >= 1 and #valeur <= IDENTIFIANT_MAX
+        and valeur:find('^[%w%-]+$') ~= nil
 end
 
--- Dernier échantillon d'un tampon (ou nil si le tampon est vide).
-local function dernier(tampon)
-    if not tampon or #tampon == 0 then return nil end
-    return tampon[#tampon]
+-- Joueur connecté : identifiant entier de 1 au moins, présent sur le serveur.
+local function joueurConnecte(src)
+    local id = entier(src)
+    return id ~= nil and id >= 1 and GetPlayerName(src) ~= nil
 end
 
--- Distance 3D entre deux échantillons (positions du ped).
-local function distance3d(a, b)
-    local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
-    return math.sqrt(dx * dx + dy * dy + dz * dz)
+-- Vrai si le joueur est admin. Sous pcall : une ressource gf_core indisponible
+-- ne doit jamais interrompre le handler.
+local function estAdmin(src)
+    local ok, admin = pcall(function() return exports.gf_core:IsAdmin(src) end)
+    return ok and admin == true
 end
 
--- ------------------------------------------------------------------- Video
-
--- Un clip video fait 1 a 4 segments : chacun commence par l'ID EBML
--- (1A 45 DF A3, soit « GkXf » en base64 ; le 5e octet est la taille, qui varie)
--- et reste sous le plafond unitaire. Le plafond unitaire est le plafond total
--- (Config.Video.MaxClipChars) : 12 s a 1,5 Mbit/s font 3 M de caracteres en
--- base64, et un VP8 qui depasse la cible ne doit pas etre jete faute de marge.
-local SEGMENTS_MAX = 4
-local SEGMENT_CHARS = 4 * 1024 * 1024
-local PREFIXE_WEBM = 'GkXf'
-
--- Ticket court et unique : seuls les caracteres [%w%-] sont acceptes par le
--- client, et un ticket deja en attente n'est jamais reutilise.
+-- Ticket court et unique, jamais réutilisé tant qu'il est ouvert.
 local function nouveauTicket()
     local ticket
     repeat
         compteurTicket = compteurTicket + 1
         ticket = ('k%d-%x'):format(compteurTicket, math.random(0, 0xffffff))
-    until EnAttente[ticket] == nil
+    until Tickets[ticket] == nil
     return ticket
 end
 
--- Poids total du clip en caracteres base64 : sert a estimer le temps de
--- transfert latent avant de fixer l'attente de reapparition.
-local function poidsChars(segments)
-    local total = 0
-    for i = 1, #segments do
-        total = total + #segments[i]
+-- Abandon d'un ticket : il est retiré, l'attente de la victime est levée, et la
+-- victime est prévenue si elle est toujours là. Sans effet sur un ticket absent.
+local function abandonner(ticket)
+    local t = Tickets[ticket]
+    if t == nil then return end
+    Tickets[ticket] = nil
+    Restants[t.victime] = nil
+    if not t.victimeAbsente and joueurConnecte(t.victime) then
+        TriggerClientEvent('gf_killcam:videoAbort', t.victime, ticket)
     end
-    return total
 end
 
--- Vrai si les segments forment un clip WebM plausible : table, 1 a 4 chaines,
--- plafond par segment puis plafond total, prefixe EBML en tete de chacun.
-local function segmentsValides(segments)
-    if type(segments) ~= 'table' then return false end
-    local nombre = #segments
-    if nombre < 1 or nombre > SEGMENTS_MAX then return false end
+-- Envoi d'un clip gardé à un admin : les morceaux partent un par un, chacun
+-- attend son temps de transfert avant le suivant. Le départ de l'admin annule
+-- le reste.
+local function diffuserAdmin(admin, clip)
+    local morceaux = GFKillcamParts.split(clip.data, Config.Video.PartChars)
+    if morceaux == nil or #morceaux == 0 then return end
+    local total = #morceaux
+    local envoi = {}
+    EnvoiAdmin[admin] = envoi
 
-    local total = 0
-    for i = 1, nombre do
-        local segment = segments[i]
-        if type(segment) ~= 'string' then return false end
-        if #segment > SEGMENT_CHARS then return false end
-        if string.sub(segment, 1, #PREFIXE_WEBM) ~= PREFIXE_WEBM then return false end
-        total = total + #segment
+    local function suivant(index)
+        if EnvoiAdmin[admin] ~= envoi then return end
+        local data = morceaux[index]
+        local meta = nil
+        if index == 1 then
+            meta = {
+                durationMs = clip.durationMs,
+                killerName = clip.killerName,
+                killerId = clip.killerId,
+                victimName = clip.victimName,
+                victimId = clip.victimId,
+                weapon = clip.weapon,
+                mode = clip.mode,
+                killedAt = clip.killedAt,
+                admin = true,
+            }
+        end
+        TriggerLatentClientEvent('gf_killcam:videoPart', admin, Config.Video.ForwardBps,
+            clip.id, index, total, data, meta)
+        if index == total then
+            EnvoiAdmin[admin] = nil
+            return
+        end
+        SetTimeout(math.ceil(#data * 1000 / Config.Video.ForwardBps) + 50, function()
+            suivant(index + 1)
+        end)
     end
 
-    return total <= Config.Video.MaxClipChars
+    suivant(1)
 end
 
 -- ------------------------------------------------------------------- Heure
 
--- Heure du serveur pour l'horloge incrustee dans la video. Une reponse par
--- joueur toutes les 5 s ; un refus ne repousse pas l'echeance.
+-- Heure du serveur pour l'horloge incrustée dans la vidéo. Une réponse par
+-- joueur toutes les 5 s ; un refus ne repousse pas l'échéance.
 RegisterNetEvent('gf_killcam:heure', function()
     if Config.Video.Enabled ~= true then return end
 
     local src = source
-    if type(src) ~= 'number' or src <= 0 then return end
-    if GetPlayerName(src) == nil then return end
+    if not joueurConnecte(src) then return end
 
     local maintenant = GetGameTimer()
     local precedent = DerniereHeure[src]
@@ -118,181 +145,190 @@ RegisterNetEvent('gf_killcam:heure', function()
     TriggerClientEvent('gf_killcam:heure', src, base + maintenant)
 end)
 
--- ---------------------------------------------------------------- Réception
+-- ------------------------------------------------------------------- Kill
 
-RegisterNetEvent('gf_killcam:samples', function(lot)
-    local src = source
-
-    -- Le mode est relu à chaque lot : un joueur peut changer de mode à tout moment.
-    local ok, mode = pcall(function() return exports.gf_core:GetMode(src) end)
-    if not (ok and type(mode) == 'string' and Config.Modes[mode] == true) then return end
-
-    -- Rate-limit strict : un lot par 700 ms. Un lot trop tôt est refusé sans
-    -- repousser l'échéance, afin qu'un envoi à >= 700 ms soit accepté.
-    local maintenant = GetGameTimer()
-    local precedent = DernierLot[src]
-    if precedent and maintenant - precedent < 700 then return end
-    DernierLot[src] = maintenant
-
-    local propre = GFKillcamTrack.clean(lot)
-    if not propre or #propre == 0 then return end
-
-    -- Horodatage serveur : le dernier échantillon vaut maintenant, les
-    -- précédents sont espacés de SampleMs. Les valeurs de Config sont relues
-    -- à chaque appel pour rester testables.
-    local sampleMs = Config.SampleMs
-    for i = 1, #propre do
-        propre[i].t = maintenant - (#propre - i) * sampleMs
-    end
-
-    local tampon = Tampons[src]
-    if not tampon then
-        tampon = {}
-        Tampons[src] = tampon
-    end
-    for i = 1, #propre do
-        tampon[#tampon + 1] = propre[i]
-    end
-
-    -- Bornage du tampon à BufferSeconds.
-    local limite = maintenant - Config.BufferSeconds * 1000
-    while #tampon > 0 and tampon[1].t < limite do
-        table.remove(tampon, 1)
-    end
-end)
-
--- ---------------------------------------------------------------- Clip
-
+-- Au kill : un ticket est ouvert et le tueur reçoit la demande de clip. La
+-- victime attend au plus WaitMs ; passé ce délai sans clip complet, le ticket
+-- est abandonné.
 AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode)
-    if not Config.Enabled then return end
+    if not Config.Enabled or Config.Video.Enabled ~= true or Store == nil then return end
     if type(mode) ~= 'string' or Config.Modes[mode] ~= true then return end
-    if not estEntier(tueur) then return end
-    if GetPlayerName(tueur) == nil then return end
-    if tueur == victime then return end
-
-    local tamponTueur = Tampons[tueur]
-    if not tamponTueur or #tamponTueur == 0 then return end
+    local id = entier(victime)
+    if id == nil or id < 1 then return end
+    if not joueurConnecte(tueur) or tueur == victime then return end
 
     local maintenant = GetGameTimer()
-    -- Le clip de donnees reste borne a 12 secondes (3 au minimum) : au-dela,
-    -- le rejeu coute plus qu'il n'apporte.
+    -- Durée demandée au tueur : bornée à 3..12 secondes.
     local secondes = math.max(3, math.min(12, Config.ReplaySeconds))
-
-    local clip = {
-        killer = {
-            id = tueur,
-            name = GetPlayerName(tueur),
-            samples = GFKillcamTrack.slice(tamponTueur, maintenant, secondes),
-        },
-        victim = { id = victime, name = GetPlayerName(victime) or '?', samples = {} },
-        others = {},
-        weapon = estEntier(arme) and arme or 0,
-        duration = secondes,
-    }
-
-    -- Le tampon peut être non vide mais ne contenir aucun échantillon dans la
-    -- fenêtre de rejeu : inutile d'envoyer un clip vide ni de lancer Restants.
-    if not clip.killer.samples or #clip.killer.samples == 0 then return end
-
-    local tamponVictime = Tampons[victime]
-    if tamponVictime and #tamponVictime > 0 then
-        clip.victim.samples = GFKillcamTrack.slice(tamponVictime, maintenant, secondes)
-    end
-
-    -- Voisins du tueur : même mode, proches dans l'espace, ids triés et limités.
-    local reference = dernier(tamponTueur)
-    local rayon = Config.OthersRadius
-    local candidats = {}
-    for _, idStr in ipairs(GetPlayers()) do
-        local id = tonumber(idStr)
-        if id and id ~= tueur and id ~= victime and estEntier(id) then
-            local tampon = Tampons[id]
-            local dernierSample = dernier(tampon)
-            if dernierSample and reference and modeJoueur(id) == mode
-                and distance3d(dernierSample, reference) <= rayon then
-                candidats[#candidats + 1] = id
-            end
-        end
-    end
-    table.sort(candidats)
-
-    local maxOthers = Config.MaxOthers
-    for i = 1, math.min(maxOthers, #candidats) do
-        local id = candidats[i]
-        local samples = GFKillcamTrack.slice(Tampons[id], maintenant, secondes)
-        if samples and #samples > 0 then
-            clip.others[#clip.others + 1] = {
-                id = id,
-                name = GetPlayerName(id) or '?',
-                samples = samples,
-            }
-        end
-    end
-
-    -- La victime ne doit pas reapparaitre avant la fin du clip, video ou
-    -- repli : la marge couvre le transfert du clip, et n'a pas lieu d'etre
-    -- quand la video est desactivee (aucun transfert a attendre).
-    local marge = 0
-    if Config.Video.Enabled then marge = Config.Video.MarginMs end
-    Restants[victime] = maintenant + secondes * 1000 + marge
-
-    if not Config.Video.Enabled then
-        TriggerLatentClientEvent('gf_killcam:play', victime, 250000, clip)
-        return
-    end
-
-    -- Demande du clip video au tueur. Le repli par timeout garde le clip de
-    -- donnees deja construit : la victime ne reste pas sans image.
+    local durationMs = secondes * 1000
     local ticket = nouveauTicket()
-    EnAttente[ticket] = {
-        victime = victime,
-        tueur = tueur,
-        durationMs = secondes * 1000,
-        -- Le clip de donnees est garde sous la main : si le tueur part avant de
-        -- rendre son clip, le repli part sans attendre l'echeance.
-        clip = clip,
-    }
-    TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, secondes * 1000)
 
+    Tickets[ticket] = {
+        victime = id,
+        tueur = tueur,
+        durationMs = durationMs,
+        meta = {
+            durationMs = durationMs,
+            killerName = GetPlayerName(tueur),
+            killerId = tueur,
+            victimName = GetPlayerName(id) or '?',
+            victimId = id,
+            weapon = entier(arme) or 0,
+            mode = mode,
+            killedAt = base + maintenant,
+            admin = false,
+        },
+        assemblage = GFKillcamParts.assembleur({
+            delaiMs = Config.Video.WaitMs,
+            maxParts = Config.Video.MaxParts,
+            partChars = Config.Video.PartChars,
+        }),
+        total = nil,
+        chars = 0,
+        recus = {},
+        victimeAbsente = not joueurConnecte(id),
+    }
+
+    Restants[id] = maintenant + Config.Video.WaitMs
+    TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, durationMs)
     SetTimeout(Config.Video.WaitMs, function()
-        local attente = EnAttente[ticket]
-        if not attente then return end
-        EnAttente[ticket] = nil
-        TriggerLatentClientEvent('gf_killcam:play', attente.victime, 250000, attente.clip)
-        Restants[attente.victime] = GetGameTimer() + secondes * 1000 + 300
+        abandonner(ticket)
     end)
 end)
 
--- ---------------------------------------------------------------- Clip video
+-- ------------------------------------------------------------ Morceaux du tueur
 
--- Clip video rendu par le tueur (transfert latent). Tout refus laisse
--- l'attente en place : le repli par timeout enverra le clip de donnees.
-RegisterNetEvent('gf_killcam:clip', function(ticket, segments)
-    local tueur = source
+-- Morceau du clip envoyé par le tueur. Tout refus abandonne le ticket ; un
+-- morceau dont l'index est déjà reçu est ignoré sans effet.
+RegisterNetEvent('gf_killcam:clipPart', function(ticket, index, total, data)
+    local src = source
+    if not identifiantValide(ticket) then return end
+    local t = Tickets[ticket]
+    if t == nil then return end
+    if src ~= t.tueur then
+        abandonner(ticket)
+        return
+    end
+    if not GFKillcamParts.valide(index, total, data, Config.Video.MaxParts, Config.Video.PartChars) then
+        abandonner(ticket)
+        return
+    end
 
-    -- Formulaire du ticket : type et longueur, avant toute lecture de table.
-    if type(ticket) ~= 'string' or #ticket > 48 then return end
+    local i = math.tointeger(index)
+    local n = math.tointeger(total)
+    if t.total ~= nil and t.total ~= n then
+        abandonner(ticket)
+        return
+    end
+    if i == 1 and string.sub(data, 1, #PREFIXE_WEBM) ~= PREFIXE_WEBM then
+        abandonner(ticket)
+        return
+    end
+    if t.recus[i] then return end
+    if t.chars + #data > Config.Video.MaxClipChars then
+        abandonner(ticket)
+        return
+    end
 
-    local attente = EnAttente[ticket]
-    if not attente then return end
-    if tueur ~= attente.tueur then return end
-    if GetPlayerName(attente.victime) == nil then return end
-    if not segmentsValides(segments) then return end
+    t.total = n
+    t.recus[i] = true
+    t.chars = t.chars + #data
 
-    -- Succes : l'attente disparait, donc le repli par timeout ne jouera plus.
-    EnAttente[ticket] = nil
-    TriggerLatentClientEvent('gf_killcam:playVideo', attente.victime, Config.Video.Bps,
-        segments, attente.durationMs, GetPlayerName(tueur))
-    -- La page de lecture ne recoit le clip qu'apres le transfert latent, et
-    -- reste ouverte jusqu'a durationMs + EndMarginMs apres sa reception : la
-    -- victime ne doit donc pas reapparaitre avant la fin du transfert, sinon
-    -- elle revient sous la page qui tient encore le focus (200 ms de garde).
-    local transfertMs = math.ceil(poidsChars(segments) * 1000 / Config.Video.Bps)
-    Restants[attente.victime] = GetGameTimer() + attente.durationMs
-        + (Config.Video.EndMarginMs or 3000) + transfertMs + 200
+    -- Relais immédiat à la victime, tant qu'elle est là.
+    local meta = i == 1 and t.meta or nil
+    if not t.victimeAbsente and joueurConnecte(t.victime) then
+        TriggerLatentClientEvent('gf_killcam:videoPart', t.victime, Config.Video.ForwardBps,
+            ticket, i, n, data, meta)
+    end
+
+    local maintenant = GetGameTimer()
+    local clip = t.assemblage:recevoir(maintenant, ticket, i, n, data, meta)
+    if clip == nil then return end
+
+    -- Clip complet : rangé en RAM pour les admins, et la victime attend sa fin.
+    Tickets[ticket] = nil
+    Store:ajouter(maintenant, {
+        id = ticket,
+        data = clip.data,
+        killedAt = t.meta.killedAt,
+        killerName = t.meta.killerName,
+        killerId = t.meta.killerId,
+        victimName = t.meta.victimName,
+        victimId = t.meta.victimId,
+        weapon = t.meta.weapon,
+        mode = t.meta.mode,
+        durationMs = t.meta.durationMs,
+    })
+    if not t.victimeAbsente and joueurConnecte(t.victime) then
+        Restants[t.victime] = maintenant + math.ceil(#data * 1000 / Config.Video.ForwardBps)
+            + t.durationMs + Config.Video.EndMarginMs + 200
+    end
 end)
 
--- ---------------------------------------------------------------- Export
+-- Le tueur ne peut pas fournir le clip : abandon du ticket, s'il est le sien.
+RegisterNetEvent('gf_killcam:clipFailed', function(ticket)
+    local src = source
+    if not identifiantValide(ticket) then return end
+    local t = Tickets[ticket]
+    if t == nil or src ~= t.tueur then return end
+    abandonner(ticket)
+end)
+
+-- --------------------------------------------------------------- Admins
+
+-- Liste des clips gardés, du plus récent au plus ancien. Une demande par
+-- seconde au plus ; seuls les admins reçoivent une réponse.
+RegisterNetEvent('gf_killcam:adminList', function()
+    local src = source
+    if not joueurConnecte(src) then return end
+
+    local maintenant = GetGameTimer()
+    local precedent = DerniereListe[src]
+    if precedent and maintenant - precedent < LISTE_INTERVALLE then return end
+    DerniereListe[src] = maintenant
+
+    if Store == nil or not estAdmin(src) then return end
+    TriggerClientEvent('gf_killcam:adminList', src, Store:liste(maintenant))
+end)
+
+-- Visionnage d'un clip gardé, demandé par un admin.
+RegisterNetEvent('gf_killcam:adminWatch', function(id)
+    local src = source
+    if Store == nil or not identifiantValide(id) then return end
+    if not joueurConnecte(src) or EnvoiAdmin[src] ~= nil then return end
+    if not estAdmin(src) then return end
+
+    local clip = Store:get(id, GetGameTimer())
+    if clip == nil then return end
+    diffuserAdmin(src, clip)
+end)
+
+-- ------------------------------------------------------------------ Départs
+
+-- Un joueur qui part ne reçoit plus rien, et ses attentes sont levées.
+-- Tueur parti : le ticket est abandonné, la victime est prévenue. Victime
+-- partie : le clip continue pour les admins, mais plus rien ne lui est relayé.
+AddEventHandler('playerDropped', function()
+    local src = source
+    Restants[src] = nil
+    DerniereHeure[src] = nil
+    DerniereListe[src] = nil
+    EnvoiAdmin[src] = nil
+
+    local aAbandonner = {}
+    for ticket, t in pairs(Tickets) do
+        if t.tueur == src then
+            aAbandonner[#aAbandonner + 1] = ticket
+        elseif t.victime == src then
+            t.victimeAbsente = true
+        end
+    end
+    for _, ticket in ipairs(aAbandonner) do
+        abandonner(ticket)
+    end
+end)
+
+-- ------------------------------------------------------------------- Export
 
 exports('RemainingMs', function(victime)
     local echeance = Restants[victime]
@@ -300,40 +336,4 @@ exports('RemainingMs', function(victime)
     local reste = echeance - GetGameTimer()
     if reste <= 0 then return 0 end
     return math.floor(reste)
-end)
-
--- ---------------------------------------------------------------- Nettoyage
-
-AddEventHandler('playerDropped', function()
-    local src = source
-    Tampons[src] = nil
-    DernierLot[src] = nil
-    Restants[src] = nil
-    DerniereHeure[src] = nil
-
-    -- Une attente de clip video dont le tueur part ne peut plus aboutir : la
-    -- victime recoit tout de suite le repli de donnees, sans attendre
-    -- l'echeance. Si c'est la victime qui part, il n'y a plus personne a servir.
-    local perimees = {}
-    for ticket, attente in pairs(EnAttente) do
-        if attente.tueur == src or attente.victime == src then
-            perimees[#perimees + 1] = ticket
-        end
-    end
-    for i = 1, #perimees do
-        local ticket = perimees[i]
-        local attente = EnAttente[ticket]
-        EnAttente[ticket] = nil
-        if attente and attente.tueur == src and attente.victime ~= src
-            and GetPlayerName(attente.victime) ~= nil then
-            TriggerLatentClientEvent('gf_killcam:play', attente.victime, 250000, attente.clip)
-            Restants[attente.victime] = GetGameTimer() + attente.durationMs + 300
-        end
-    end
-end)
-
-AddEventHandler('gf:modeLeft', function(src)
-    Tampons[src] = nil
-    DernierLot[src] = nil
-    -- Restants est volontairement conservé : le clip déjà envoyé doit finir.
 end)

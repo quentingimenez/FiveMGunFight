@@ -3,21 +3,22 @@ game 'gta5'
 lua54 'yes'
 
 name 'gf_killcam'
-description "Gunfight : killcam, la victime revoit les dernières secondes du point de vue de son tueur"
+description "Gunfight : killcam, la victime revoit la vraie vidéo de l'écran de son tueur"
 version '1.0.0'
 
 shared_scripts {
     'config.lua',
-    'track.lua',
+    'parts.lua',
 }
 
 client_scripts {
-    'record.lua',
     'capture.lua',
-    'replay.lua',
 }
 
-server_script 'server.lua'
+server_scripts {
+    'store.lua',
+    'server.lua',
+}
 
 ui_page 'html/index.html'
 
@@ -33,7 +34,10 @@ files {
     'html/hud_dessin.js',
     'html/timecode.js',
     'html/incrustation.js',
+    'html/demux.js',
+    'html/lecteur.js',
     'html/capture.js',
+    'html/liste_admin.js',
     'html/app.js',
     'html/vendor/three.min.js',
     'html/vendor/LICENSE-three.txt',
