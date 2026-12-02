@@ -82,4 +82,4 @@ mots.
 | [0007](0007-genre-modifiable.md) | genre du personnage modifiable en édition | accepté |
 | [0008](0008-bot-discord.md) | bot Discord dans le dépôt et accès au jeu réservé aux membres du serveur Discord | accepté |
 | [0009](0009-pack-voitures-hors-git.md) | gros pack de voitures hors du dépôt Git, monté en production | accepté |
-| [0010](0010-hud-combat-jauges-et-trefle.md) | HUD de combat : kevlar en bleu, bandeau de score aux couleurs des côtés, logo du trèfle | accepté |
+| [0010](0010-hud-combat-jauges-et-trefle.md) | HUD de combat : kevlar en bleu, bandeau de score aux couleurs des côtés, carte des trèfles | accepté |

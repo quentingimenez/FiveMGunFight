@@ -134,34 +134,11 @@ function addToast(d) {
     dismiss(toast, d.duration);
 }
 
-// Trèfles gagnés : carte sur le côté droit, logo + quantité en grand.
-const CLOVER_LEAF = 'M24 24C18.5 19.5 13 14.5 15.5 9.5 17.6 5.4 22.4 5.8 24 9.4 25.6 5.8 30.4 5.4 32.5 9.5 35 14.5 29.5 19.5 24 24z';
-function cloverLogo() {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 48 48');
-    svg.setAttribute('class', 'cl-logo');
-    const stem = document.createElementNS(SVG_NS, 'path');
-    stem.setAttribute('d', 'M25 25c3 5 6.5 9.5 12 13.5');
-    stem.setAttribute('class', 'cl-stem');
-    svg.appendChild(stem);
-    [45, 135, 225, 315].forEach(angle => {
-        const leaf = document.createElementNS(SVG_NS, 'path');
-        leaf.setAttribute('d', CLOVER_LEAF);
-        leaf.setAttribute('transform', `rotate(${angle} 24 24)`);
-        svg.appendChild(leaf);
-        const vein = document.createElementNS(SVG_NS, 'path');
-        vein.setAttribute('d', 'M24 22.5V11');
-        vein.setAttribute('class', 'cl-vein');
-        vein.setAttribute('transform', `rotate(${angle} 24 24)`);
-        svg.appendChild(vein);
-    });
-    return svg;
-}
-
+// Trèfles gagnés : carte compacte, icône 🍀 (celle du lobby) + quantité en grand.
 function addClovers(gain, duration) {
     const box = $('#clovers');
     const card = el('div', 'cl-card');
-    card.appendChild(cloverLogo());
+    card.appendChild(el('span', 'cl-logo', '\u{1F340}'));
     const body = el('div', 'cl-body');
     const amount = el('div', 'cl-amount');
     amount.appendChild(el('span', 'cl-n', HudFmt.formatClovers(gain.amount)));
