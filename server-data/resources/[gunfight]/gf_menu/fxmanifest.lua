@@ -36,6 +36,7 @@ files {
     'html/js/crosshair_geo.js',
     'html/js/crosshair.js',
     'html/data/coloris.json',
+    'html/img/sol-logo.png',
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',
     'html/fonts/saira-condensed-800.woff2',

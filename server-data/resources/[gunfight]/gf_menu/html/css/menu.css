@@ -161,6 +161,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-weight: 800;
   letter-spacing: 0.02em;
 }
+.brand-mark.brand-logo {
+  /* Logo du serveur (image détourée) à la place du carré « GF ». */
+  display: block;
+  width: auto;
+  height: 52px;
+  background: none;
+}
 .brand-titles { min-width: 0; }
 .brand-name {
   margin: 0;
