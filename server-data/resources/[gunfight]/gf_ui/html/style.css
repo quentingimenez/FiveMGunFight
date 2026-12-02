@@ -1003,7 +1003,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   line-height: 20px;
   text-align: center;
 }
-.item .item-icon { width: 26px; height: 26px; fill: var(--v); }
+.item .item-icon { width: 30px; height: 30px; fill: var(--v); shape-rendering: geometricPrecision; }
 .item .count {
   margin-top: 2px;
   color: var(--gf-text);

@@ -480,7 +480,12 @@ function renderVitals(d) {
 // Une tuile par objet, à droite de la plaque : touche, icône, nombre restant.
 const ITEM_COUNTS = {};
 const ITEM_ICONS = {
-    bandage: { box: '0 0 24 24', d: 'M15.6 2.3a4.5 4.5 0 016.1 6.1L8.4 21.7a4.5 4.5 0 01-6.1-6.1zM9.9 10.6a1 1 0 100 1.4 1 1 0 000-1.4zm2.8 2.8a1 1 0 100 1.4 1 1 0 000-1.4zm0-2.8a1 1 0 100 1.4 1 1 0 000-1.4zm-2.8 2.8a1 1 0 100 1.4 1 1 0 000-1.4z' },
+    // Pansement plein et épais (bande arrondie, compresse centrale découpée),
+    // penché à 45° : lisible à 28 px comme le bouclier du kevlar.
+    bandage: {
+        box: '1.5 1.5 21 21', turn: 'rotate(-45 12 12)', even: true,
+        d: 'M5 6.5h14a5.5 5.5 0 010 11H5a5.5 5.5 0 010-11zM8.2 8.8v6.4h7.6V8.8zM9.9 10.5h4.2v3H9.9z',
+    },
     kevlar: { box: '0 0 12 14', d: 'M6 0l6 2.2v4.6c0 3.4-2.5 6.1-6 7.2C2.5 12.9 0 10.2 0 6.8V2.2z' },
 };
 function renderItems(list) {
@@ -493,7 +498,12 @@ function renderItems(list) {
         const tile = el('div', `item ${it.id}` + (count > 0 ? '' : ' empty'));
         tile.appendChild(el('span', 'key', it.key));
         const icon = ITEM_ICONS[it.id];
-        if (icon) tile.appendChild(svgIcon(icon.d, icon.box, 'item-icon'));
+        if (icon) {
+            const svg = svgIcon(icon.d, icon.box, 'item-icon');
+            if (icon.turn) svg.firstChild.setAttribute('transform', icon.turn);
+            if (icon.even) svg.firstChild.setAttribute('fill-rule', 'evenodd');
+            tile.appendChild(svg);
+        }
         tile.appendChild(el('span', 'count', `×${count}`));
         tile.appendChild(el('span', 'label', it.label));
         box.appendChild(tile);
