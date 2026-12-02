@@ -78,9 +78,10 @@
 }
 #main-nav .cust-tab {
   position: relative;
+  flex: 0 0 auto;
   min-height: 48px;
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 0;
   background: transparent;
   color: var(--gf-text-2);
@@ -241,3 +242,21 @@ body[data-hub] #main-nav .cust-tab[data-hub] .cust-tab-icon { color: var(--gf-ac
 .btn { letter-spacing: 0.1em; }
 .btn.small { font-size: 12px; }
 .toast { font-size: 15px; }
+
+/* Barre du haut sous 1920 px : les onglets ne rétrécissent pas (leurs mots se
+   chevauchaient) ; ce sont les éléments secondaires qui cèdent la place. */
+@media (max-width: 1919px) {
+  #topbar { gap: 10px; }
+  #main-nav .cust-tab { gap: 6px; padding: 0 9px; font-size: 16px; }
+  .online-chip span,
+  .status-label,
+  #main-nav .cust-tab .cust-tab-lock { display: none; }
+}
+@media (max-width: 1700px) {
+  #topbar { gap: 8px; }
+  .brand-text,
+  .build-badge,
+  #main-nav .cust-tab .cust-tab-icon { display: none; }
+  #main-nav { padding: 0 10px; }
+  #main-nav .cust-tab { padding: 0 8px; font-size: 15px; }
+}

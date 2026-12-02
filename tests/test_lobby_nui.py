@@ -56,6 +56,24 @@ class CreatorErrorText(unittest.TestCase):
                 self.assertRegex(line, r"errorText\(\s*(?:response|result)\.error\b")
 
 
+class TopbarTabs(unittest.TestCase):
+    """The lobby tabs never shrink below their label: that made the words overlap."""
+
+    def test_tabs_keep_their_width(self) -> None:
+        css = (LOBBY_JS.parent / "css" / "finitions.css").read_text(encoding="utf-8")
+        rule = re.search(r"^#main-nav \.cust-tab \{([^}]*)\}", css, re.MULTILINE)
+        self.assertIsNotNone(rule, "base rule of the lobby tabs not found")
+        self.assertRegex(rule.group(1), r"flex:\s*0 0 auto;")
+
+    def test_topbar_has_compact_steps(self) -> None:
+        css = (LOBBY_JS.parent / "css" / "finitions.css").read_text(encoding="utf-8")
+        for width in (1919, 1700):
+            with self.subTest(width=width):
+                self.assertRegex(
+                    css, rf"@media \(max-width: {width}px\) \{{\s+#topbar \{{"
+                )
+
+
 BASE_RESSOURCES = ROOT / "server-data" / "resources"
 RESSOURCES = BASE_RESSOURCES / "[gunfight]"
 
