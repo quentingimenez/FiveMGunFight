@@ -53,6 +53,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
 | C26 | Image du bot Discord publiée et suivie | basse | 🧪 | — | E3 |
 | C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
+| C28 | Règle de dégâts d'un mode non évaluable | moyenne | ⬜ | — | S4, A1 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -597,3 +598,26 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : `scripts/journal_client.py`, `scripts/mesurer_flux.py`.
 - **Preuve** : connexion d'un joueur neuf chronométrée, et aucune voiture
   invisible ou plantage au chargement en redzone.
+
+## C28 — Règle de dégâts d'un mode non évaluable
+
+- **Constat** : le registre des modes (`gf_core/modes.lua`) autorise les
+  dégâts quand aucune définition n'est enregistrée pour le mode (l.91) ou
+  quand l'invocateur lève une erreur (l.96, comportement repris du code
+  d'avant l'extraction du registre). Pendant le `restart` de `gf_redzone`,
+  la règle de zone n'existe donc plus : les tirs redeviennent libres. Le
+  correctif du kill hors zone ferme le cas d'une victime non résolue tant que
+  la définition est enregistrée (voir #`gf_core/server.lua`, branche
+  `victime-inconnue`), pas celui du mode momentanément retiré.
+- **Faire** : au retrait d'un propriétaire, mémoriser la règle de dégâts de
+  chaque mode retiré (`allowDamageExport`) et refuser les dégâts tant qu'un
+  mode qui en portait une n'est pas réenregistré ; une erreur d'invocateur
+  refuse aussi pour ces modes. Mettre à jour le commentaire du module et
+  `tests/lua/core_modes_test.lua` (attentes « erreur d'export autorise »).
+- **Matière brute** : `gf_core/modes.lua`, `gf_core/server_modes.lua`,
+  journal d'un `restart gf_redzone` pendant un match.
+- **Outils** : tests Lua (`tests/lua/core_modes_test.lua`), scénarios console
+  (C19).
+- **Preuve** : test unitaire où un mode retiré portant `allowDamageExport`
+  refuse les dégâts ; en jeu, un `restart gf_redzone` pendant un match ne
+  rend aucun joueur tuable hors zone.

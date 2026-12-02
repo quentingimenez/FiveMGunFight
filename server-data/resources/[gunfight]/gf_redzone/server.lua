@@ -17,6 +17,7 @@ local S = {
     endsAt = 0,
     spawnCursor = 0,
     dirty = true,
+    vitesses = {},   -- [src] = { dist, at, vitesse } : vitesse radiale estimée (m/s)
 }
 
 local function now() return os.time() end
@@ -97,21 +98,53 @@ local function insideZone(src, margin)
     return distToZone(src) <= (margin or 0.0)
 end
 
+-- Vitesse radiale (m/s) de chaque joueur, positive quand il s'éloigne du
+-- centre. La position du serveur est un échantillon en retard : c'est cette
+-- vitesse qui dit si un joueur est en train de sortir de la zone (regles.lua,
+-- franchissement). Un saut de position (apparition, téléportation) ne doit pas
+-- passer pour un sprint : la vitesse est lissée et bornée.
+local VITESSE_MAX = 8.0 -- m/s, vitesse d'un joueur à pied
+local function echantillonnerVitesses()
+    local maintenant = GetGameTimer()
+    for src in pairs(S.players) do
+        local d = distToZone(src)
+        local e = S.vitesses[src]
+        if d == math.huge then
+            S.vitesses[src] = nil
+        elseif not e then
+            S.vitesses[src] = { dist = d, at = maintenant, vitesse = 0.0 }
+        elseif maintenant > e.at then
+            local v = (d - e.dist) / ((maintenant - e.at) / 1000.0)
+            v = math.max(-VITESSE_MAX, math.min(VITESSE_MAX, e.vitesse * 0.4 + v * 0.6))
+            e.vitesse, e.dist, e.at = v, d, maintenant
+        end
+    end
+end
+
+CreateThread(function()
+    while true do
+        Wait(100)
+        if S.map then echantillonnerVitesses() end
+    end
+end)
+
 -- Règle de dégâts du mode (tirs uniquement dans la zone, hors véhicule).
 -- Exposée à gf_core via le registre des modes (mode.lua).
 local function allowDamage(sender, victim)
     if S.phase ~= 'live' then return false end
     local ped = GetPlayerPed(sender)
     local enVehicule = ped ~= 0 and GetVehiclePedIsIn(ped, false) ~= 0
-    -- Même règle que le client (regles.lua), avec la marge du serveur.
+    -- Même règle que le client (regles.lua) : la tolérance ne porte que sur le
+    -- tireur ; la victime doit être dedans, avec une marge qui suit sa vitesse.
+    local v = S.vitesses[victim]
     return GFRedzoneRegles.degatsAutorises(distToZone(sender), distToZone(victim), enVehicule,
-        GFRedzoneRegles.MARGE_SERVEUR)
+        GFRedzoneRegles.MARGE_TIREUR_SERVEUR, v and v.vitesse or 0.0)
 end
 
 local function canChangeWeapons(src)
     if not S.players[src] or not S.map or GetPlayerPed(src) == 0 then return false end
-    -- La marge est identique à celle qui autorise les dégâts entre joueurs.
-    return not insideZone(src, GFRedzoneRegles.MARGE_SERVEUR)
+    -- Même marge que celle du tireur : hors de la zone, on peut changer d'armes.
+    return not insideZone(src, GFRedzoneRegles.MARGE_TIREUR_SERVEUR)
 end
 
 exports('CanChangeWeapons', canChangeWeapons)
@@ -134,6 +167,7 @@ local function spawnPlayer(src)
     local spawns = S.map.spawns
     S.spawnCursor = S.spawnCursor % #spawns + 1
     local sp = spawns[S.spawnCursor]
+    S.vitesses[src] = nil -- nouveau ped : l'ancien échantillon ne vaut plus rien
 
     -- Apparition à pied, légèrement dispersée pour ne pas s'empiler
     local x = sp.x + (math.random() * 2 - 1) * 2.5
@@ -174,6 +208,8 @@ local function startGame()
     S.phase = 'live'
     S.endsAt = now() + Config.GameDuration
     S.spawnCursor = 0
+    -- Nouveau match : aucune vitesse échantillonnée ne vaut pour celui-ci.
+    S.vitesses = {}
     -- Journal local : début de match et entrée en phase live (S.map est connue).
     -- Effectif présent au coup d'envoi, avant la remise à zéro des statistiques.
     local joueurs = {}
@@ -234,6 +270,7 @@ local function goIdle()
     S.phase = 'idle'
     S.endsAt = 0
     S.map = nil
+    S.vitesses = {}
     TriggerEvent('gf:phase', { mode = 'redzone', phase = 'idle' }) -- journal local de la phase
 end
 
@@ -310,6 +347,7 @@ end)
 AddEventHandler('gf:modeLeft', function(src, mode)
     if mode ~= 'redzone' or not S.players[src] then return end
     S.players[src] = nil
+    S.vitesses[src] = nil
     S.dirty = true
     if GetPlayerName(src) then TriggerClientEvent('gf_redzone:clear', src) end
     if next(S.players) == nil then goIdle() end
@@ -368,6 +406,7 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res == 'gf_core' then
         S.players = {}
+        S.vitesses = {}
         goIdle()
     end
 end)

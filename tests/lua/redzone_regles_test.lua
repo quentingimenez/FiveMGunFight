@@ -17,38 +17,64 @@ local function verifier(nom, fonction)
 end
 
 verifier('dégâts : les deux joueurs dans la zone, tireur à pied', function()
-    assert(R.degatsAutorises(-20, -5, false, R.MARGE_SERVEUR))
-    assert(not R.degatsAutorises(-20, -5, true, R.MARGE_SERVEUR), 'tir depuis un véhicule')
-    assert(not R.degatsAutorises(-20, 10, false, R.MARGE_SERVEUR), 'victime dehors')
-    assert(not R.degatsAutorises(10, -5, false, R.MARGE_SERVEUR), 'tireur dehors')
-    assert(not R.degatsAutorises(nil, -5, false), 'position inconnue')
+    assert(R.degatsAutorises(-20, -5, false, R.MARGE_TIREUR_SERVEUR))
+    assert(not R.degatsAutorises(-20, -5, true, R.MARGE_TIREUR_SERVEUR), 'tir depuis un véhicule')
+    assert(not R.degatsAutorises(-20, 10, false, R.MARGE_TIREUR_SERVEUR), 'victime dehors')
+    assert(not R.degatsAutorises(10, -5, false, R.MARGE_TIREUR_SERVEUR), 'tireur dehors')
+    assert(not R.degatsAutorises(nil, -5, false, R.MARGE_TIREUR_SERVEUR), 'position inconnue')
+    assert(not R.degatsAutorises(-20, nil, false, R.MARGE_TIREUR_SERVEUR), 'victime inconnue')
 end)
 
 verifier('dégâts : la victime dans un véhicule reste touchable', function()
     -- La règle ne regarde que le véhicule du tireur : un occupant dans la zone se touche.
-    assert(R.degatsAutorises(-20, -5, false, R.MARGE_CLIENT))
+    assert(R.degatsAutorises(-20, -5, false, R.MARGE_TIREUR_CLIENT))
 end)
 
-verifier('marges : le client est plus strict que le serveur au bord', function()
-    assert(R.MARGE_CLIENT < R.MARGE_SERVEUR)
-    -- 0,5 m dehors : le serveur accepte (latence), le client bloque (pas de fausse mort).
-    assert(R.degatsAutorises(-1, 0.5, false, R.MARGE_SERVEUR))
-    assert(not R.degatsAutorises(-1, 0.5, false, R.MARGE_CLIENT))
-    -- Tout ce que le client accepte, le serveur l'accepte aussi.
-    for d = -10, 10, 0.5 do
-        if R.degatsAutorises(-1, d, false, R.MARGE_CLIENT) then
-            assert(R.degatsAutorises(-1, d, false, R.MARGE_SERVEUR), 'client plus permissif à ' .. d)
-        end
-    end
+verifier('régression : la victime dehors n\'est jamais touchée, même au ras du bord', function()
+    -- Bug signalé : un joueur dans la zone tuait un joueur qui n\'y était pas.
+    assert(not R.degatsAutorises(-10, 0.01, false, R.MARGE_TIREUR_SERVEUR), '1 cm dehors')
+    assert(not R.degatsAutorises(-10, 0.5, false, R.MARGE_TIREUR_SERVEUR), '0,5 m dehors')
+    assert(not R.degatsAutorises(-10, 0.5, false, R.MARGE_TIREUR_CLIENT), '0,5 m dehors, vu du client')
+    assert(not R.degatsAutorises(-10, 1.5, false, R.MARGE_TIREUR_SERVEUR), '1,5 m dehors')
 end)
 
-verifier('dehors = intouchable : la marge ne dépasse pas la latence', function()
-    -- Un joueur dehors ne peut pas tirer (tir coupé dès la ligne franchie) :
-    -- il ne doit pas être tué depuis la zone, même à 2 m du bord.
-    assert(R.MARGE_CLIENT == 0, 'le client bloque dès la ligne')
-    assert(R.MARGE_SERVEUR <= 1, 'le serveur ne tolère que la latence')
-    assert(not R.degatsAutorises(-5, 2, false, R.MARGE_SERVEUR), 'victime à 2 m dehors')
-    assert(not R.degatsAutorises(2, -5, false, R.MARGE_SERVEUR), 'tireur à 2 m dehors')
+verifier('franchissement : la marge exigée suit la vitesse de sortie', function()
+    -- La position échantillonnée par le serveur retarde sur la position réelle :
+    -- plus la victime sort vite, plus il faut la voir loin du bord.
+    assert(R.franchissement(0) >= R.franchissement(3), 'marge non décroissante à 3 m/s')
+    assert(R.franchissement(3) > R.franchissement(7), 'marge non décroissante à 7 m/s')
+    assert(R.franchissement(0) <= 0, 'une victime immobile doit être franchement dedans')
+    assert(R.franchissement(7) <= -1.5, 'un sprint vers l\'extérieur demande plus d\'un mètre')
+    assert(R.franchissement(-7) == R.franchissement(0), 'rentrer ne réduit pas la marge')
+end)
+
+verifier('sortie en cours de combat : la victime qui court vers l\'extérieur est refusée', function()
+    -- 0,5 m dedans à 7 m/s : elle peut être dehors au moment où le coup est appliqué.
+    assert(not R.degatsAutorises(-10, -0.5, false, R.MARGE_TIREUR_SERVEUR, 7.0))
+    -- 3 m dedans à 7 m/s : elle reste dedans.
+    assert(R.degatsAutorises(-10, -3.0, false, R.MARGE_TIREUR_SERVEUR, 7.0))
+end)
+
+verifier('entrée en cours de combat : la victime qui rentre reste touchable', function()
+    -- La position échantillonnée est une borne haute quand elle se rapproche.
+    assert(R.degatsAutorises(-10, -0.3, false, R.MARGE_TIREUR_SERVEUR, -7.0))
+    assert(not R.degatsAutorises(-10, 0.3, false, R.MARGE_TIREUR_SERVEUR, -7.0), 'encore dehors')
+end)
+
+verifier('tireur : tolérance de latence côté serveur, aucune côté client', function()
+    assert(R.MARGE_TIREUR_CLIENT < R.MARGE_TIREUR_SERVEUR)
+    -- Un tireur vu à 0,5 m dehors par le serveur était dedans au moment du tir.
+    assert(R.degatsAutorises(0.5, -10, false, R.MARGE_TIREUR_SERVEUR), 'latence du tireur')
+    assert(not R.degatsAutorises(0.5, -10, false, R.MARGE_TIREUR_CLIENT), 'le client bloque dès la ligne')
+    assert(not R.degatsAutorises(2.0, -10, false, R.MARGE_TIREUR_SERVEUR), 'tireur à 2 m dehors')
+end)
+
+verifier('victimeTouchable : la même règle pour la victime seule', function()
+    assert(R.victimeTouchable(-5, 0), 'immobile dedans')
+    assert(not R.victimeTouchable(0.2, 0), 'immobile dehors')
+    assert(not R.victimeTouchable(-0.5, 7), 'sort en courant')
+    assert(R.victimeTouchable(-3, 7), 'sort de loin')
+    assert(not R.victimeTouchable(nil, 0), 'position inconnue')
 end)
 
 verifier('anti-écrasement : véhicule proche et en mouvement, en redzone et en attaque', function()
