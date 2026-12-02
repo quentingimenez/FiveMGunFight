@@ -70,9 +70,14 @@ Production : créer `secrets/discord_bot_token` (même vide) **avant** le
 [`docker/secrets.exemple/README.md`](../docker/secrets.exemple/README.md)).
 La préproduction (`docker-compose.staging.yml`) ne reçoit pas le jeton : le
 contrôle d'accès et la photo Discord y restent coupés, volontairement.
-Le conteneur du bot se construit depuis `discord-bot/` : l'image n'est pas
-encore publiée par la CI (chantier C26 de
-[`chantiers-techniques.md`](chantiers-techniques.md)).
+En développement, le conteneur du bot se construit depuis `discord-bot/`. La
+CI publie son image (`ghcr.io/quentingimenez/fivemgunfight-discord-bot`, job
+`bot` de `docker.yml`) : la production la tire sans rien construire
+(`DISCORD_BOT_IMAGE_REF` pour épingler un digest).
+
+**Serveur Unraid** : le gérant ajoute le bot lui-même avec le gabarit
+`deploy/unraid/Gunfight-DiscordBot.xml`, sans le dépôt. Pas à pas, volet jeu
+compris : [runbook Unraid, section « Bot Discord »](runbooks/deploiement-unraid.md#bot-discord).
 
 ## 4. Fonctions du bot
 
