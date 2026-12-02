@@ -1286,6 +1286,29 @@ class ChaineCI(unittest.TestCase):
             "l'étape gitleaks doit analyser une copie des fichiers vus par Git",
         )
 
+    def test_docker_publie_l_image_du_bot_discord(self) -> None:
+        # Chantier C26 : la production (Unraid) tire le bot depuis GHCR, sans
+        # dossier discord-bot/ ni construction sur la machine.
+        bloc = bloc_service(lire(self.WORKFLOWS / "docker.yml"), "bot")
+        if bloc is None:
+            self.fail("job bot absent de docker.yml")
+        self.assertIn("name: Publier l'image du bot Discord", bloc)
+        self.assertIn("context: discord-bot", bloc)
+        self.assertIn("${{ env.IMAGE_LC }}-discord-bot", bloc)
+        self.assertIn("push: ${{ github.event_name != 'pull_request' }}", bloc)
+        self.assertIn("packages: write", bloc)
+        self.assertIn("group: bot-${{ github.ref }}", bloc)
+        self.assertIn("aquasecurity/trivy-action@", bloc)
+        self.assertNotIn("CFX_LICENSE_KEY", bloc, "le bot n'a pas besoin de la clé de licence")
+
+    def test_dependabot_suit_le_bot_discord(self) -> None:
+        entrees = re.findall(
+            r"(?ms)^\s*-\s*package-ecosystem:\s*\"(\w[\w-]*)\".*?directory:\s*\"([^\"]+)\"",
+            lire(self.DEPENDABOT),
+        )
+        self.assertIn(("npm", "/discord-bot"), entrees)
+        self.assertIn(("docker", "/discord-bot"), entrees)
+
     def test_dependabot_suit_l_image_de_verification(self) -> None:
         texte = lire(self.DEPENDABOT)
         self.assertIn('directory: "/docker/verifier"', texte)

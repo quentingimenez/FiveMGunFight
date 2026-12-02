@@ -87,3 +87,31 @@ updates:
       # jour, pour recevoir les correctifs sans changer de version.
       - dependency-name: "ubuntu"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Bot Discord (discord-bot/, ADR 0008) : dépendances npm (discord.js) et
+  # image de base node. Chantier C26.
+  - package-ecosystem: "npm"
+    directory: "/discord-bot"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Paris"
+    open-pull-requests-limit: 5
+    groups:
+      bot-npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/discord-bot"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Paris"
+    open-pull-requests-limit: 5
+    groups:
+      bot-image:
+        patterns:
+          - "*"
