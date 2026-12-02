@@ -514,8 +514,9 @@ contraire de l'utilisateur.
    textures et la preuve locale (démarrage sans erreur). Suivre la CI et
    fusionner (§ 4.7, 4.8).
 9. **Compte rendu** : dire à l'utilisateur que le véhicule est en ligne, qu'il
-   apparaîtra dans `/customveh` après sa prochaine reconnexion, et que sa photo
-   se fera toute seule.
+   apparaîtra après sa prochaine reconnexion dans le panneau F10 (onglet OUTILS,
+   « DONNER UNE VOITURE ») et dans la caisse Voitures, et que sa photo se fera
+   toute seule.
 
 ### 9.2 Autre famille de photos (armes, tenues…)
 
