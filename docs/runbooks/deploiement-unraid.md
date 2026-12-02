@@ -307,12 +307,14 @@ Depuis le terminal Unraid :
    ```
 
 3. Dans l'interface Unraid : onglet **Docker** > **Add Container** >
-   **Template** : `Gunfight-DiscordBot`. Remplir le jeton et les identifiants
-   reçus (les champs `DISCORD_RULES_CHANNEL_ID` et `DISCORD_MEMBER_ROLE_ID`
-   sont facultatifs, mais sans eux la bienvenue ne cite pas le règlement et la
-   coche ✅ ne donne aucun rôle). **Show more settings** donne l'invitation, le
-   lien `cfx.re/join/…` du bouton « Rejoindre le serveur », la couleur et le
-   nom du serveur. Puis **Apply**.
+   **Template** : `Gunfight-DiscordBot`. Les identifiants du serveur Discord
+   SOLPVP (serveur, salons, catégorie, rôles) sont **déjà remplis** : seul
+   `DISCORD_BOT_TOKEN` est à coller. Pour un autre serveur Discord, remplacer
+   ces identifiants par ceux reçus (`DISCORD_RULES_CHANNEL_ID` et
+   `DISCORD_MEMBER_ROLE_ID` sont facultatifs, mais sans eux la bienvenue ne
+   cite pas le règlement et la coche ✅ ne donne aucun rôle). **Show more
+   settings** donne l'invitation, le lien `cfx.re/join/…` du bouton
+   « Rejoindre le serveur », la couleur et le nom du serveur. Puis **Apply**.
 
 4. Vérifier :
 
@@ -335,7 +337,7 @@ pas ces variables tout seul :
    **Add another Path, Port, Variable, Label or Device** > *Config Type*
    **Variable** :
    - `DISCORD_BOT_TOKEN` : le jeton du bot ;
-   - `DISCORD_GUILD_ID` : l'identifiant du serveur Discord ;
+   - `DISCORD_GUILD_ID` : l'identifiant du serveur Discord (`1568991815514984458` pour SOLPVP, déjà rempli dans le gabarit des nouvelles installations) ;
    - `DISCORD_INVITE` : l'invitation `https://discord.gg/…`, montrée au joueur
      refusé ;
    - `DISCORD_REQUIRED` : `true` (`false` garde la photo mais laisse entrer
