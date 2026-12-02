@@ -4,7 +4,7 @@
 #  docker-compose.yml (service discord-bot, profil « discord »).
 #  Image de base épinglée par digest ; dépendances figées par package-lock.json.
 # =============================================================================
-FROM node:22.21.1-alpine3.22@sha256:b2358485e3e33bc3a33114d2b1bdb18cdbe4df01bd2b257198eb51beb1f026c5
+FROM node:26.3.0-alpine3.22@sha256:c7932b9e5e337b0e733d6e16abc1b0e104759e8b05e59ed56586cce967d26dfe
 
 ENV NODE_ENV=production \
     DATA_DIR=/app/data
