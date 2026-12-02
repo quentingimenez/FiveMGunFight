@@ -8,6 +8,9 @@ server-data/secrets.cfg
 server-data/cache/
 server-data/txData/
 server-data/resources/*/gf_lobby/data/characters.json
+# Musique du lobby : morceau local, jamais versionné (droits d'auteur).
+server-data/resources/*/gf_lobby/html/audio/*.mp3
+server-data/resources/*/gf_lobby/html/audio/*.ogg
 # Voitures d'un gros pack, hors Git (ADR 0009) : écrites par scripts/installer_carspack.py.
 server-data/resources/carspack/
 server-data/.replxx_history
