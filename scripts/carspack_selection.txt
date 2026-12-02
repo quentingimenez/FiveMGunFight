@@ -2,6 +2,7 @@
 # Un modèle par mot ; « # » commente la fin de la ligne.
 # Variantes retirées : déclarées par le pack sans modèle 3D (488nlargosp, manso488sp,
 # 488lbspider, 488sp2, w463as, w463a, g5502019, g632019x, g634x4, gt2rs2).
+# rs7c8beast retirée : son modèle 3D ne se charge pas en jeu (délai dépassé, photo en boucle).
 vantage23
 ikx3abt20
 mansrs6
@@ -13,7 +14,6 @@ r8beastedit
 rmodr8c
 rs615
 rs666
-rs7c8beast
 rs7wide
 s1
 s8d4

@@ -51,6 +51,12 @@ LAYOUTS = re.compile(r"^vehiclelayouts[\w-]*\.meta$")
 AUDIO = re.compile(r"^(?P<nom>.+)_(?P<type>game|sounds|amp)\.dat(?:151|54|10)\.(?:rel|nametable)$")
 AUDIO_DATA = {"amp": "AUDIO_SYNTHDATA", "game": "AUDIO_GAMEDATA", "sounds": "AUDIO_SOUNDDATA"}
 MODELE_VALIDE = re.compile(r"^[a-z0-9_]+$")
+# Ordre de chargement des réglages : le jeu ignore une variante (carvariations,
+# lien voiture -> kit de pièces) déclarée avant la fiche de sa voiture
+# (vehicles.meta). Sans cet ordre, la voiture n'a aucun kit (65535) et donc
+# aucune pièce. Même ordre que les manifestes de packs habituels.
+ORDRE_REGLAGES = ["VEHICLE_LAYOUTS_FILE", "HANDLING_FILE", "VEHICLE_METADATA_FILE", "CARCOLS_FILE",
+                  "VEHICLE_VARIATION_FILE"]
 TAILLE_LOURDE = 16 * 1024 * 1024
 
 # Rareté dans la caisse Voitures, selon la marque (défaut : rare).
@@ -184,6 +190,54 @@ def lire_selection(fichier: Path) -> list[str]:
     return list(dict.fromkeys(mots))
 
 
+# ---------------------------------------------------------------- Pièces
+BALISE_ITEM = re.compile(r"<Item\b[^>]*?(/?)>|</Item>")
+
+
+def blocs_items(zone: str) -> list[tuple[int, int]]:
+    """Positions (début, fin) des <Item> de premier niveau d'une zone XML."""
+    blocs, profondeur, debut = [], 0, 0
+    for m in BALISE_ITEM.finditer(zone):
+        if m.group(0).startswith("</"):
+            profondeur -= 1
+            if profondeur == 0:
+                blocs.append((debut, m.end()))
+        elif m.group(1) == "/":
+            if profondeur == 0:
+                blocs.append((m.start(), m.end()))
+        else:
+            if profondeur == 0:
+                debut = m.start()
+            profondeur += 1
+    return blocs
+
+
+def retirer_pieces_absentes(texte: str, presents: set[str]) -> tuple[str, int]:
+    """Retire des kits (<visibleMods>) les pièces dont le modèle manque au pack.
+
+    Le jeu « pose » une telle pièce sans rien afficher : le menu de custom la
+    proposerait pour rien. Une pièce sans modèle (bascule d'os) est gardée.
+    """
+    retirees = 0
+
+    def filtrer(m: re.Match) -> str:
+        nonlocal retirees
+        zone = m.group(2)
+        morceaux, fin = [], 0
+        for debut, stop in blocs_items(zone):
+            bloc = zone[debut:stop]
+            nom = re.search(r"<modelName>\s*([^<]*?)\s*</modelName>", bloc)
+            if nom and nom.group(1) and nom.group(1).lower() not in presents:
+                morceaux.append(zone[fin:debut].rstrip(" \t"))
+                fin = stop
+                retirees += 1
+        morceaux.append(zone[fin:])
+        return m.group(1) + "".join(morceaux) + m.group(3)
+
+    nouveau = re.sub(r"(<visibleMods>)(.*?)(</visibleMods>)", filtrer, texte, flags=re.S)
+    return nouveau, retirees
+
+
 # ---------------------------------------------------------------- Plan
 @dataclass
 class Plan:
@@ -195,6 +249,7 @@ class Plan:
     lourds: list[tuple[str, int]]
     collisions: list[str]
     sans_modele: list[str] = field(default_factory=list)
+    pieces_retirees: int = 0
 
 
 def dossier_cible(nom: str) -> str:
@@ -260,7 +315,21 @@ def planifier(pack: Pack, voitures: list[Voiture]) -> Plan:
     modeles_3d = {PurePosixPath(c).name for c in copies.values() if c.startswith("stream/")}
     sans_modele = [v.modele for v in voitures if f"{v.modele}.yft" not in modeles_3d]
     gardees = [v for v in voitures if v.modele not in sans_modele]
-    return Plan(gardees, copies, reglages, audio, fichiers_audio, lourds, collisions, sans_modele)
+    plan = Plan(gardees, copies, reglages, audio, fichiers_audio, lourds, collisions, sans_modele)
+    for relatif, cible in copies.items():
+        if cible.endswith("/carcols.meta"):
+            plan.pieces_retirees += retirer_pieces_absentes(lire_texte(pack, relatif), modeles_du_pack(pack))[1]
+    return plan
+
+
+def lire_texte(pack: Pack, relatif: str) -> str:
+    return pack.lire(relatif).decode("utf-8", "replace")
+
+
+def modeles_du_pack(pack: Pack) -> set[str]:
+    if not hasattr(pack, "_modeles"):
+        pack._modeles = {PurePosixPath(f).stem.lower() for f in pack.fichiers if f.lower().endswith(".yft")}
+    return pack._modeles
 
 
 # ---------------------------------------------------------------- Écriture
@@ -281,7 +350,8 @@ def manifeste(plan: Plan) -> str:
     lignes += [f"    '{c}'," for c in plan.fichiers_audio]
     lignes.append("}")
     lignes.append("")
-    lignes += [f"data_file '{t}' '{c}'" for t, c in plan.reglages]
+    par_type = sorted(plan.reglages, key=lambda r: ORDRE_REGLAGES.index(r[0]))
+    lignes += [f"data_file '{t}' '{c}'" for t, c in par_type]
     lignes += [f"data_file '{t}' '{c}'" for t, c in plan.audio]
     return "\n".join(lignes) + "\n"
 
@@ -308,7 +378,12 @@ def ecrire(pack: Pack, plan: Plan, cible: Path) -> None:
     travail = Path(tempfile.mkdtemp(prefix=".carspack-", dir=cible.parent))
     try:
         for relatif, destination in plan.copies.items():
-            pack.copier(relatif, travail / destination)
+            if destination.endswith("/carcols.meta"):
+                texte, _ = retirer_pieces_absentes(lire_texte(pack, relatif), modeles_du_pack(pack))
+                (travail / destination).parent.mkdir(parents=True, exist_ok=True)
+                (travail / destination).write_text(texte, encoding="utf-8", newline="")
+            else:
+                pack.copier(relatif, travail / destination)
         (travail / "fxmanifest.lua").write_text(manifeste(plan), encoding="utf-8", newline="\n")
         (travail / "vehicules.json").write_text(liste_json(pack, plan), encoding="utf-8", newline="\n")
         (travail / TEMOIN).write_text("Dossier généré : il est remplacé à chaque installation.\n", encoding="utf-8")
@@ -349,6 +424,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{sum(1 for t, _ in plan.audio if t == 'AUDIO_WAVEPACK')} sons de moteur")
     if plan.lourds:
         print(f"! {len(plan.lourds)} fichiers de plus de 16 Mo (FXServer les signale « oversized »)")
+    if plan.pieces_retirees:
+        print(f"! {plan.pieces_retirees} pièces de kit sans modèle dans le pack, retirées des menus de custom")
     if plan.sans_modele:
         print(f"! {len(plan.sans_modele)} voitures sans modèle 3D dans le pack, ignorées : " + ", ".join(plan.sans_modele))
     for collision in plan.collisions:
