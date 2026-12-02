@@ -1,4 +1,4 @@
-# ADR 0010 — HUD de combat : kevlar en bleu, bandeau de score, carte des trèfles
+# ADR 0010 — HUD de combat : kevlar en bleu, bandeau de score, logo du trèfle
 
 - **Statut** : accepté le 2026-12-02
 - **Date** : 2026-12-02
@@ -17,19 +17,16 @@ L'utilisateur a demandé, pour la refonte du HUD :
 - un bandeau de score en haut, « propre et dans le thème », pour l'Attaque de
   zone comme pour la Redzone ;
 - un kill feed qui se lit « TUEUR [pistolet] VICTIME » ;
-- les gains de trèfles en carte, avec l'icône du trèfle et la quantité reçue.
-
-Un logo de trèfle dessiné (SVG) a d'abord été essayé à la place de l'emoji 🍀,
-puis abandonné à la demande de l'utilisateur : les anciennes icônes restent
-dans tous les menus.
+- les gains de trèfles en carte sur le côté, avec un logo de trèfle et la
+  quantité reçue, puis **ce logo partout** à la place de l'emoji 🍀.
 
 ## Options
 
 1. **Statu quo** : kevlar gris, emoji 🍀. Aucun écart de charte, mais deux
    jauges peu distinctes et un emoji rendu différemment selon le poste.
-2. **Bleu de jauge** : le bleu `#4ea8ff` (déjà la couleur de l'équipe bleue)
-   devient la couleur de la jauge de kevlar, au même titre qu'une couleur de
-   donnée.
+2. **Bleu de jauge et logo dessiné** : le bleu `#4ea8ff` (déjà la couleur de
+   l'équipe bleue) devient la couleur de la jauge de kevlar, au même titre
+   qu'une couleur de donnée ; un SVG unique remplace l'emoji.
 3. **Bleu comme second accent** : plus simple à écrire, mais deux accents se
    disputeraient l'écran, ce que la charte refuse (règle « un seul accent »).
 
@@ -45,8 +42,9 @@ L'option 2 est retenue.
   en gris.
 - Le kill feed montre un pictogramme de pistolet (SVG, pointé vers la
   victime) ; sans tueur, une tête de mort.
-- Le trèfle garde l'icône 🍀 partout ([charte](../front-end/charte-graphique.md#trèfle)) ;
-  la carte « +N trèfles » du HUD la pose dans une pastille. `gf_core:Notify(src, texte, opts)`
+- Le logo du trèfle (SVG, quatre feuilles dans une pastille carrée) est décrit
+  dans la [charte](../front-end/charte-graphique.md#trèfle) ; il remplace
+  l'emoji dans `gf_ui` et `gf_lobby`. `gf_core:Notify(src, texte, opts)`
   accepte `opts.clovers` (montant entier), `opts.mult` et `opts.reason` :
   `gf_ui` affiche alors la carte « +N trèfles » au lieu d'une notification
   texte.
@@ -65,4 +63,4 @@ L'option 2 est retenue.
 ## Références
 
 - [`docs/front-end/charte-graphique.md`](../front-end/charte-graphique.md)
-- `server-data/resources/[gunfight]/gf_ui/html/` (HUD)
+- `server-data/resources/[gunfight]/gf_ui/html/` (HUD), `gf_lobby/html/js/trefle.js`

@@ -11,7 +11,6 @@
   var Lobby = window.Lobby;
   if (!Lobby || typeof Lobby.el !== 'function' || !window.Hub) return;
   var el = Lobby.el;
-  var TREFLE = '🍀';
   var RARETES = { commun: 'Commun', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire' };
   var PARTS = { commun: 50, rare: 30, epique: 15, legendaire: 5 }; // = GFEconomie.RARETES
   var VISUELS = { armes: 'img/caisse-armes.svg', voitures: 'img/caisse-voitures.svg' };
@@ -37,7 +36,7 @@
 
   function prix(n) {
     var p = el('span', 'crate-price');
-    p.appendChild(el('span', 'trefle-emoji', TREFLE));
+    p.appendChild(window.GfTrefle.icon());
     p.appendChild(el('span', null, format(n)));
     return p;
   }
@@ -206,8 +205,8 @@
   }
 
   function statut(item) {
-    if (item.failed) return 'Non remis : ' + format(item.refund) + ' ' + TREFLE + ' rendus';
-    if (item.duplicate) return 'Déjà possédé : ' + format(item.refund) + ' ' + TREFLE + ' rendus';
+    if (item.failed) return 'Non remis : ' + format(item.refund) + ' trèfles rendus';
+    if (item.duplicate) return 'Déjà possédé : ' + format(item.refund) + ' trèfles rendus';
     return item.kind === 'vehicule' ? 'Nouveau : ajouté à ton garage' : 'Nouveau : ajouté au casier, tous coloris';
   }
 
@@ -226,7 +225,11 @@
       liste.appendChild(li);
     });
     box.appendChild(liste);
-    if (res.refund > 0) box.appendChild(el('p', 'crate-summary-refund', 'Total rendu : ' + format(res.refund) + ' ' + TREFLE));
+    if (res.refund > 0) {
+      var rendu = el('p', 'crate-summary-refund', 'Total rendu : ' + format(res.refund) + ' ');
+      rendu.appendChild(window.GfTrefle.icon());
+      box.appendChild(rendu);
+    }
     var actions = el('div', 'crate-actions');
     var retour = el('button', 'crate-open is-ghost', 'CONTINUER');
     retour.type = 'button';

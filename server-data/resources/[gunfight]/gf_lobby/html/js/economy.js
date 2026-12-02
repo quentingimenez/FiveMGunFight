@@ -12,7 +12,6 @@
   var Lobby = window.Lobby;
   if (!Lobby || typeof Lobby.el !== 'function') return;
   var el = Lobby.el;
-  var TREFLE = '🍀'; // 🍀
 
   var etat = null;
   var recuA = 0;
@@ -46,7 +45,7 @@
     pill.type = 'button';
     pill.title = 'Trèfles : gagnés en partie, à dépenser dans les caisses';
     pill.setAttribute('aria-label', 'Trèfles');
-    pill.appendChild(el('span', 'trefle-emoji', TREFLE));
+    pill.appendChild(window.GfTrefle.icon());
     parts.balance = el('span', 'trefle-balance', '—');
     pill.appendChild(parts.balance);
     pill.addEventListener('click', function () {
@@ -86,7 +85,7 @@
     titre.appendChild(el('p', 'trefle-mult-label', 'Gains de trèfles'));
     head.appendChild(titre);
     var badge = el('div', 'trefle-mult-badge');
-    badge.appendChild(el('span', 'trefle-emoji', TREFLE));
+    badge.appendChild(window.GfTrefle.icon());
     parts.mult = el('strong', 'trefle-mult-value', 'x1');
     badge.appendChild(parts.mult);
     head.appendChild(badge);
@@ -151,7 +150,7 @@
 
   window.Trefles = {
     balance: function () { return etat ? Number(etat.balance) || 0 : null; },
-    emoji: TREFLE,
+    icon: window.GfTrefle.icon,
     format: nombre,
   };
 

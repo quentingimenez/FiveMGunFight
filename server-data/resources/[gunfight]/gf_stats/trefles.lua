@@ -123,7 +123,7 @@ local function crediter(src, cle)
         if resultat == nil then return end
         soldes[id] = nil
         if GetPlayerName(src) then
-            local texte = ('+%d 🍀 trèfles · %s'):format(montant, RAISONS[cle] or cle)
+            local texte = ('+%d trèfles · %s'):format(montant, RAISONS[cle] or cle)
             if mult > 1 then texte = texte .. (' (x%s)'):format(mult) end
             pcall(function()
                 exports.gf_core:Notify(src, texte, {
@@ -268,7 +268,7 @@ local function offrir(cible, montant, suite)
         soldes[id] = nil
         if GetPlayerName(cible) then
             pcall(function()
-                exports.gf_core:Notify(cible, ('+%d 🍀 trèfles offerts par un administrateur.'):format(montant), {
+                exports.gf_core:Notify(cible, ('+%d trèfles offerts par un administrateur.'):format(montant), {
                     title = 'Trèfles', level = 'success', clovers = montant, reason = 'Offerts par un administrateur',
                 })
             end)

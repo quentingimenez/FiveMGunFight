@@ -401,11 +401,12 @@ trait de 1,5, `currentColor`.
 
 ### Trèfle
 
-La monnaie du serveur garde l'icône 🍀 (police emoji du poste) partout où un
-montant de trèfles s'affiche : solde, multiplicateur et prix des caisses du
-lobby, et carte « +N trèfles » du HUD (`gf_ui`), où elle est posée dans une
-pastille carrée (`--gf-accent-weak`, filet `--gf-accent-line`). Un montant
-gagné s'affiche en affiche italique verte, précédé de `+`.
+La monnaie du serveur a un logo unique : quatre feuilles vertes (`--gf-accent`)
+séparées par un liseré de la surface, une tige, dans une pastille carrée
+(`--gf-accent-weak`, filet `--gf-accent-line`). Il remplace l'emoji 🍀 partout
+où un montant de trèfles s'affiche : carte « +N trèfles » du HUD (`gf_ui`),
+solde, multiplicateur et prix des caisses du lobby (`gf_lobby/html/js/trefle.js`).
+Un montant gagné s'affiche en affiche italique verte, précédé de `+`.
 
 ### Monogramme
 
