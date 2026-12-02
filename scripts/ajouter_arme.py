@@ -6,7 +6,9 @@ Usage :
 
 Ce que fait le script :
   1. trouve l'arme dans weapons.meta (<Name>WEAPON_…</Name>) ;
-  2. copie les modèles (.ydr/.ytd/.yft) dans gf_weapons/stream/ ;
+  2. copie les modèles (.ydr/.ytd/.yft) dans gf_weapons/stream/ ; un .ytd de
+     plus de 4 Mo est refusé (textures lourdes) : le réduire à 1024 px, ou
+     relancer avec --accepter-textures-lourdes ;
   3. copie les réglages (.meta, accessoires compris) dans gf_weapons/data/<ARME>/ ;
   4. reprend les noms affichés du pack (AddTextEntry des .lua, lus comme du texte,
      jamais exécutés) dans data/<ARME>/names.json ;
@@ -43,6 +45,8 @@ PHOTOS = GUNFIGHT / "gf_thumbs" / "thumbs" / "weapons"
 NL = "\n"
 
 MODELES = {".ydr", ".ytd", ".yft"}
+# Au-delà, la texture est refusée à l'import : 1024 px suffit pour une arme.
+TEXTURES_MAX = 4 * 1024 * 1024
 METAS = {"weapons.meta", "weaponcomponents.meta", "weaponarchetypes.meta",
          "weaponanimations.meta", "pedpersonality.meta"}
 
@@ -74,6 +78,11 @@ def joli(texte: str) -> str:
     return texte.title() if texte.isupper() else texte
 
 
+def textures_lourdes(stream: list[Path], seuil: int = TEXTURES_MAX) -> list[Path]:
+    """Fichiers .ytd dépassant le seuil (strictement), dans l'ordre reçu."""
+    return [f for f in stream if f.suffix.lower() == ".ytd" and f.stat().st_size > seuil]
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -83,6 +92,8 @@ def main() -> int:
     parser.add_argument("--nom", help="nom affiché (défaut : nom du pack)")
     parser.add_argument("--id", help="identifiant du catalogue (défaut : nom de l'arme sans WEAPON_, en minuscules)")
     parser.add_argument("--essai", action="store_true", help="affiche ce qui serait fait sans rien écrire")
+    parser.add_argument("--accepter-textures-lourdes", action="store_true",
+                        help="accepte un .ytd de plus de 4 Mo (à réduire avant l'import)")
     args = parser.parse_args()
 
     source: Path = args.source.resolve()
@@ -141,9 +152,14 @@ def main() -> int:
 
     dossier = RESSOURCE / "data" / arme
     declarer: list[str] = []
-    for f in stream:
-        if f.suffix.lower() == ".ytd" and f.stat().st_size > 16 * 1024 * 1024:
-            notes.append(f"{f.name} pèse {f.stat().st_size // (1024 * 1024)} Mo : textures lourdes")
+    lourdes = textures_lourdes(stream)
+    for f in lourdes:
+        notes.append(f"{f.name} pèse {f.stat().st_size / (1024 * 1024):.1f} Mo : textures lourdes (cible 4 Mo, 1024 px)")
+    if lourdes and not args.essai and not args.accepter_textures_lourdes:
+        print("Import refusé : au moins un .ytd dépasse 4 Mo.", file=sys.stderr)
+        print("  Réduis ses textures à 1024 px (OpenIV ou gtav-asset-repair), ou relance avec", file=sys.stderr)
+        print("  --accepter-textures-lourdes si le pack doit passer tel quel.", file=sys.stderr)
+        return 1
     racine_meta = weapons_meta[0].parent
     for f in metas:
         try:
