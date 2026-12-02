@@ -728,10 +728,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lo-ok:hover:not(:disabled) { background: var(--gf-accent-hover); }
 .lo-ok:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--gf-text-ink); }
 .lo-ok:disabled { opacity: 0.4; cursor: not-allowed; }
-.lo-ok.done {
-  background: var(--gf-accent-weak);
-  color: var(--gf-accent);
-  box-shadow: inset 0 0 0 1px var(--gf-accent);
+/* Armes validées : texte clair sur fond vert sourd, y compris au survol (la
+   souris reste sur le bouton après le clic : le vert vif rendait le texte
+   vert invisible). */
+.lo-ok.done,
+.lo-ok.done:hover:not(:disabled) {
+  background: rgba(14, 33, 18, 0.96);
+  color: var(--gf-text);
+  box-shadow: inset 0 0 0 2px var(--gf-accent);
 }
 
 /* ------------------------------------------------------------------ Vie et kevlar */
