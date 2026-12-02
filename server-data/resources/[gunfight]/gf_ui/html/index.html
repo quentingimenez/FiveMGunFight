@@ -6,31 +6,42 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- HUD en haut au centre -->
+    <!-- HUD en haut au centre : bandeau de score (côtés) + chrono au centre -->
     <div id="hud" class="hidden">
-        <div class="side left">
-            <div class="side-label"></div>
-            <div class="side-value"></div>
-            <div class="side-sub"></div>
+        <div class="hud-bar">
+            <div class="side left">
+                <div class="side-info">
+                    <div class="side-label"></div>
+                    <div class="side-sub"></div>
+                </div>
+                <div class="side-value"></div>
+            </div>
+            <div class="center">
+                <div class="title"></div>
+                <div class="timer"></div>
+            </div>
+            <div class="side right">
+                <div class="side-value"></div>
+                <div class="side-info">
+                    <div class="side-label"></div>
+                    <div class="side-sub"></div>
+                </div>
+            </div>
         </div>
-        <div class="center">
-            <div class="title"></div>
-            <div class="timer"></div>
+        <div class="hud-foot">
             <div class="subtitle"></div>
             <div class="badge"></div>
-        </div>
-        <div class="side right">
-            <div class="side-label"></div>
-            <div class="side-value"></div>
-            <div class="side-sub"></div>
         </div>
     </div>
 
     <!-- Kill feed en haut à droite -->
     <div id="killfeed"></div>
 
-    <!-- Conteneur de notifications (toasts en haut à gauche) -->
-    <div id="notify"></div>
+    <!-- Côté gauche, compact : trèfles gagnés puis notifications -->
+    <div id="side-stack">
+        <div id="clovers"></div>
+        <div id="notify"></div>
+    </div>
 
     <!-- Marqueur de touche + chiffres de dégâts (autour du viseur) -->
     <div id="crosshair">
@@ -66,24 +77,24 @@
         </div>
     </div>
 
-    <!-- Vie et kevlar (bas de l'écran, au centre) + objets de soin en dessous -->
+    <!-- Vie et kevlar (bas de l'écran, au centre) + objets de soin à droite -->
     <div id="vitals" class="hidden">
-        <div class="vrow health">
-            <span class="val"></span>
-            <div class="vcol">
-                <div class="vlabel">
-                    <svg class="vicon" viewBox="0 0 12 12"><path d="M4.5 0h3v4.5H12v3H7.5V12h-3V7.5H0v-3h4.5z"/></svg>VIE
+        <div class="vplate">
+            <div class="vrow health">
+                <span class="vicon"><svg viewBox="0 0 12 12"><path d="M4.5 0h3v4.5H12v3H7.5V12h-3V7.5H0v-3h4.5z"/></svg></span>
+                <span class="val"></span>
+                <div class="vcol">
+                    <div class="vlabel">Vie</div>
+                    <div class="vbar"><div class="fill"></div></div>
                 </div>
-                <div class="vbar"><div class="fill"></div></div>
             </div>
-        </div>
-        <div class="vrow armour">
-            <span class="val"></span>
-            <div class="vcol">
-                <div class="vlabel">
-                    <svg class="vicon" viewBox="0 0 12 14"><path d="M6 0l6 2.2v4.6c0 3.4-2.5 6.1-6 7.2C2.5 12.9 0 10.2 0 6.8V2.2z"/></svg>KEVLAR
+            <div class="vrow armour">
+                <span class="vicon"><svg viewBox="0 0 12 14"><path d="M6 0l6 2.2v4.6c0 3.4-2.5 6.1-6 7.2C2.5 12.9 0 10.2 0 6.8V2.2z"/></svg></span>
+                <span class="val"></span>
+                <div class="vcol">
+                    <div class="vlabel">Kevlar</div>
+                    <div class="vbar"><div class="fill"></div></div>
                 </div>
-                <div class="vbar"><div class="fill"></div></div>
             </div>
         </div>
         <div id="items" class="hidden"></div>
@@ -116,6 +127,7 @@
         </div>
     </section>
 
+    <script src="hudfmt.js"></script>
     <script src="loadout.js"></script>
     <script src="app.js"></script>
 </body>

@@ -6,7 +6,8 @@
 --    gf_ui:hud        (data | nil)   { title, subtitle, timer, badge{text,color},
 --                                      left{label,value,sub,color}, right{...} }
 --    gf_ui:announce   (data)         { title, subtitle, duration }
---    gf_ui:notify     (data)         { text, level, title, duration }
+--    gf_ui:notify     (data)         { text, level, title, duration, clovers, mult, reason }
+--                                      clovers (entier) : carte « +N trèfles »
 --    gf_ui:killfeed   (entry)        { killer, killerTeam, victim, victimTeam, weapon }
 --    gf_ui:scoreboard (data | nil)   { title, columns{}, rows{ {cells{}, color} } }
 -- =============================================================================
@@ -87,11 +88,20 @@ RegisterNetEvent('gf_ui:notify', function(d)
     local duration = type(d.duration) == 'number' and d.duration or 5000
     if duration < 1500 then duration = 1500 elseif duration > 15000 then duration = 15000 end
 
+    -- Trèfles gagnés : montant entier borné, multiplicateur et motif facultatifs.
+    local clovers = type(d.clovers) == 'number' and math.tointeger(d.clovers) or nil
+    if clovers and (clovers < 1 or clovers > 1000000) then clovers = nil end
+    local mult = type(d.mult) == 'number' and d.mult > 1 and d.mult <= 100 and d.mult or nil
+    local reason = type(d.reason) == 'string' and d.reason:sub(1, 80) or nil
+
     SendNUIMessage({ type = 'notify', data = {
         text = text,
         level = level,
         title = title,
         duration = duration,
+        clovers = clovers,
+        mult = clovers and mult or nil,
+        reason = clovers and reason or nil,
     } })
 end)
 

@@ -207,8 +207,15 @@ local function spawn(src, opts)
     TriggerClientEvent('gf_core:spawn', src, opts)
 end
 
-local function notify(src, msg)
-    TriggerClientEvent('gf_ui:notify', src, { text = msg })
+-- opts (facultatif) : { title, level, clovers, mult, reason } ; clovers affiche la carte
+-- « +N trèfles » de gf_ui au lieu d'une notification texte.
+local function notify(src, msg, opts)
+    local data = { text = msg }
+    if type(opts) == 'table' then
+        data.title, data.level = opts.title, opts.level
+        data.clovers, data.mult, data.reason = opts.clovers, opts.mult, opts.reason
+    end
+    TriggerClientEvent('gf_ui:notify', src, data)
 end
 
 local function spawnLobby(src)

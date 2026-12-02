@@ -241,15 +241,22 @@ end
 local function sendHud()
     if S.phase == 'idle' then return end
     local remaining = math.max(S.endsAt - now(), 0)
+    local classement = ranking()
+    local rangs = {}
+    for i, e in ipairs(classement) do rangs[e.src] = i end
     eachPlayer(function(src)
         local p = S.players[src]
+        local subtitle = 'Nouvelle partie dans'
+        if S.phase == 'live' and rangs[src] then
+            subtitle = ('Classement : %s / %d'):format(rangs[src] == 1 and '1er' or (rangs[src] .. 'e'), #classement)
+        end
         TriggerClientEvent('gf_ui:hud', src, {
             title = 'Redzone · ' .. (S.map and S.map.name or ''),
-            subtitle = S.phase == 'live' and 'Fin de la partie dans' or 'Nouvelle partie dans',
+            subtitle = subtitle,
             timer = remaining,
-            badge = { text = 'CHACUN POUR SOI', color = '#ff3b3b' },
-            left = { label = 'Kills', value = p.kills, sub = ('Série : %d'):format(p.streak), color = '#ff5a5f' },
-            right = { label = 'Morts', value = p.deaths, sub = ('K/D : %s'):format(kd(p)), color = '#cfd6e4' },
+            badge = { text = 'CHACUN POUR SOI', color = '#ff4d5e' },
+            left = { label = 'Kills', value = p.kills, sub = ('Série : %d'):format(p.streak), color = '#3dff57' },
+            right = { label = 'Morts', value = p.deaths, sub = ('K/D : %s'):format(kd(p)), color = '#bfc9c2' },
         })
     end)
 end

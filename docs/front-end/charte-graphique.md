@@ -101,6 +101,18 @@ peignent qu'une carte, un cadre ou une pastille.
 Une couleur de donnée ne devient jamais la couleur d'un bouton, d'un onglet ou
 d'un panneau.
 
+### Couleurs de jauge et de côté (HUD de combat)
+
+Décidées par l'[ADR 0010](../adr/0010-hud-combat-jauges-et-trefle.md). Ce
+sont aussi des **données** : elles peignent une jauge, une pastille d'icône ou
+le bloc de score d'un côté, jamais un bouton ni un panneau.
+
+| Jeton | Valeur | Emploi |
+|---|---|---|
+| `--gf-accent` | `#3dff57` | jauge de **vie** (rouge `--gf-danger` sous 25) |
+| `--gf-armour` | `#4ea8ff` | jauge de **kevlar** et sa pastille d'icône |
+| couleur du côté | envoyée par le mode | bloc de score du bandeau du haut (équipes rouge / bleue de l'Attaque, kills en vert et morts en gris de la Redzone) |
+
 ### Règles d'emploi
 
 1. **Un seul accent par vue.** Si le danger est présent, l'accent reste
@@ -386,6 +398,15 @@ ordinaire, un onglet, un champ, ni un panneau.
 Les glyphes sont des caractères de texte de la monospace, pas des icônes. Un
 pictogramme réel (loupe, croix de fermeture) est un SVG en ligne de 16 ou 20 px,
 trait de 1,5, `currentColor`.
+
+### Trèfle
+
+La monnaie du serveur a un logo unique : quatre feuilles vertes (`--gf-accent`)
+séparées par un liseré de la surface, une tige, dans une pastille carrée
+(`--gf-accent-weak`, filet `--gf-accent-line`). Il remplace l'emoji 🍀 partout
+où un montant de trèfles s'affiche : carte « +N trèfles » du HUD (`gf_ui`),
+solde, multiplicateur et prix des caisses du lobby (`gf_lobby/html/js/trefle.js`).
+Un montant gagné s'affiche en affiche italique verte, précédé de `+`.
 
 ### Monogramme
 
