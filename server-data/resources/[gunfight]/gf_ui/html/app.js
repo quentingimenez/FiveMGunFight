@@ -287,20 +287,28 @@ function nui(name, data = {}) {
     }).catch(() => {});
 }
 
-const LO = { weapons: [], selected: [], count: 2, endsAt: 0, timer: null, done: false };
+const LO = { weapons: [], selected: [], cursor: 0, count: 2, endsAt: 0, total: 0, timer: null, done: false };
 
 function weaponById(id) { return LO.weapons.find(w => w.id === id); }
 
 function renderLoadout() {
     const slots = $('.lo-slots');
     slots.replaceChildren();
+    // Emplacement que remplacera le prochain clic (même règle que LoadoutGrid.place)
+    const next = LO.selected.length < LO.count ? LO.selected.length : LO.cursor;
     for (let i = 0; i < LO.count; i++) {
         const weapon = weaponById(LO.selected[i]);
-        const slot = el('div', 'lo-slot' + (weapon ? ' filled' : ''));
+        const target = !LO.done && i === next;
+        const slot = el('div', 'lo-slot' + (weapon ? ' filled' : '') + (target ? ' next' : ''));
+        slot.appendChild(el('span', 'lo-slot-n', i + 1));
+        const media = el('div', 'lo-slot-media');
+        if (weapon) media.appendChild(weaponIcon(weapon.name));
+        else media.appendChild(el('span', 'lo-slot-empty', '+'));
+        slot.appendChild(media);
         const caption = el('div', 'lo-slot-caption');
-        caption.appendChild(el('small', null, `Arme ${i + 1}`));
+        caption.appendChild(el('small', null, target ? 'Prochain clic' : `Arme ${i + 1}`));
         caption.appendChild(el('span', null, weapon ? weapon.label : 'À choisir'));
-        if (weapon) slot.appendChild(weaponIcon(weapon.name));
+        if (weapon && weapon.category) caption.appendChild(el('em', null, weapon.category));
         slot.appendChild(caption);
         slots.appendChild(slot);
     }
@@ -308,7 +316,7 @@ function renderLoadout() {
     // Coloris réunis et catégories : loadout.js
     LoadoutGrid.render({
         grid: $('.lo-grid'), bar: $('.lo-cats'), selected: LO.selected, el, weaponIcon,
-        onPick: id => (id ? toggleWeapon(id) : renderLoadout()),
+        onPick: id => (id ? pickWeapon(id) : renderLoadout()),
     });
 
     const ok = $('.lo-ok');
@@ -317,13 +325,11 @@ function renderLoadout() {
     ok.textContent = LO.done ? 'Armes validées ✔' : 'Valider';
 }
 
-function toggleWeapon(id) {
-    const idx = LO.selected.indexOf(id);
-    const twin = LO.selected.findIndex(other => LoadoutGrid.sameFamily(other, id));
-    if (idx >= 0) LO.selected.splice(idx, 1);
-    else if (twin >= 0) LO.selected[twin] = id; // autre couleur de la même arme
-    else if (LO.selected.length < LO.count) LO.selected.push(id);
-    else LO.selected[LO.count - 1] = id; // remplace la dernière arme choisie
+// 1er clic : emplacement 1, 2e clic : emplacement 2, 3e : de nouveau le 1…
+function pickWeapon(id) {
+    const next = LoadoutGrid.place(LO.selected, LO.cursor, id, LO.count, LoadoutGrid.sameFamily);
+    LO.selected = next.selected;
+    LO.cursor = next.cursor;
     LO.done = false;
     nui('loadout', { ids: LO.selected });
     renderLoadout();
@@ -332,8 +338,10 @@ function toggleWeapon(id) {
 function tickLoadout() {
     const left = Math.max(0, Math.ceil((LO.endsAt - Date.now()) / 1000));
     const t = $('.lo-timer');
-    t.textContent = left;
+    $('.lo-timer-n', t).textContent = left;
     t.classList.toggle('low', left <= 3);
+    const total = Math.max(1, LO.total);
+    $('.lo-timer-bar i', t).style.width = Math.min(100, (Math.max(0, LO.endsAt - Date.now()) / total) * 100) + '%';
 }
 
 function openLoadout(d) {
@@ -341,10 +349,12 @@ function openLoadout(d) {
     LoadoutGrid.setData(LO.weapons, d.coloris);
     LO.selected = (d.selected || []).filter(id => weaponById(id)).slice(0, d.count || 2);
     LO.count = d.count || 2;
+    LO.cursor = 0;
     LO.done = false;
-    LO.endsAt = Date.now() + (d.seconds || 10) * 1000;
+    LO.total = (d.seconds || 10) * 1000;
+    LO.endsAt = Date.now() + LO.total;
     $('.lo-title').textContent = d.title || 'Choisis tes armes';
-    $('.lo-sub').textContent = `Choisis ${LO.count} armes parmi celles de ton Casier`;
+    $('.lo-sub').textContent = 'Clique une arme : elle remplace l’emplacement surligné, puis le suivant.';
     renderLoadout();
     tickLoadout();
     clearInterval(LO.timer);

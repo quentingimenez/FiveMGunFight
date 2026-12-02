@@ -27,6 +27,24 @@ const LoadoutGrid = (() => {
         return fa !== null && fa === familyOf(byId(b));
     }
 
+    // Clic sur une arme : elle remplace l'emplacement visé par le curseur, qui
+    // alterne ensuite (1, 2, 1, 2…). Un emplacement vide se remplit d'abord.
+    // Une arme déjà choisie n'est jamais retirée : dans l'autre emplacement,
+    // elle échange sa place ; un autre coloris remplace sa jumelle sur place.
+    // Fonction pure : renvoie { selected, cursor } sans modifier l'entrée.
+    function place(selected, cursor, id, count, twins) {
+        const out = (Array.isArray(selected) ? selected : []).slice(0, count);
+        const c = Number.isInteger(cursor) && cursor >= 0 && cursor < count ? cursor : 0;
+        const twin = out.findIndex(other => twins(other, id));
+        if (twin >= 0) { out[twin] = id; return { selected: out, cursor: c }; }
+        const at = out.indexOf(id);
+        if (at >= 0 && out.length < count) return { selected: out, cursor: c };
+        const target = out.length < count ? out.length : c;
+        if (at >= 0 && at !== target) out[at] = out[target];
+        out[target] = id;
+        return { selected: out, cursor: (target + 1) % count };
+    }
+
     function setData(list, colors) {
         weapons = Array.isArray(list) ? list : [];
         if (colors && typeof colors === 'object') coloris = colors;
@@ -109,5 +127,8 @@ const LoadoutGrid = (() => {
         grid.scrollTop = scrollTop;
     }
 
-    return { setData, sameFamily, render };
+    return { setData, sameFamily, place, render };
 })();
+
+// Tests node (tests/js/loadout_place.test.js) : sans effet dans le jeu.
+if (typeof module === 'object' && module.exports) module.exports = LoadoutGrid;
