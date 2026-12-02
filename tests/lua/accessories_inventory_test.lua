@@ -38,6 +38,7 @@ local env = setmetatable({
         if name == 'gf_inventory:locker' then casierEnvoye = data
         else clientEvents[#clientEvents + 1] = { nom = name, cible = cible, data = data } end
     end,
+    GetCurrentResourceName = function() return 'gf_inventory' end,
     GetPlayerRoutingBucket = function(src) return buckets[src] or 0 end,
     SetPlayerRoutingBucket = function(src, b) buckets[src] = b end,
     SetRoutingBucketPopulationEnabled = function() end,
@@ -116,6 +117,25 @@ fermer()
 assert(buckets[1] == 1007, 'retour au monde d’avant (lobby)')
 enregistrer('gt', { primary = {} })
 assert(#customsEnregistrees == 1, 'plus d’enregistrement après la fermeture')
+
+-- Menu fermé sans prévenir le serveur (ressource relancée, plantage) : une
+-- nouvelle ouverture referme d'abord l'ancienne session, sans perdre le monde d'origine.
+local avant = #clientEvents
+ouvrirCustom('gt')
+ouvrirCustom('gt')
+local ouvertures = 0
+for i = avant + 1, #clientEvents do
+    if clientEvents[i].nom == 'gf_vehicles:openMenu' then ouvertures = ouvertures + 1 end
+end
+assert(ouvertures == 2, 'session restée ouverte : le menu se rouvre quand même')
+fermer()
+assert(buckets[1] == 1007, 'retour au monde d’origine, pas au monde privé')
+
+-- Arrêt de gf_inventory pendant une custom : personne ne reste dans le monde privé.
+ouvrirCustom('gt')
+assert(buckets[1] ~= 1007, 'dans le monde privé')
+localEvents.onResourceStop('gf_inventory')
+assert(buckets[1] == 1007, 'arrêt de la ressource : retour au monde d’origine')
 remove, add = exported.GetWeaponAccessories(1, 'special', 'WEAPON_SPECIALCARBINE')
 assert(#remove == 1 and #add == 0, 'choix restauré après reconnexion')
 print('Accessoires : propriété, zone, validation et application serveur vérifiées')

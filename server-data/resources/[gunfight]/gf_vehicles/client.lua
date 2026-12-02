@@ -96,6 +96,31 @@ local currentModel = nil  -- modèle affiché dans l'aperçu
 -- Mode joueur (bouton CUSTOM du casier, gf_inventory) : la voiture est posée sur
 -- le toit de la Maze Bank, dans un monde privé ; le ped reste au lobby.
 local MAZE_BANK = { x = -75.0, y = -818.6, z = 326.2, heading = 300.0 }
+-- À plus d'un kilomètre du ped, le jeu dessine la voiture en version simplifiée,
+-- sans ses pièces (mesuré : pièces posées mais invisibles à 1063 m). Le ped est
+-- donc placé, invisible et gelé, à côté de la voiture, puis remis au lobby.
+local pedLobby = nil -- { x, y, z, heading, visible } du ped avant la custom
+
+local function pedSurLeToit(ped)
+    local pos = GetEntityCoords(ped)
+    pedLobby = { x = pos.x, y = pos.y, z = pos.z, heading = GetEntityHeading(ped), visible = IsEntityVisible(ped) }
+    SetEntityVisible(ped, false, false)
+    SetEntityCollision(ped, false, false)
+    SetEntityInvincible(ped, true)
+    FreezeEntityPosition(ped, true)
+    SetEntityCoordsNoOffset(ped, MAZE_BANK.x + 8.0, MAZE_BANK.y, MAZE_BANK.z + 1.0, false, false, false)
+end
+
+local function pedAuLobby(ped)
+    if not pedLobby then return end
+    local p = pedLobby
+    pedLobby = nil
+    -- Le ped du lobby reste gelé : dans la scène, il tomberait du vide.
+    SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, false, false, false)
+    SetEntityHeading(ped, p.heading)
+    SetEntityCollision(ped, true, true)
+    SetEntityVisible(ped, p.visible, false)
+end
 local thumbs = {}         -- [modèle] = data URL de la photo
 
 local function label(text, fallback)
@@ -166,7 +191,9 @@ local function closeMenu()
     local joueur = menu and menu.joueur
     previewHash, currentModel, menu = nil, nil, nil
     if joueur then
-        -- Retour au lobby : streaming rendu au ped, monde d'avant (gf_inventory).
+        -- Retour au lobby : ped remis en place, streaming rendu au ped, monde
+        -- d'avant (gf_inventory).
+        pedAuLobby(PlayerPedId())
         ClearFocus()
         TriggerServerEvent('gf_inventory:customClosed')
     else
@@ -232,6 +259,7 @@ RegisterNetEvent('gf_vehicles:openMenu', function(data)
         -- Toit de la Maze Bank : on y charge la carte sans déplacer le ped.
         previewPos = vector3(MAZE_BANK.x, MAZE_BANK.y, MAZE_BANK.z)
         heading = MAZE_BANK.heading
+        pedSurLeToit(ped)
         SetFocusPosAndVel(previewPos.x, previewPos.y, previewPos.z, 0.0, 0.0, 0.0)
         NewLoadSceneStartSphere(previewPos.x, previewPos.y, previewPos.z, 60.0, 0)
         local limite = GetGameTimer() + 5000
@@ -245,6 +273,7 @@ RegisterNetEvent('gf_vehicles:openMenu', function(data)
     if not showModel(data.base or Config.DefaultModel) then
         if data.joueur then
             menu = nil
+            pedAuLobby(ped)
             ClearFocus()
             TriggerServerEvent('gf_inventory:customClosed')
         end

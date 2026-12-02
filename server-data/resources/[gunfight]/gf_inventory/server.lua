@@ -234,12 +234,15 @@ end
 
 RegisterNetEvent('gf_inventory:customVehicle', function(modele)
     local src = source
-    if type(modele) ~= 'string' or #modele > 32 or sessionsCustom[src] then return end
+    if type(modele) ~= 'string' or #modele > 32 then return end
     withInventory(src, function()
         if not possedeVoiture(src, modele) then
             core:Notify(src, MESSAGES_VOITURE.not_owned)
             return
         end
+        -- Menu fermé sans prévenir (ressource relancée, plantage) : on referme
+        -- l'ancienne session d'abord, pour retrouver le monde d'origine.
+        fermerCustom(src)
         local monde = MONDE_CUSTOM + src
         sessionsCustom[src] = { modele = modele, monde = GetPlayerRoutingBucket(src) }
         SetRoutingBucketPopulationEnabled(monde, false)
@@ -267,6 +270,12 @@ end)
 
 RegisterNetEvent('gf_inventory:customClosed', function()
     fermerCustom(source)
+end)
+
+-- Ressource arrêtée pendant une custom : chaque joueur retrouve son monde.
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    for src in pairs(sessionsCustom) do fermerCustom(src) end
 end)
 
 RegisterNetEvent('gf_inventory:equip', function(slot, weaponId)
