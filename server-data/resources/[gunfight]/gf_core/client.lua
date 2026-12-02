@@ -55,6 +55,14 @@ do
     end
 end
 
+-- Natifs des chutes, passés à GFChute (testable sans le jeu).
+local NATIFS_CHUTE = {
+    SetFallDamageMultiplier = SetFallDamageMultiplier,
+    SetFallDamageLandOnFootMultiplier = SetFallDamageLandOnFootMultiplier,
+    SetPlayerKillFallHeight = SetPlayerKillFallHeight,
+}
+GFChute.appliquer(Config, NATIFS_CHUTE)
+
 local function giveVehicle(model, x, y, z, heading)
     -- Voiture équipée au casier (gf_inventory, état gf_vehicle), sinon véhicule
     -- de base (gf_vehicles), sauf modèle non déclaré ou qui a déjà fait planter
@@ -354,6 +362,8 @@ RegisterNetEvent('gf_core:spawn', function(o)
             end
 
             -- Événement local pour les modes (ex. suivi du véhicule)
+            -- Pas de dégâts de chute (chute.lua), réappliqué à chaque apparition.
+            GFChute.appliquer(Config, NATIFS_CHUTE)
             TriggerEvent('gf_core:spawned', { vehicle = modeVehicle, spectator = o.spectator and true or false })
         end)
 

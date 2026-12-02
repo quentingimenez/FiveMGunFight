@@ -21,6 +21,10 @@ Config.Modes = {
     lobby = { bucket = 0, label = 'Lobby' },
 }
 
+-- Dégâts de chute : false = aucun dégât ni chute mortelle, dans tous les modes
+-- (gf_core/chute.lua). true = comportement normal de GTA.
+Config.FallDamage = false
+
 -- Distance max (mètres) entre tueur et victime pour qu'un kill soit accepté
 -- (protection simple contre les faux kills envoyés par un tricheur)
 Config.MaxKillDistance = 600.0

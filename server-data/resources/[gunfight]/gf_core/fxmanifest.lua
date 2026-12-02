@@ -18,7 +18,7 @@ server_script 'state_guard.lua'
 server_script 'modes.lua'
 server_script 'server_modes.lua'
 server_script 'server.lua'
-client_scripts { 'crash_marker.lua', 'ecrasement.lua', 'vehicule_mode.lua', 'client.lua' }
+client_scripts { 'crash_marker.lua', 'ecrasement.lua', 'vehicule_mode.lua', 'chute.lua', 'client.lua' }
 
 dependencies {
     'baseevents',
