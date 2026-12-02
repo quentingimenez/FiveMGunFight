@@ -3,7 +3,8 @@
   "exports": [
     "ApplyCustom",
     "GetThumbList",
-    "GetVehicles"
+    "GetVehicles",
+    "SanitizeCustom"
   ],
   "consomme": [
     "gf_admin:LogAction",
@@ -11,7 +12,10 @@
     "gf_ui:PopLayer",
     "gf_ui:PushLayer"
   ],
-  "emet": [],
+  "emet": [
+    "gf_inventory:customClosed",
+    "gf_inventory:saveVehicleCustom"
+  ],
   "ecoute": [
     "gf_testbridge:fermer"
   ],

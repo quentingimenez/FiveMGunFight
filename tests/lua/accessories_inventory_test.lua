@@ -4,6 +4,9 @@ local handlers, localEvents, exported, changes, saves = {}, {}, {}, 0, 0
 local stored
 local casierEnvoye
 local equipements = {}
+local clientEvents = {}  -- { { nom, cible, data } } hors casier
+local buckets = { [1] = 1007 }
+local customsEnregistrees = {}
 local mode, outside, tick = 'redzone', false, 0
 local core = {
     OwnsWeapon = function(_, _, id) return id == 'special' end,
@@ -31,10 +34,23 @@ local env = setmetatable({
     GetGameTimer = function() tick = tick + 1000 return tick end,
     RegisterNetEvent = function(name, fn) handlers[name] = fn end,
     RegisterCommand = function() end, AddEventHandler = function(name, fn) localEvents[name] = fn end,
-    TriggerClientEvent = function(name, _, data) if name == 'gf_inventory:locker' then casierEnvoye = data end end,
+    TriggerClientEvent = function(name, cible, data)
+        if name == 'gf_inventory:locker' then casierEnvoye = data
+        else clientEvents[#clientEvents + 1] = { nom = name, cible = cible, data = data } end
+    end,
+    GetCurrentResourceName = function() return 'gf_inventory' end,
+    GetPlayerRoutingBucket = function(src) return buckets[src] or 0 end,
+    SetPlayerRoutingBucket = function(src, b) buckets[src] = b end,
+    SetRoutingBucketPopulationEnabled = function() end,
+    SetRoutingBucketEntityLockdownMode = function() end,
     GFGarage = {
         possedes = function() return { { model = 'gt', label = 'GT', rarete = 'epique' } } end,
         equiper = function(src, modele) equipements[#equipements + 1] = { src = src, modele = modele } return true end,
+        custom = function(_, modele) return modele == 'gt' and { primary = { r = 1, g = 2, b = 3 } } or nil end,
+        enregistrerCustom = function(src, modele, props)
+            customsEnregistrees[#customsEnregistrees + 1] = { src = src, modele = modele, props = props }
+            return true
+        end,
     },
     TriggerEvent = function(name) if name == 'gf_inventory:selectionChanged' then changes = changes + 1 end end,
     LoadResourceFile = function() end,
@@ -69,6 +85,57 @@ assert(#equipements == 1 and equipements[1].src == 1 and equipements[1].modele =
 assert(casierEnvoye and casierEnvoye.vehicles, 'casier renvoyé après équipement')
 equiperVoiture({ 'pas', 'un', 'texte' })
 assert(#equipements == 1, 'modèle non textuel ignoré')
+
+-- Bouton CUSTOM : monde privé, menu de gf_vehicles limité à cette voiture.
+local ouvrirCustom = assert(handlers['gf_inventory:customVehicle'], 'événement gf_inventory:customVehicle absent')
+local enregistrer = assert(handlers['gf_inventory:saveVehicleCustom'], 'événement gf_inventory:saveVehicleCustom absent')
+local fermer = assert(handlers['gf_inventory:customClosed'], 'événement gf_inventory:customClosed absent')
+
+local function dernier(nom)
+    for i = #clientEvents, 1, -1 do if clientEvents[i].nom == nom then return clientEvents[i] end end
+end
+
+enregistrer('gt', { primary = { r = 9, g = 9, b = 9 } })
+assert(#customsEnregistrees == 0, 'enregistrement refusé hors du menu CUSTOM')
+
+ouvrirCustom('pasamoi')
+assert(dernier('gf_vehicles:openMenu') == nil and buckets[1] == 1007, 'voiture non possédée : rien ne s’ouvre')
+
+ouvrirCustom('gt')
+local ouvert = dernier('gf_vehicles:openMenu')
+assert(ouvert and ouvert.cible == 1 and ouvert.data.joueur == true and ouvert.data.base == 'gt',
+    'menu ouvert en mode joueur sur la voiture choisie')
+assert(ouvert.data.customs.gt.primary.r == 1, 'custom enregistrée transmise au menu')
+assert(buckets[1] ~= 1007 and buckets[1] ~= 0, 'monde privé pendant la custom')
+
+enregistrer('autre', { primary = {} })
+assert(#customsEnregistrees == 0, 'seule la voiture ouverte peut être enregistrée')
+enregistrer('gt', { primary = { r = 9, g = 9, b = 9 } })
+assert(#customsEnregistrees == 1 and customsEnregistrees[1].modele == 'gt', 'custom transmise au garage')
+
+fermer()
+assert(buckets[1] == 1007, 'retour au monde d’avant (lobby)')
+enregistrer('gt', { primary = {} })
+assert(#customsEnregistrees == 1, 'plus d’enregistrement après la fermeture')
+
+-- Menu fermé sans prévenir le serveur (ressource relancée, plantage) : une
+-- nouvelle ouverture referme d'abord l'ancienne session, sans perdre le monde d'origine.
+local avant = #clientEvents
+ouvrirCustom('gt')
+ouvrirCustom('gt')
+local ouvertures = 0
+for i = avant + 1, #clientEvents do
+    if clientEvents[i].nom == 'gf_vehicles:openMenu' then ouvertures = ouvertures + 1 end
+end
+assert(ouvertures == 2, 'session restée ouverte : le menu se rouvre quand même')
+fermer()
+assert(buckets[1] == 1007, 'retour au monde d’origine, pas au monde privé')
+
+-- Arrêt de gf_inventory pendant une custom : personne ne reste dans le monde privé.
+ouvrirCustom('gt')
+assert(buckets[1] ~= 1007, 'dans le monde privé')
+localEvents.onResourceStop('gf_inventory')
+assert(buckets[1] == 1007, 'arrêt de la ressource : retour au monde d’origine')
 remove, add = exported.GetWeaponAccessories(1, 'special', 'WEAPON_SPECIALCARBINE')
 assert(#remove == 1 and #add == 0, 'choix restauré après reconnexion')
 print('Accessoires : propriété, zone, validation et application serveur vérifiées')

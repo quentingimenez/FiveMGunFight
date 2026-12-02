@@ -60,6 +60,7 @@
       "gf_mode",
       "gf_vehicle",
       "gf_vehicle_base",
+      "gf_vehicle_custom",
       "gf_vehicle_versions"
     ]
   },

@@ -182,6 +182,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_mode
   - gf_vehicle
   - gf_vehicle_base
+  - gf_vehicle_custom
   - gf_vehicle_versions
 - Dépendances dures
   - gf_ui
@@ -249,13 +250,15 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_db:Pret
   - gf_redzone:CanChangeWeapons
   - gf_vehicles:GetVehicles
+  - gf_vehicles:SanitizeCustom
   - gf_weapons:GetWeaponMeta
 - Événements émis
-  - Aucun.
+  - gf_vehicles:openMenu
 - Événements écoutés
   - Aucun.
 - State bags écrits
   - gf_vehicle
+  - gf_vehicle_custom
 - State bags lus
   - gf_vehicle_base
 - Dépendances dures
@@ -348,6 +351,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:SetMode
   - gf_thumbs:Get
 - Événements émis
+  - gf_inventory:customVehicle
   - gf_inventory:equip
   - gf_inventory:equipVehicle
   - gf_inventory:requestLocker
@@ -603,13 +607,15 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - ApplyCustom
   - GetThumbList
   - GetVehicles
+  - SanitizeCustom
 - Exports consommés
   - gf_admin:LogAction
   - gf_thumbs:Get
   - gf_ui:PopLayer
   - gf_ui:PushLayer
 - Événements émis
-  - Aucun.
+  - gf_inventory:customClosed
+  - gf_inventory:saveVehicleCustom
 - Événements écoutés
   - gf_testbridge:fermer
 - State bags écrits

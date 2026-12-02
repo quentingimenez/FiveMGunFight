@@ -17,6 +17,7 @@
     "gf_thumbs:Get"
   ],
   "emet": [
+    "gf_inventory:customVehicle",
     "gf_inventory:equip",
     "gf_inventory:equipVehicle",
     "gf_inventory:requestLocker",

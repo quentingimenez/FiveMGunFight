@@ -93,9 +93,12 @@ local function giveVehicle(model, x, y, z, heading)
     SetVehicleExplodesOnHighExplosionDamage(veh, false)
     SetDisableVehiclePetrolTankFires(veh, true)
     SetVehicleCanBreak(veh, false)
-    -- Custom du véhicule de base (ressource gf_vehicles, GlobalState.gf_vehicle_customs)
+    -- Custom : celle du joueur sur sa voiture équipée (bouton CUSTOM du casier,
+    -- état gf_vehicle_custom), sinon celle par défaut de gf_vehicles.
     if GetResourceState('gf_vehicles') == 'started' then
-        exports.gf_vehicles:ApplyCustom(veh)
+        local perso = GFVehiculeMode.custom(model, LocalPlayer.state.gf_vehicle, GlobalState.gf_vehicle_base,
+            LocalPlayer.state.gf_vehicle_custom)
+        exports.gf_vehicles:ApplyCustom(veh, perso)
     end
     SetVehicleEngineOn(veh, true, true, false)
     SetPedIntoVehicle(ped, veh, -1)

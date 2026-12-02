@@ -1152,5 +1152,11 @@ AddEventHandler('gf_ui:layersChanged', function(count)
     if count <= 0 then
         SetNuiFocus(true, true)
         SetNuiFocusKeepInput(false)
+        -- Une page fermée (ex. custom de voiture) a pu couper les caméras
+        -- scriptées : la scène du lobby reprend la sienne.
+        if cam and DoesCamExist(cam) then
+            SetCamActive(cam, true)
+            RenderScriptCams(true, false, 0, true, true)
+        end
     end
 end)

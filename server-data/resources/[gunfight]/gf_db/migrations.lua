@@ -14,4 +14,5 @@ Migrations = {
     { version = 7, nom = 'gf_trefles', fichier = 'migrations/0007_gf_trefles.sql' },
     { version = 8, nom = 'gf_player_vehicles', fichier = 'migrations/0008_gf_player_vehicles.sql' },
     { version = 9, nom = 'gf_player_vehicle_equipped', fichier = 'migrations/0009_gf_player_vehicle_equipped.sql' },
+    { version = 10, nom = 'gf_player_vehicle_customs', fichier = 'migrations/0010_gf_player_vehicle_customs.sql' },
 }

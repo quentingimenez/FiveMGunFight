@@ -57,6 +57,15 @@ RegisterNUICallback('hubEquipVehicle', function(data, cb)
     repondre(cb)
 end)
 
+-- Onglet VOITURES : bouton CUSTOM (gf_inventory ouvre le menu de gf_vehicles
+-- dans un monde privé, sur le toit de la Maze Bank).
+RegisterNUICallback('hubCustomVehicle', function(data, cb)
+    if type(data) == 'table' and type(data.model) == 'string' and #data.model <= 32 then
+        TriggerServerEvent('gf_inventory:customVehicle', data.model)
+    end
+    repondre(cb)
+end)
+
 RegisterNetEvent('gf_inventory:locker', function(data)
     if not lockerOuvert or type(data) ~= 'table' then return end
     CreateThread(function()
