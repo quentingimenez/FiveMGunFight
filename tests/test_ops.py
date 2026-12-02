@@ -456,11 +456,96 @@ class GabaritUnraid(unittest.TestCase):
 
     def test_secrets_vides_et_masques(self) -> None:
         configs = self.configs()
-        for nom in ("LICENSE_KEY", "STEAM_WEB_API_KEY", "MARIADB_PASSWORD"):
+        for nom in ("LICENSE_KEY", "STEAM_WEB_API_KEY", "MARIADB_PASSWORD", "DISCORD_BOT_TOKEN"):
             with self.subTest(variable=nom):
                 config = configs[nom]
                 self.assertEqual((config.text or "").strip(), "")
                 self.assertEqual(config.get("Mask"), "true")
+
+    def test_variables_discord_du_jeu(self) -> None:
+        # gf_discord (accès réservé aux membres) et photo Discord du lobby :
+        # sans ces variables, le conteneur de production ne les active jamais.
+        configs = self.configs()
+        for nom in ("DISCORD_BOT_TOKEN", "DISCORD_GUILD_ID", "DISCORD_INVITE", "DISCORD_REQUIRED"):
+            with self.subTest(variable=nom):
+                self.assertIn(nom, configs)
+                self.assertEqual(configs[nom].get("Required"), "false")
+        self.assertEqual(configs["DISCORD_REQUIRED"].text, "true")
+
+
+class GabaritBotDiscord(unittest.TestCase):
+    """Le gérant ajoute le bot sur Unraid depuis ce gabarit, sans le dépôt."""
+
+    FICHIER = RACINE / "deploy" / "unraid" / "Gunfight-DiscordBot.xml"
+    OBLIGATOIRES = (
+        "DISCORD_BOT_TOKEN",
+        "DISCORD_GUILD_ID",
+        "DISCORD_WELCOME_CHANNEL_ID",
+        "DISCORD_TICKET_CATEGORY_ID",
+        "DISCORD_TICKET_LOG_CHANNEL_ID",
+        "DISCORD_STAFF_ROLE_ID",
+    )
+    OPTIONNELLES = (
+        "DISCORD_WELCOME_ROLE_ID",
+        "DISCORD_RULES_CHANNEL_ID",
+        "DISCORD_MEMBER_ROLE_ID",
+        "DISCORD_INVITE",
+        "FIVEM_CONNECT_URL",
+        "DISCORD_COLOR",
+        "SERVER_NAME",
+    )
+
+    def racine(self) -> ET.Element:
+        return ET.parse(self.FICHIER).getroot()
+
+    def configs(self) -> dict[str, ET.Element]:
+        return {config.get("Target", ""): config for config in self.racine().findall("Config")}
+
+    def test_gabarit_present_et_image_publiee(self) -> None:
+        self.assertTrue(self.FICHIER.is_file(), "gabarit Unraid du bot manquant")
+        racine = self.racine()
+        self.assertEqual(racine.tag, "Container")
+        self.assertEqual(racine.findtext("Name"), "Gunfight-DiscordBot")
+        self.assertEqual(
+            racine.findtext("Repository"),
+            "ghcr.io/quentingimenez/fivemgunfight-discord-bot:main",
+        )
+        self.assertIsNone(racine.find("DateInstalled"))
+
+    def test_variables_attendues_par_le_bot(self) -> None:
+        configs = self.configs()
+        config_js = lire(RACINE / "discord-bot" / "src" / "lib" / "config.js")
+        for nom in self.OBLIGATOIRES + self.OPTIONNELLES:
+            with self.subTest(variable=nom):
+                self.assertIn(nom, configs)
+                self.assertEqual(configs[nom].get("Type"), "Variable")
+                self.assertIn(nom, config_js, "variable inconnue du bot")
+                attendu = "true" if nom in self.OBLIGATOIRES else "false"
+                self.assertEqual(configs[nom].get("Required"), attendu)
+
+    def test_jeton_vide_et_masque(self) -> None:
+        jeton = self.configs()["DISCORD_BOT_TOKEN"]
+        self.assertEqual((jeton.text or "").strip(), "")
+        self.assertEqual(jeton.get("Mask"), "true")
+        for nom, config in self.configs().items():
+            if nom != "DISCORD_BOT_TOKEN":
+                with self.subTest(variable=nom):
+                    self.assertNotRegex(config.text or "", r"[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{4,}\.")
+
+    def test_etat_persistant_et_conteneur_durci(self) -> None:
+        chemins = {
+            config.get("Target"): config.text
+            for config in self.racine().findall("Config")
+            if config.get("Type") == "Path"
+        }
+        self.assertEqual(chemins, {"/app/data": "/mnt/user/appdata/fivemgunfight/discordbot"})
+        options = self.racine().findtext("ExtraParams") or ""
+        for option in ("--restart=unless-stopped", "--read-only", "--cap-drop=ALL",
+                       "--security-opt=no-new-privileges:true", "--tmpfs=/tmp"):
+            with self.subTest(option=option):
+                self.assertIn(option, options)
+        ports = [c for c in self.racine().findall("Config") if c.get("Type") == "Port"]
+        self.assertEqual(ports, [], "le bot n'écoute sur aucun port")
 
 
 class DocumentationExploitation(unittest.TestCase):

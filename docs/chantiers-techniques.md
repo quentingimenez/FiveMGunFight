@@ -51,7 +51,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C23 | gf_core sans connaissance des modes | moyenne | 🧪 | C17, C18, C19 | A1, A2 |
 | C24 | Utilitaires communs et données d'armes exposées | basse | ✅ | C17 | A2, A3 |
 | C25 | Killcam refaite proprement | moyenne | ⬜ | — | P1, V6 |
-| C26 | Image du bot Discord publiée et suivie | basse | ⬜ | — | E3 |
+| C26 | Image du bot Discord publiée et suivie | basse | 🧪 | — | E3 |
 | C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
@@ -573,6 +573,13 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : `scripts/verifier-docker.sh` (hadolint lit déjà le Dockerfile).
 - **Preuve** : une PR Dependabot `npm` ouverte pour `discord-bot/` ; le
   déploiement de production tire l'image du bot sans dossier `discord-bot/`.
+- **Livré** : job `bot` de `docker.yml` (image
+  `ghcr.io/quentingimenez/fivemgunfight-discord-bot`, scan Trivy), écosystèmes
+  `npm` et `docker` de `/discord-bot` dans Dependabot, image tirée par
+  `docker-compose.prod.yml` (`DISCORD_BOT_IMAGE_REF` pour un digest) et
+  gabarit Unraid `deploy/unraid/Gunfight-DiscordBot.xml`
+  ([runbook](runbooks/deploiement-unraid.md#bot-discord)). Reste la preuve :
+  première PR Dependabot `npm` et premier démarrage sur Unraid.
 
 ## C27 — Poids du pack de voitures pour les joueurs
 

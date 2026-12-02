@@ -261,6 +261,121 @@ Sans ce dossier, le serveur démarre quand même (« Couldn't find resource
 carspack ») : les voitures du pack manquent seulement dans les menus et la
 caisse.
 
+## Bot Discord
+
+Le bot Discord (bienvenue, tickets, giveaways, modération, règlement :
+[`docs/discord.md`](../discord.md)) tourne dans son propre conteneur,
+`Gunfight-DiscordBot`. Son image est publiée par la CI à côté de celle du jeu :
+`ghcr.io/quentingimenez/fivemgunfight-discord-bot:main`. Il n'y a rien à
+construire ni à copier depuis le dépôt.
+
+### Ce que le propriétaire du Discord transmet
+
+Le bot existe déjà sur le portail développeur Discord et sur le serveur Discord.
+Le propriétaire transmet **en privé** au gérant (message privé, gestionnaire de
+mots de passe, jamais dans le dépôt ni dans un salon) :
+
+- le **jeton du bot** ;
+- les **identifiants** : serveur Discord, salon de bienvenue, catégorie des
+  tickets, salon des logs, rôle staff, salon du règlement, rôle donné par la
+  coche ✅ ;
+- l'**invitation** `https://discord.gg/…`.
+
+Un même jeton ne doit faire tourner **qu'un seul bot** : sinon chaque arrivée
+reçoit deux messages de bienvenue et chaque commande est traitée deux fois. Le
+propriétaire coupe sa copie locale (`docker compose stop discord-bot`, puis
+retire `discord` de `COMPOSE_PROFILES` dans son `.env`) **avant** le démarrage
+sur Unraid.
+
+### Ajouter le conteneur du bot
+
+Depuis le terminal Unraid :
+
+1. Dossier de l'état du bot (numéros de tickets, giveaways en cours). Le bot
+   tourne sous l'uid 1000 :
+
+   ```bash
+   mkdir -p /mnt/user/appdata/fivemgunfight/discordbot
+   chown -R 1000:1000 /mnt/user/appdata/fivemgunfight/discordbot
+   ```
+
+2. Gabarit du conteneur :
+
+   ```bash
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-Gunfight-DiscordBot.xml \
+     https://raw.githubusercontent.com/quentingimenez/FiveMGunFight/main/deploy/unraid/Gunfight-DiscordBot.xml
+   ```
+
+3. Dans l'interface Unraid : onglet **Docker** > **Add Container** >
+   **Template** : `Gunfight-DiscordBot`. Les identifiants du serveur Discord
+   SOLPVP (serveur, salons, catégorie, rôles) sont **déjà remplis** : seul
+   `DISCORD_BOT_TOKEN` est à coller. Pour un autre serveur Discord, remplacer
+   ces identifiants par ceux reçus (`DISCORD_RULES_CHANNEL_ID` et
+   `DISCORD_MEMBER_ROLE_ID` sont facultatifs, mais sans eux la bienvenue ne
+   cite pas le règlement et la coche ✅ ne donne aucun rôle). **Show more
+   settings** donne l'invitation, le lien `cfx.re/join/…` du bouton
+   « Rejoindre le serveur », la couleur et le nom du serveur. Puis **Apply**.
+
+4. Vérifier :
+
+   ```bash
+   docker logs Gunfight-DiscordBot 2>&1 | tail -n 20
+   ```
+
+   Attendu : « connecté en tant que … », puis « 8 commandes enregistrées
+   sur … ». Le conteneur redémarre seul après un plantage ou un redémarrage
+   d'Unraid (`--restart=unless-stopped`).
+
+### Activer le volet jeu (accès réservé et photo Discord)
+
+Le même jeton sert au serveur FiveM : la ressource `gf_discord` refuse
+l'entrée à qui n'est pas membre du serveur Discord, et le lobby affiche la photo
+Discord du joueur. Un conteneur `Gunfight-FXServer` déjà installé ne reçoit
+pas ces variables tout seul :
+
+1. **Edit** sur `Gunfight-FXServer`, puis, pour chaque variable,
+   **Add another Path, Port, Variable, Label or Device** > *Config Type*
+   **Variable** :
+   - `DISCORD_BOT_TOKEN` : le jeton du bot ;
+   - `DISCORD_GUILD_ID` : l'identifiant du serveur Discord (`1568991815514984458` pour SOLPVP, déjà rempli dans le gabarit des nouvelles installations) ;
+   - `DISCORD_INVITE` : l'invitation `https://discord.gg/…`, montrée au joueur
+     refusé ;
+   - `DISCORD_REQUIRED` : `true` (`false` garde la photo mais laisse entrer
+     les non-membres).
+2. **Apply** : le conteneur redémarre. À faire sans match en cours.
+3. Vérifier :
+
+   ```bash
+   docker logs Gunfight-FXServer 2>&1 | grep -E 'gf_discord'
+   ```
+
+   Attendu : « accès réservé aux membres du serveur Discord … » et
+   « Started resource gf_discord ». « contrôle Discord inactif » signifie qu'il
+   manque le jeton ou l'identifiant du serveur.
+
+Les admins (`ADMIN_IDENTIFIERS`) entrent toujours. Si Discord ne répond pas, les
+joueurs entrent aussi et la panne est écrite dans les logs : une panne Discord
+ne ferme jamais le serveur.
+
+### Mise à jour et retour arrière
+
+- **Mise à jour** : *Force Update* sur `Gunfight-DiscordBot`, comme pour le jeu.
+- **Couper le bot** : *Stop* sur le conteneur (*Autostart* sur off pour qu'il
+  ne revienne pas au redémarrage d'Unraid).
+- **Couper l'accès réservé sans toucher au bot** : `DISCORD_REQUIRED=false`
+  sur `Gunfight-FXServer`, ou vider `DISCORD_BOT_TOKEN` pour couper aussi la
+  photo.
+- **Jeton compromis** : *Reset Token* sur le portail développeur Discord, puis
+  remplacer la valeur dans **les deux** conteneurs.
+
+| Symptôme | Cause probable | Action |
+|---|---|---|
+| `denied` au téléchargement de l'image | image GHCR privée, session Docker non authentifiée | même `docker login ghcr.io` que pour le jeu (section Dépannage) |
+| `arrêt : complète la configuration` | un identifiant obligatoire manque ou n'est pas un identifiant Discord | relire la liste affichée juste au-dessus dans les logs |
+| `An invalid token was provided` | jeton mal copié ou régénéré depuis | recopier le jeton actuel du portail développeur |
+| `EACCES` sur `/app/data/etat.json` | dossier `discordbot` créé sans `chown` | `chown -R 1000:1000 /mnt/user/appdata/fivemgunfight/discordbot`, puis *Restart* |
+| Deux messages de bienvenue par arrivée | deux bots tournent avec le même jeton | couper l'autre copie (poste du propriétaire) |
+
 ## Ce que cette migration ne couvre pas
 
 - Les personnalisations faites directement dans l'appdata (`server.cfg` édité à

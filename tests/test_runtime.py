@@ -225,6 +225,17 @@ class SecretsHorsEnvironnement(unittest.TestCase):
     def test_prod_utilise_image_ref(self) -> None:
         self.assertIn("image: ${IMAGE_REF:?", lire(COMPOSE_PROD))
 
+    def test_prod_tire_l_image_publiee_du_bot(self) -> None:
+        # La production ne construit rien : le bot vient de GHCR (job bot de
+        # docker.yml), sans dossier discord-bot/ sur la machine.
+        bot = bloc_service(lire(COMPOSE_PROD), "discord-bot")
+        self.assertIsNotNone(bot)
+        self.assertIn("build: !reset null", bot)
+        self.assertIn(
+            "image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/fivemgunfight-discord-bot:main}",
+            bot,
+        )
+
     def test_entrypoint_lit_run_secrets_avant_l_environnement(self) -> None:
         texte = lire(ENTRYPOINT)
         self.assertIn("/run/secrets", texte)

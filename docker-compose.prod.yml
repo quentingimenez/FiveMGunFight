@@ -52,6 +52,11 @@ services:
       - ${CARSPACK_DIR:-./carspack}:/opt/fivem/server-data/resources/carspack:ro
 
   discord-bot:
+    # Image publiée par la CI (docker.yml, job bot) : la production ne
+    # construit rien. DISCORD_BOT_IMAGE_REF permet d'épingler un digest
+    # (ghcr.io/…-discord-bot@sha256:…), comme IMAGE_REF pour le serveur.
+    build: !reset null
+    image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/fivemgunfight-discord-bot:main}
     environment:
       DISCORD_BOT_TOKEN: ""
       DISCORD_BOT_TOKEN_FILE: /run/secrets/discord_bot_token
