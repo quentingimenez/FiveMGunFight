@@ -257,6 +257,9 @@ end)
 -- Les barres vie (verte) / armure (bleue) de GTA sous la minimap font doublon avec
 -- notre HUD : le mode « 3 » du scaleform minimap les masque. GTA le réinitialise
 -- parfois (respawn, changement de taille), d'où l'envoi à chaque image.
+-- La grande carte (radar étendu) reste fermée : GTA l'ouvre avec la touche Z,
+-- qui sert ici au classement, et la laissait parfois ouverte après la bascule
+-- de démarrage (carte géante en bas à gauche).
 CreateThread(function()
     local minimap = RequestScaleformMovie('minimap')
     while not HasScaleformMovieLoaded(minimap) do Wait(0) end
@@ -265,6 +268,7 @@ CreateThread(function()
     Wait(0)
     SetRadarBigmapEnabled(false, false)
     while true do
+        if IsBigmapActive() then SetBigmapActive(false, false) end
         BeginScaleformMovieMethod(minimap, 'SETUP_HEALTH_ARMOUR')
         ScaleformMovieMethodAddParamInt(3)
         EndScaleformMovieMethod()
