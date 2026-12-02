@@ -11,6 +11,7 @@ ui_page 'html/index.html'
 files {
     'html/index.html',
     'html/style.css',
+    'html/hudfmt.js',
     'html/loadout.js',
     'html/app.js',
     'html/fonts/saira-condensed-400.woff2',

@@ -19,7 +19,20 @@
   --gf-fast: 120ms;
   --gf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.trefle-emoji { font-family: "Segoe UI Emoji", "Noto Color Emoji", sans-serif; line-height: 1; }
+/* Logo du trèfle (js/trefle.js), même dessin que la carte de gains du HUD. */
+.trefle-logo {
+  --taille: 24px;
+  display: inline-flex; flex: 0 0 var(--taille); align-items: center; justify-content: center;
+  width: var(--taille); height: var(--taille); padding: 2px;
+  border: 1px solid rgba(61, 255, 87, 0.45); background: rgba(61, 255, 87, 0.12);
+  vertical-align: middle;
+}
+.trefle-logo svg {
+  width: 100%; height: 100%; overflow: visible;
+  fill: #3dff57; stroke: #080d0a; stroke-width: 1.6; stroke-linejoin: round;
+}
+.trefle-logo .trefle-tige { fill: none; stroke: #3dff57; stroke-width: 3.2; stroke-linecap: round; }
+.trefle-logo .trefle-nervure { fill: none; stroke: rgba(4, 7, 5, 0.45); stroke-width: 1.2; stroke-linecap: round; }
 
 /* Rareté : couleurs de données (bleu, violet, jaune) et gris pour le commun. */
 .rarity-commun { --rarity: #8d9a91; }
@@ -34,7 +47,7 @@
   font: inherit; font-family: var(--gf-mono); font-size: 15px; font-weight: 700; cursor: pointer;
   transition: border-color var(--gf-fast) var(--gf-ease), background var(--gf-fast) var(--gf-ease);
 }
-.trefle-pill .trefle-emoji { font-size: 18px; }
+.trefle-pill .trefle-logo { --taille: 28px; }
 .trefle-pill:hover { border-color: var(--gf-accent-line); background: var(--gf-surface-3); }
 
 /* ------------------------------------------------------------ multiplicateur (sous le profil) */
@@ -45,7 +58,7 @@
 .trefle-mult-titre .eyebrow { margin: 0; }
 .trefle-mult-label { margin: 0; color: var(--gf-text); font-size: 17px; font-weight: 800; font-style: italic; letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
 .trefle-mult-badge { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--gf-accent-line); background: var(--gf-accent-weak); }
-.trefle-mult-badge .trefle-emoji { font-size: 20px; }
+.trefle-mult-badge .trefle-logo { --taille: 30px; }
 .trefle-mult-value { color: var(--gf-accent); font-family: var(--gf-mono); font-size: 22px; font-weight: 800; }
 .trefle-mult-track { height: 6px; background: var(--gf-line); overflow: hidden; }
 .trefle-mult-fill { width: 0; height: 100%; background: var(--gf-accent); transition: width 900ms linear; }

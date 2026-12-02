@@ -26,13 +26,15 @@ function formatTime(sec) {
 }
 
 // ------------------------------------------------------------------ HUD
+// Bandeau du haut : un côté = libellé, détail (joueurs en vie, série…) et score
+// sur un bloc de la couleur du côté.
 function renderSide(node, side) {
     if (!side) { node.classList.add('hidden'); return; }
     node.classList.remove('hidden');
+    node.style.setProperty('--side', side.color || '#8d9a91');
     $('.side-label', node).textContent = side.label ?? '';
     $('.side-value', node).textContent = side.value ?? '';
     $('.side-sub', node).textContent = side.sub ?? '';
-    node.style.borderTopColor = side.color || '#9aa4b6';
 }
 
 function renderHud(d) {
@@ -54,27 +56,47 @@ function renderHud(d) {
 
     const badge = $('.badge', hud);
     badge.textContent = d.badge?.text ?? '';
-    badge.style.background = d.badge?.color || '#f1f4f9';
+    badge.style.setProperty('--badge', d.badge?.color || '#e9eeea');
 
     renderSide($('.side.left', hud), d.left);
     renderSide($('.side.right', hud), d.right);
+    hud.classList.toggle('solo', !d.left && !d.right);
 }
 
 // ------------------------------------------------------------------ Kill feed
+// « TUEUR [pistolet] VICTIME » : l'icône pointe vers la victime.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const KF_GUN = 'M1 3h20l1.5-1.5H27V5h-2.2l-.8 1.6h-4.5L18 11.5h-4.2l1-3.4H8.6L7.8 11H4.5l.9-3H1z';
+const KF_SKULL = 'M8 0C3.6 0 0 3.2 0 7.2c0 2.4 1.3 4.5 3.2 5.8V16h2.4v-2h1.6v2h1.6v-2h1.6v2h2.4v-3c1.9-1.3 3.2-3.4 3.2-5.8C16 3.2 12.4 0 8 0zM5 9.6a1.8 1.8 0 110-3.6 1.8 1.8 0 010 3.6zm6 0a1.8 1.8 0 110-3.6 1.8 1.8 0 010 3.6z';
+function svgIcon(d, box, cls) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', box);
+    svg.setAttribute('class', cls);
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+    return svg;
+}
+
 function addKill(e) {
     const feed = $('#killfeed');
     const row = el('div', 'kf' + (e.involvesMe ? ' mine' : ''));
 
     if (e.killer) {
         const k = el('span', 'name', e.killer);
-        k.style.color = TEAM_COLORS[e.killerTeam] || '#f1f4f9';
+        k.style.color = TEAM_COLORS[e.killerTeam] || '#e9eeea';
         row.appendChild(k);
-        row.appendChild(el('span', 'weapon', e.weaponLabel ? `[${e.weaponLabel}]` : '✖'));
+        const gun = el('span', 'kf-icon');
+        gun.appendChild(svgIcon(KF_GUN, '0 0 28 12', 'gun'));
+        if (e.weaponLabel) gun.title = e.weaponLabel;
+        row.appendChild(gun);
     } else {
-        row.appendChild(el('span', 'weapon', '☠'));
+        const skull = el('span', 'kf-icon');
+        skull.appendChild(svgIcon(KF_SKULL, '0 0 16 16', 'skull'));
+        row.appendChild(skull);
     }
-    const v = el('span', 'name', e.victim);
-    v.style.color = TEAM_COLORS[e.victimTeam] || '#f1f4f9';
+    const v = el('span', 'name victim', e.victim);
+    v.style.color = TEAM_COLORS[e.victimTeam] || '#e9eeea';
     row.appendChild(v);
 
     feed.prepend(row);
@@ -86,25 +108,73 @@ function addKill(e) {
 
 // ------------------------------------------------------------------ Notifications
 // Le texte vient du serveur : posé uniquement via textContent (jamais innerHTML).
+function dismiss(node, wanted) {
+    let duration = typeof wanted === 'number' && isFinite(wanted) ? wanted : 5000;
+    duration = Math.max(1500, Math.min(15000, duration));
+    setTimeout(() => {
+        node.classList.add('out');
+        setTimeout(() => node.remove(), NOTIFY_FADE);
+    }, duration);
+}
+
 function addToast(d) {
-    if (!d || typeof d.text !== 'string' || d.text === '') return;
+    if (!d || typeof d.text !== 'string') return;
+    const gain = HudFmt.clovers(d);
+    if (gain) { addClovers(gain, d.duration); return; }
+    if (d.text === '') return;
 
     const box = $('#notify');
     const level = (d.level === 'success' || d.level === 'error') ? d.level : 'info';
-    let duration = typeof d.duration === 'number' && isFinite(d.duration) ? d.duration : 5000;
-    duration = Math.max(1500, Math.min(15000, duration));
-
     const toast = el('div', 'toast ' + level);
     toast.appendChild(el('div', 't-title', typeof d.title === 'string' ? d.title : 'GUNFIGHT'));
     toast.appendChild(el('div', 't-text', d.text));
     box.appendChild(toast);
 
     while (box.children.length > NOTIFY_MAX) box.firstChild.remove();
+    dismiss(toast, d.duration);
+}
 
-    setTimeout(() => {
-        toast.classList.add('out');
-        setTimeout(() => toast.remove(), NOTIFY_FADE);
-    }, duration);
+// Trèfles gagnés : carte sur le côté droit, logo + quantité en grand.
+const CLOVER_LEAF = 'M24 24C18.5 19.5 13 14.5 15.5 9.5 17.6 5.4 22.4 5.8 24 9.4 25.6 5.8 30.4 5.4 32.5 9.5 35 14.5 29.5 19.5 24 24z';
+function cloverLogo() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    svg.setAttribute('class', 'cl-logo');
+    const stem = document.createElementNS(SVG_NS, 'path');
+    stem.setAttribute('d', 'M25 25c3 5 6.5 9.5 12 13.5');
+    stem.setAttribute('class', 'cl-stem');
+    svg.appendChild(stem);
+    [45, 135, 225, 315].forEach(angle => {
+        const leaf = document.createElementNS(SVG_NS, 'path');
+        leaf.setAttribute('d', CLOVER_LEAF);
+        leaf.setAttribute('transform', `rotate(${angle} 24 24)`);
+        svg.appendChild(leaf);
+        const vein = document.createElementNS(SVG_NS, 'path');
+        vein.setAttribute('d', 'M24 22.5V11');
+        vein.setAttribute('class', 'cl-vein');
+        vein.setAttribute('transform', `rotate(${angle} 24 24)`);
+        svg.appendChild(vein);
+    });
+    return svg;
+}
+
+function addClovers(gain, duration) {
+    const box = $('#clovers');
+    const card = el('div', 'cl-card');
+    card.appendChild(cloverLogo());
+    const body = el('div', 'cl-body');
+    const amount = el('div', 'cl-amount');
+    amount.appendChild(el('span', 'cl-n', HudFmt.formatClovers(gain.amount)));
+    amount.appendChild(el('span', 'cl-unit', gain.amount > 1 ? 'trèfles' : 'trèfle'));
+    body.appendChild(amount);
+    const reason = el('div', 'cl-reason');
+    reason.appendChild(el('span', null, gain.reason));
+    if (gain.mult) reason.appendChild(el('span', 'cl-mult', `x${gain.mult}`));
+    body.appendChild(reason);
+    card.appendChild(body);
+    box.prepend(card);
+    while (box.children.length > 3) box.lastChild.remove();
+    dismiss(card, typeof duration === 'number' ? duration : 4500);
 }
 
 // ------------------------------------------------------------------ Annonces
@@ -382,7 +452,8 @@ function setRow(sel, value) {
     const row = $(sel);
     const v = Math.max(0, Math.min(100, Math.round(value)));
     $('.fill', row).style.width = v + '%';
-    $('.val', row).textContent = v;   // gros chiffre à gauche de la barre
+    $('.val', row).textContent = v;
+    row.classList.toggle('zero', v === 0);
     return v;
 }
 
@@ -405,21 +476,31 @@ function renderVitals(d) {
     VITALS.armour = a;
 }
 
-// Objets de soin : [{ id, key, label, count }], ou null pour masquer
+// Objets de soin : [{ id, key, label, count }], ou null pour masquer.
+// Une tuile par objet, à droite de la plaque : touche, icône, nombre restant.
 const ITEM_COUNTS = {};
+const ITEM_ICONS = {
+    // Croix de soin pleine, droite et sans découpe : bords nets comme le
+    // bouclier du kevlar (le pansement penché paraissait flou en jeu).
+    bandage: { box: '0 0 24 24', d: 'M8.5 1.5h7v7h7v7h-7v7h-7v-7h-7v-7h7z' },
+    kevlar: { box: '0 0 12 14', d: 'M6 0l6 2.2v4.6c0 3.4-2.5 6.1-6 7.2C2.5 12.9 0 10.2 0 6.8V2.2z' },
+};
 function renderItems(list) {
     const box = $('#items');
     if (!Array.isArray(list) || list.length === 0) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
     box.replaceChildren();
     list.forEach(it => {
-        const chip = el('div', `item ${it.id}` + (it.count > 0 ? '' : ' empty'));
-        chip.appendChild(el('span', 'key', it.key));
-        chip.appendChild(el('span', null, it.label));
-        chip.appendChild(el('span', 'count', `x${it.count}`));
-        box.appendChild(chip);
-        if (ITEM_COUNTS[it.id] !== undefined && it.count > ITEM_COUNTS[it.id]) flash(chip, 'gain');
-        ITEM_COUNTS[it.id] = it.count;
+        const count = Math.max(0, it.count | 0);
+        const tile = el('div', `item ${it.id}` + (count > 0 ? '' : ' empty'));
+        tile.appendChild(el('span', 'key', it.key));
+        const icon = ITEM_ICONS[it.id];
+        if (icon) tile.appendChild(svgIcon(icon.d, icon.box, 'item-icon'));
+        tile.appendChild(el('span', 'count', `×${count}`));
+        tile.appendChild(el('span', 'label', it.label));
+        box.appendChild(tile);
+        if (ITEM_COUNTS[it.id] !== undefined && count > ITEM_COUNTS[it.id]) flash(tile, 'gain');
+        ITEM_COUNTS[it.id] = count;
     });
 }
 

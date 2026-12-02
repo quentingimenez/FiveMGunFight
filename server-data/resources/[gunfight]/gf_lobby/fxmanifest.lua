@@ -49,6 +49,7 @@ files {
   'html/js/creator.js',
   'html/js/customization.js',
   'html/js/hub.js',
+  'html/js/trefle.js',
   'html/js/economy.js',
   'html/js/crates.js',
   'html/data/tattoos.json',

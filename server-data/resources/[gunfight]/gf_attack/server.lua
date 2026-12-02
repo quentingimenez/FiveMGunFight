@@ -296,7 +296,7 @@ local function sendHud()
         }
     end
     local left, right = side('A'), side('B')
-    local subtitle = ('%s  •  %s  •  Premier à %d'):format(zone().name, phaseLabel(), Config.WinRounds)
+    local subtitle = ('%s  •  %s  •  Premier à %d manches gagnées'):format(zone().name, phaseLabel(), Config.WinRounds)
     if etat.phase == 'live' and etat.chronoEnPause then
         subtitle = subtitle .. '  •  Chrono en pause'
     end
