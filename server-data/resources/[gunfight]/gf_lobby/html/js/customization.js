@@ -217,11 +217,18 @@
     var button = el('button', 'cust-tab');
     button.type = 'button';
     button.setAttribute('aria-label', config.ariaLabel);
-    button.appendChild(icon(config.icon, 'cust-tab-icon'));
+    if (config.id === 'crates' && window.GfTrefle) {
+      var trefle = window.GfTrefle.icon(); // logo du trèfle, comme le solde et les caisses
+      trefle.classList.add('cust-tab-icon');
+      button.appendChild(trefle);
+    } else {
+      button.appendChild(icon(config.icon, 'cust-tab-icon'));
+    }
     button.appendChild(el('span', 'cust-tab-label', config.label));
 
     if (config.action === 'hub') {
       button.classList.add('cust-tab-live');
+      button.setAttribute('data-hub', config.hub);
       button.addEventListener('click', function () {
         if (window.Hub && typeof window.Hub.open === 'function') window.Hub.open(config.hub);
       });

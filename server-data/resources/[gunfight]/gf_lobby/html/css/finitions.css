@@ -1,0 +1,194 @@
+/* Finitions du menu du lobby (ADR 0010, charte docs/front-end/) : lisibilité
+   des boutons, des modes, du profil et de l'escouade. Chargée en dernier, elle
+   ne fait que régler tailles, graisses et états ; le décor et le fond du lobby
+   (scene-fx, backdrop) ne sont pas touchés.
+   Règle de lecture : pas d'étiquette sous 11 px, interlettrage des étiquettes
+   ramené à 0,1 em, texte courant en 15 px. */
+
+/* ------------------------------------------------------------ logo SOL */
+/* Logo du serveur à la place du monogramme : image détourée, sans fond. */
+.brand { gap: 14px; }
+.brand-mark { display: block; width: auto; height: 50px; filter: none; }
+.brand-mark .sol-logo { display: block; width: auto; height: 50px; }
+.boot-mark { display: block; width: auto; height: 110px; filter: none; }
+.boot-mark .sol-logo { display: block; width: auto; height: 110px; margin: 0 auto; }
+.brand-text strong { font-size: 28px; letter-spacing: 0.02em; }
+.brand-text small { font-size: 11px; letter-spacing: 0.24em; }
+
+/* ------------------------------------------------------------ barre du haut */
+/* Onglets regroupés dans une plaque aux bords biseautés, séparés par des filets ;
+   l'onglet dont la fenêtre est ouverte est souligné d'accent (body[data-hub]).
+   Sélecteur #main-nav pour passer devant customization.css (9 px auparavant). */
+#topbar { grid-template-columns: 240px minmax(0, 1fr) auto auto auto; align-items: center; gap: 14px; }
+#main-nav {
+  justify-self: center;
+  gap: 0;
+  height: 50px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--gf-line-strong);
+  background: rgba(8, 13, 10, 0.82);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+#main-nav .cust-tab {
+  position: relative;
+  min-height: 48px;
+  gap: 8px;
+  padding: 0 15px;
+  border: 0;
+  background: transparent;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-display);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: color var(--gf-fast) var(--gf-ease), box-shadow var(--gf-fast) var(--gf-ease), background var(--gf-fast) var(--gf-ease);
+}
+#main-nav .cust-tab + .cust-tab::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 15px;
+  bottom: 15px;
+  width: 1px;
+  background: var(--gf-line-strong);
+}
+#main-nav .cust-tab .cust-tab-icon { width: 18px; height: 18px; color: var(--gf-text-3); }
+#main-nav .cust-tab .trefle-logo.cust-tab-icon { --taille: 24px; width: 24px; height: 24px; padding: 2px; }
+#main-nav .cust-tab-live { color: var(--gf-text); }
+#main-nav .cust-tab-live:hover,
+#main-nav .cust-tab-live:focus-visible {
+  border: 0;
+  background: rgba(233, 238, 234, 0.05);
+  color: var(--gf-text);
+  box-shadow: inset 0 -3px 0 var(--gf-line-strong);
+}
+#main-nav .cust-tab-live:hover .cust-tab-icon { color: var(--gf-accent); }
+body[data-hub="inventory"] #main-nav .cust-tab[data-hub="inventory"],
+body[data-hub="crates"] #main-nav .cust-tab[data-hub="crates"],
+body[data-hub="leaderboard"] #main-nav .cust-tab[data-hub="leaderboard"] {
+  background: var(--gf-accent-weak);
+  color: var(--gf-text);
+  box-shadow: inset 0 -3px 0 var(--gf-accent);
+}
+body[data-hub] #main-nav .cust-tab[data-hub] .cust-tab-icon { color: var(--gf-accent); }
+#main-nav .cust-tab:not(.cust-tab-live) { opacity: 0.42; }
+#main-nav .cust-tab .cust-tab-lock { width: 12px; height: 12px; }
+
+/* À droite : pastilles de même hauteur (40 px), même filet, même fond. */
+#topbar-status { gap: 8px; }
+.status-pill,
+.online-chip {
+  height: 40px;
+  align-items: center;
+  border: 1px solid var(--gf-line-strong);
+  background: rgba(8, 13, 10, 0.82);
+}
+.status-pill {
+  gap: 8px;
+  padding: 0 14px;
+  border-color: var(--gf-accent-line);
+  background: rgba(14, 33, 18, 0.9);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.online-chip { gap: 8px; padding: 0 14px; }
+.online-chip strong { font-family: var(--gf-font-display); font-size: 24px; font-style: italic; font-weight: 800; }
+.online-chip span { color: var(--gf-text-2); font-family: var(--gf-font-label); font-size: 11px; letter-spacing: 0.1em; }
+.trefle-pill { height: 40px; border-color: var(--gf-line-strong); background: rgba(8, 13, 10, 0.82); font-size: 17px; }
+.hub-topicon { background: rgba(8, 13, 10, 0.82); }
+.build-badge {
+  height: 28px;
+  padding: 0 10px;
+  border-color: var(--gf-line);
+  background: rgba(8, 13, 10, 0.6);
+  color: var(--gf-text-3);
+  font-size: 10px;
+  line-height: 26px;
+  letter-spacing: 0.08em;
+}
+
+/* ------------------------------------------------------------ profil */
+.profile-name { font-size: var(--gf-display-m); line-height: 1.05; }
+.profile-id,
+.profile-stat dt,
+.profile-foot-label,
+.profile-cfx {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.profile-stat dd { color: var(--gf-text); font-size: 16px; font-weight: 500; }
+
+/* ------------------------------------------------------------ escouade */
+.squad-title { font-size: var(--gf-display-m); }
+.squad-subtitle { color: var(--gf-text-2); font-family: var(--gf-font-text); font-size: 15px; letter-spacing: 0; }
+.squad-member-name-text { font-size: 19px; }
+.squad-member-sub { color: var(--gf-text-3); font-family: var(--gf-font-text); font-size: 14px; letter-spacing: 0; }
+.squad-slot-label { color: var(--gf-text-2); font-family: var(--gf-font-text); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.squad-slot-invite,
+.squad-leave-btn,
+.squad-counter,
+.squad-badge {
+  letter-spacing: 0.1em;
+}
+.squad-slot-invite { font-size: 12px; }
+.squad-invite-btn {
+  font-family: var(--gf-font-display);
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.squad-leave-btn { font-size: 12px; }
+
+/* ------------------------------------------------------------ modes de jeu */
+.modes-title { font-size: 34px; }
+.modes-status { font-size: 12px; letter-spacing: 0.08em; }
+
+.mode-card {
+  position: relative;
+  gap: 8px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--gf-line);
+  background: rgba(11, 17, 13, 0.92);
+}
+.mode-card:hover:not(:disabled) { border-color: var(--gf-line-strong); background: rgba(16, 23, 18, 0.96); }
+.mode-card.is-selected {
+  border-color: var(--gf-accent);
+  background: rgba(14, 33, 18, 0.95);
+  box-shadow: inset 0 3px 0 var(--gf-accent);
+}
+.mode-card-icon { width: 44px; height: 44px; }
+.mode-card-icon .icon { width: 22px; height: 22px; }
+.mode-card-name { font-size: 28px; line-height: 1; }
+.mode-card.is-selected .mode-card-name { color: var(--gf-text); }
+.mode-card-desc {
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+.mode-card-players { font-size: 12px; letter-spacing: 0.1em; }
+.mode-card.is-selected .mode-card-players { color: var(--gf-accent); }
+.mode-card-badge { font-size: 11px; letter-spacing: 0.1em; }
+.mode-card.is-locked .mode-card-name,
+.mode-card.is-locked .mode-card-desc { color: var(--gf-text-3); }
+
+/* Bouton JOUER : affiche géante, mode visé lisible dessous. */
+.mode-play-label { font-size: 56px; letter-spacing: 0.01em; }
+.mode-play-sub {
+  font-family: var(--gf-font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.modes-hint { font-size: 12px; letter-spacing: 0.08em; }
+
+/* ------------------------------------------------------------ boutons */
+.btn { letter-spacing: 0.1em; }
+.btn.small { font-size: 12px; }
+.toast { font-size: 15px; }

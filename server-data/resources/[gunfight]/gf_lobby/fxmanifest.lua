@@ -39,6 +39,8 @@ files {
   'html/css/customization.css',
   'html/css/hub.css',
   'html/css/economy.css',
+  'html/css/finitions.css',
+  'html/img/sol-logo.png',
   'html/js/nui.js',
   'html/js/avatar.js',
   'html/js/app.js',
