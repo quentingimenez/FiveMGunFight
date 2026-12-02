@@ -300,6 +300,7 @@ server-data/
     gf_menu     menu pause NUI (Échap) : profil, règlement, Discord, quitter
     gf_admin    panneau d'administration (F10 ou menu Échap > ADMIN) : joueurs, parties, outils
     gf_screen   écran en direct des joueurs pour les admins (2 à 5 images/s)
+    gf_loadscreen écran de chargement : logo SOL animé, barre jusqu'à la connexion, musique (ESPACE pour couper)
     gf_testbridge passerelle de test NUI (développement uniquement, jamais démarrée en production)
 ```
 
