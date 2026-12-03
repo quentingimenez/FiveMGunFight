@@ -3,6 +3,8 @@
 // volume. Testée par tests/js/loadscreen_chargement.test.js.
 (function (racine) {
   const VOLUME_DEFAUT = 0.3;
+  // Loi de puissance du curseur de volume.
+  const EXPOSANT = 2.2;
   // Part de la barre donnée aux étapes d'initialisation (le reste suit loadFraction).
   const PART_INIT = 0.25;
 
@@ -70,12 +72,27 @@
     return Math.min(Math.max(n, 0), 1);
   }
 
+  // Curseur 0 à 100 -> volume 0 à 1. L'oreille n'entend pas le volume de façon
+  // linéaire : la loi de puissance rend la course régulière à l'écoute. Même
+  // courbe que gf_lobby/html/js/musique.js (tests/js/volume_progressif.test.js).
+  function volumeCurseur(position) {
+    const v = Number(position);
+    if (!Number.isFinite(v)) return 0;
+    return Math.pow(Math.min(Math.max(v, 0), 100) / 100, EXPOSANT);
+  }
+
+  // Inverse de volumeCurseur : volume 0 à 1 -> cran du curseur.
+  function curseurVolume(volume) {
+    return Math.round(Math.pow(volume, 1 / EXPOSANT) * 100);
+  }
+
   function estToucheMuet(ev) {
     if (!ev || ev.repeat) return false;
     return ev.code === 'Space' || ev.key === ' ';
   }
 
-  const api = { VOLUME_DEFAUT, etatInitial, recevoir, termine, cible, libelle, lisser, volumeBorne, estToucheMuet };
+  const api = { VOLUME_DEFAUT, etatInitial, recevoir, termine, cible, libelle, lisser,
+    volumeBorne, volumeCurseur, curseurVolume, estToucheMuet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else racine.Chargement = api;
 })(typeof window !== 'undefined' ? window : this);

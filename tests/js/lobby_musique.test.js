@@ -28,9 +28,10 @@ test('falls back to the default on garbage or out of range values', () => {
   }
 });
 
+// Course progressive : le détail est dans volume_progressif.test.js.
 test('turns the 0-100 slider into a 0-1 volume', () => {
   assert.equal(volumeCurseur('0'), 0);
-  assert.equal(volumeCurseur('35'), 0.35);
+  assert.equal(volumeCurseur('50').toFixed(4), '0.2176');
   assert.equal(volumeCurseur('100'), 1);
   assert.equal(volumeCurseur('150'), 1);
   assert.equal(volumeCurseur('-3'), 0);
