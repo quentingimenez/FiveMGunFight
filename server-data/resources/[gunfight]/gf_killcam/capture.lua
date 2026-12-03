@@ -106,6 +106,26 @@ AddEventHandler('gf_ui:hudMessage', function(msg)
     end
 end)
 
+-- ------------------------------------------------------- Préférence du joueur
+
+-- Le joueur peut couper la killcam dans les Paramètres du lobby (préférence
+-- « killcam » de gf_ui). Le serveur doit le savoir : c'est lui qui annonce le
+-- clip et qui fait attendre la réapparition. Il part de la killcam active : seul
+-- un choix contraire est envoyé au chargement, puis chaque changement.
+local function transmettrePreference(prefs)
+    if type(prefs) ~= 'table' or type(prefs.killcam) ~= 'boolean' then return end
+    TriggerServerEvent('gf_killcam:preference', prefs.killcam)
+end
+
+AddEventHandler('gf_ui:prefsChanged', transmettrePreference)
+
+do
+    local ok, prefs = pcall(function() return exports.gf_ui:GetPrefs() end)
+    if ok and type(prefs) == 'table' and prefs.killcam == false then
+        transmettrePreference(prefs)
+    end
+end
+
 -- -------------------------------------------------------------- Enregistrement
 
 -- Capture autorisée : ressource active, mode reconnu, joueur en vie. Le ped doit

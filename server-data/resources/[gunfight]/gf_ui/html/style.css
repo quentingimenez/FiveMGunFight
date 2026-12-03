@@ -524,6 +524,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 #damage { position: absolute; left: 0; top: 0; }
+
+/* Préférences d'affichage du joueur (Paramètres du lobby, app.js) : le son de
+   touche et la médaille d'élimination restent, seuls ces éléments se masquent. */
+body.sans-marqueur #hitmarker,
+body.sans-marqueur #damage,
+body.sans-killfeed #killfeed { display: none; }
 .dmg {
   position: absolute;
   color: var(--gf-text);

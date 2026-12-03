@@ -59,6 +59,10 @@ globals = {
   -- Accès de client.lua et petit message de file (gf_lobby/file_client.lua).
   "GFLobbyClient",
   "GFLobbyFile",
+  -- Touches montrées dans Paramètres > COMMANDES (gf_lobby/touches.lua).
+  "GFTouches",
+  -- Préférences d'affichage du joueur (gf_ui/prefs.lua).
+  "GFPrefs",
   -- Personnages en base (gf_lobby/character_store.lua).
   "GFLobbyCharacterStore",
   -- Profil Cfx.re du lobby (gf_lobby/cfx.lua) : photo, pseudo, inscription.

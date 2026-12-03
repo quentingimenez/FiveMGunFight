@@ -20,5 +20,27 @@
     return ((start + delta) % count + count) % count;
   }
 
-  return { nextIndex: nextIndex };
+  /* indexParCle(cles, cle) -> position de l'item du rail qui porte cette clé
+     (data-key), ou -1. Sert à ouvrir le menu directement sur un onglet. */
+  function indexParCle(cles, cle) {
+    if (!Array.isArray(cles) || typeof cle !== 'string' || cle === '') return -1;
+    return cles.indexOf(cle);
+  }
+
+  /* ouvrir(items, cle, focus, activer) : focus sur le premier item du rail à
+     l'ouverture du menu ; si `cle` désigne un item (ouverture directe depuis
+     Paramètres du lobby -> CROSSHAIR), il est activé comme par un clic. Clé
+     inconnue ou item masqué : le menu reste sur son accueil. Rend la position
+     visée, ou -1. */
+  function ouvrir(items, cle, focus, activer) {
+    var liste = Array.isArray(items) ? items : [];
+    focus(0, true);
+    var vise = indexParCle(liste.map(function (node) { return node.getAttribute('data-key'); }), cle);
+    if (vise < 0) return -1;
+    focus(vise, true);
+    activer(liste[vise]);
+    return vise;
+  }
+
+  return { nextIndex: nextIndex, indexParCle: indexParCle, ouvrir: ouvrir };
 });

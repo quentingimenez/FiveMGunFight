@@ -68,6 +68,7 @@ do
             RegisterCommand = function() end,
             RegisterKeyMapping = function() end,
             SetNuiFocusKeepInput = function() end,
+            GetResourceKvpString = function() return nil end,
         },
     })
 
@@ -77,6 +78,7 @@ do
     end)
 
     sb:load('server-data/resources/[gunfight]/gf_ui/layers.lua')
+    sb:load('server-data/resources/[gunfight]/gf_ui/prefs.lua')
     sb:load('server-data/resources/[gunfight]/gf_ui/client.lua')
 
     T.equal(type(sb.provided.PushLayer), 'function', 'export PushLayer fourni')

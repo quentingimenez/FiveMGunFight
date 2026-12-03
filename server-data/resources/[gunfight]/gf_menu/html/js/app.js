@@ -573,7 +573,7 @@
     if (message.type === 'open') {
       show();
       resetStage();
-      setFocus(0, true);
+      window.GFMenuNav.ouvrir(navItems, data.onglet, setFocus, activate);
       return;
     }
     if (message.type === 'close') {

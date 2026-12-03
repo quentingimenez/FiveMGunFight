@@ -332,6 +332,19 @@ function nui(name, data = {}) {
     }).catch(() => {});
 }
 
+// ------------------------------------------------------------------ Préférences d'affichage
+// Réglées dans les Paramètres du lobby, gardées par client.lua : la page masque
+// le marqueur de touche ou le fil des éliminations par une classe sur <body>
+// (style.css). Demandées au chargement, puis reçues à chaque changement.
+function appliquerPrefs(prefs) {
+    const classes = HudFmt.classesPrefs(prefs);
+    Object.keys(classes).forEach((nom) => document.body.classList.toggle(nom, classes[nom]));
+}
+nui('prefs')
+    .then((reponse) => (reponse && typeof reponse.json === 'function' ? reponse.json() : null))
+    .then(appliquerPrefs)
+    .catch(() => {});
+
 const LO = { weapons: [], selected: [], cursor: 0, count: 2, endsAt: 0, total: 0, timer: null, done: false };
 
 function weaponById(id) { return LO.weapons.find(w => w.id === id); }
@@ -562,5 +575,6 @@ window.addEventListener('message', (event) => {
         case 'scoreboard': scoreboardView.set(msg.data); break;
         case 'match_results': renderMatchResults(msg.data); break;
         case 'scoreboard_visible': scoreboardView.show(Boolean(msg.visible)); break;
+        case 'prefs': appliquerPrefs(msg.data); break;
     }
 });

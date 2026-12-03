@@ -523,9 +523,20 @@
   });
 
   // ------------------------------------------------------------ paramètres
+  // Le panneau (parametres.js) dessine dans le corps ; sans lui, on le dit.
   function showSettings() {
     setTabs([], null, null);
-    body.replaceChildren(empty('Bientôt : sensibilité, son, affichage et commandes.'));
+    if (window.Parametres && typeof window.Parametres.afficher === 'function') {
+      window.Parametres.afficher({
+        Lobby: Lobby,
+        body: body,
+        setTabs: setTabs,
+        musique: window.LobbyMusique,
+        visible: function () { return view === 'settings'; }
+      });
+    } else {
+      body.replaceChildren(empty('Paramètres indisponibles.'));
+    }
   }
 
   // ------------------------------------------------------------ icônes du haut

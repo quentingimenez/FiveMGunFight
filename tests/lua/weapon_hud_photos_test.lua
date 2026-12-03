@@ -11,6 +11,7 @@ local env = setmetatable({
     RegisterKeyMapping = function() end,
     SetNuiFocus = function() end,
     SetNuiFocusKeepInput = function() end,
+    GetResourceKvpString = function() return nil end,
     SendNUIMessage = function(message) messages[#messages + 1] = message end,
     TriggerEvent = function(nom, msg)
         if nom == 'gf_ui:hudMessage' then relais[#relais + 1] = { msg = msg, nui = #messages } end
@@ -34,6 +35,8 @@ local root = os.getenv('GF_ROOT') or '.'
 local layersChunk, layersErr = loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/layers.lua', 't', env)
 assert(layersChunk, layersErr)
 layersChunk()
+-- prefs.lua : module pur des préférences d'affichage, chargé avant client.lua.
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/prefs.lua', 't', env))()
 local chunk, err = loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/client.lua', 't', env)
 assert(chunk, err)
 chunk()

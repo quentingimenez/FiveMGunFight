@@ -3,8 +3,10 @@
   "exports": [
     "GetHudState",
     "GetLayers",
+    "GetPrefs",
     "PopLayer",
-    "PushLayer"
+    "PushLayer",
+    "SetPref"
   ],
   "consomme": [
     "gf_thumbs:Get"

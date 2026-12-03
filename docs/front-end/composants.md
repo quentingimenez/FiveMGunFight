@@ -370,6 +370,188 @@ Ligne de joueur (admin, escouade) :
 Une liste vide affiche un texte centré en `--gf-text-3` (« Aucun joueur »), pas
 un panneau blanc.
 
+## Ligne de réglage
+
+Une ligne d'un panneau de réglages : le libellé et son aide à gauche, la commande
+à droite. La ligne ne se clique pas ; la commande qu'elle porte agit seule.
+
+Anatomie : libellé, aide facultative, puis commande
+([interrupteur](#interrupteur), [curseur](#curseur), bouton de la charte,
+[touche](#touche-de-liste)).
+
+| Propriété | Valeur |
+|---|---|
+| hauteur minimale | 56, comme une [ligne de liste](#liste-et-ligne-de-liste) |
+| rembourrage vertical | 8 (`--gf-gap-row`) |
+| écart entre le texte et la commande | 24 (`--gf-gutter`) ; 16 sous 1600 px |
+| séparateur | 1 px `--gf-line`, entre deux lignes seulement |
+| libellé | `--gf-display-s` (22 / 26), capitales, 800, droit, `--gf-text` |
+| aide | `--gf-text-s` (12 / 18), 500, `--gf-text-2`, largeur maximale 70 `ch` |
+| survol | aucun : la ligne n'est pas cliquable |
+
+Le libellé est un nom de ligne de liste : affiche, en capitales, sans italique.
+Une ligne sans aide ne garde que son libellé.
+
+Une commande de bouton reste compacte, à 36 (`--gf-control-s`) : `.btn.small`
+(34 dans `hub.css`) y revient à 36 sur une ligne de réglage.
+
+```css
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gf-gutter);
+  min-height: 56px;
+  padding: var(--gf-gap-row) 0;
+}
+
+.set-row + .set-row {
+  border-top: 1px solid var(--gf-line);
+}
+```
+
+## Interrupteur
+
+Bascule d'un réglage actif ou inactif, en commande de
+[ligne de réglage](#ligne-de-réglage). C'est un `button role="switch"` : `aria-checked`
+donne l'état, et le texte le redit, « ACTIVÉ » ou « DÉSACTIVÉ ».
+
+| Propriété | Valeur |
+|---|---|
+| hauteur | 36 (`--gf-control-s`) |
+| largeur | 128, fixe : les deux libellés ne décalent pas la ligne |
+| rembourrage horizontal | 16 |
+| texte | `--gf-font-label` 11 (`--gf-label`), 700, capitales, interlettrage `0.18em` |
+| bordure | 1 px `--gf-line-strong` ; coins vifs |
+
+| État | Rendu |
+|---|---|
+| activé (`aria-checked="true"`) | fond `--gf-accent-weak`, bordure 1 px `--gf-accent`, texte `--gf-accent` |
+| désactivé (`aria-checked="false"`) | fond transparent, bordure 1 px `--gf-line-strong`, texte `--gf-text-2` |
+| survol | désactivé : fond `--gf-surface-3`, texte `--gf-text` ; activé : bordure et texte `--gf-accent-hover` |
+| clic | opacité 85 %, aucun déplacement |
+| focus clavier | `outline: 2px solid var(--gf-accent); outline-offset: 3px` |
+| attente (désactivé) | opacité 40 %, curseur par défaut, aucun survol |
+
+Règles :
+
+1. L'état ne change qu'à la réponse du jeu : pendant l'attente, l'interrupteur
+   est désactivé et garde son état. Le libellé d'attente de la charte (« ENVOI… »)
+   n'est pas repris, faute de texte fourni par le jeu.
+2. L'accent marque l'état activé, et rien d'autre dans ce composant.
+3. Le texte redit l'état : la couleur ne le porte jamais seule.
+
+```css
+.set-switch {
+  width: 128px;
+  height: var(--gf-control-s);
+  padding: 0 16px;
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-label);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.set-switch[aria-checked="true"] {
+  border-color: var(--gf-accent);
+  background: var(--gf-accent-weak);
+  color: var(--gf-accent);
+}
+
+.set-switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+```
+
+## Curseur
+
+Réglage continu de 0 à 100 (`input type="range"`), en commande de
+[ligne de réglage](#ligne-de-réglage) : le curseur, puis la valeur en pourcentage.
+
+Anatomie : une piste (`.set-piste`) qui empile le fond de piste, le niveau
+rempli (`.set-niveau`) et le curseur natif, dont seul le pouce se voit.
+
+| Propriété | Valeur |
+|---|---|
+| largeur de la piste | 240 |
+| hauteur de la zone de saisie | 16 |
+| fond de piste | 4 px, pleine largeur, `--gf-line-strong` |
+| niveau rempli | 4 px, `--gf-accent`, large de `--niveau` (« 20% ») |
+| pouce | carré de 12, sans bordure, `--gf-text-2` ; survol `--gf-text` |
+| focus clavier | `outline: 2px solid var(--gf-accent); outline-offset: 3px` |
+| écart curseur / valeur | 12 (`--gf-gap`) |
+| valeur | `--gf-font-label` 14 (`--gf-text-m`), 500, `--gf-text`, chiffres tabulaires, largeur fixe de 6 `ch`, alignée à droite |
+
+Règles :
+
+1. Le niveau rempli est un élément à part, jamais un dégradé peint sur la
+   piste (interdit sur un contrôle), ni une ombre. Le JavaScript pose
+   `--niveau` sur la piste ; son coupé, le niveau tombe à 0 et le pouce reste
+   sur le volume réglé.
+2. La valeur a une largeur fixe : « 5 % » et « 100 % » ne décalent rien.
+3. Écart connu : le curseur de volume de la barre haute (`.lobby-volume-range`,
+   `finitions.css`) peint son niveau par dégradé. Il déroge à cette règle et
+   reste à reprendre.
+
+```css
+.set-piste {
+  position: relative;
+  width: 240px;
+  height: 16px;
+}
+
+.set-piste::before,
+.set-niveau {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 4px;
+  pointer-events: none;
+}
+
+.set-piste::before {
+  content: "";
+  width: 100%;
+  background: var(--gf-line-strong);
+}
+
+.set-niveau {
+  width: var(--niveau, 0%);
+  background: var(--gf-accent);
+}
+
+.set-range {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 100%;
+  height: 16px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.set-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+.set-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 0;
+  background: var(--gf-text-2);
+}
+```
+
 ## Modale
 
 Pop-up centrée, voile sombre, un seul état affiché à la fois (la maquette
@@ -438,6 +620,38 @@ Rappel des commandes, en bas d'un écran.
 
 Une touche souris porte le nom du bouton (« CLIC GAUCHE », « CLIC DROIT ») ;
 aucun pictogramme de souris.
+
+### Touche de liste
+
+Touche d'une [ligne de réglage](#ligne-de-réglage) (`kbd.set-key`) : la touche
+seule, alignée à droite. Elle a la taille de la touche de barre, mais s'élargit
+au nom (« CLIC GAUCHE », « PERSONNALISÉE ») sans jamais passer à la ligne.
+
+| Propriété | Valeur |
+|---|---|
+| hauteur | 20, comme la touche de barre |
+| largeur minimale | 20 (égale à la hauteur), puis selon le texte |
+| rembourrage horizontal | 8 de chaque côté |
+| bordure | 1 px `--gf-line-strong` ; coins vifs |
+| texte | `--gf-font-label` 10 (`--gf-micro`), 700, capitales, interlettrage `0.14em`, `--gf-text` |
+| retour à la ligne | jamais (`white-space: nowrap`) |
+
+```css
+.set-key {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  color: var(--gf-text);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+```
 
 ## Filigrane de scène
 

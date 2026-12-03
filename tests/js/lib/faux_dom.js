@@ -15,6 +15,13 @@ class Noeud {
     this.className = classes || '';
     this.disabled = false;
     this.texteSeul = texte == null ? '' : String(texte);
+    // Style en ligne minimal (setProperty, getPropertyValue) : les variables CSS
+    // comme --niveau passent par là, comme dans le navigateur.
+    this.proprietes = {};
+    this.style = {
+      setProperty: (nom, valeur) => { this.proprietes[nom] = String(valeur); },
+      getPropertyValue: (nom) => this.proprietes[nom] || '',
+    };
   }
 
   get textContent() {

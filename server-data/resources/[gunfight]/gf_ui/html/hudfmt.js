@@ -25,7 +25,17 @@ const HudFmt = (() => {
         return { amount: n, reason, mult };
     }
 
-    return { formatClovers, clovers };
+    // Préférences d'affichage (gf_ui/prefs.lua) -> classes à poser sur <body>.
+    // Seul le booléen false masque : une donnée absente ou illisible n'enlève rien.
+    function classesPrefs(prefs) {
+        const p = prefs && typeof prefs === 'object' ? prefs : {};
+        return {
+            'sans-marqueur': p.hitmarker === false,
+            'sans-killfeed': p.killfeed === false,
+        };
+    }
+
+    return { formatClovers, clovers, classesPrefs };
 })();
 
 // Tests node : sans effet dans le jeu.

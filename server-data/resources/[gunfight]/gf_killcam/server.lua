@@ -30,6 +30,9 @@ local EnvoiAdmin = {}
 local Vues = {}
 -- Dernier viewing(true) accepté, par joueur (rate-limit).
 local DerniereVue = {}
+-- Joueurs qui ont coupé la killcam dans leurs Paramètres (gf_killcam:preference) :
+-- joueur -> true. Absent : killcam active. Effacé au départ du joueur.
+local SansKillcam = {}
 
 -- Visionnage : chaque viewing(true) repousse la fin de l'attente de 2,5 s, sans dépasser
 -- MaxWatchMs depuis le premier message ; un message true par 400 ms et par joueur. Après
@@ -185,7 +188,10 @@ AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode, depart)
     local secondes = math.max(3, math.min(12, Config.ReplaySeconds))
     local durationMs = secondes * 1000
     local ticket = nouveauTicket()
-    local victimeAbsente = not joueurConnecte(id)
+    -- Une victime qui a coupé la killcam est traitée comme une victime absente :
+    -- rien ne lui est annoncé ni relayé, et elle n'attend pas. Le clip reste
+    -- demandé au tueur, pour les admins.
+    local victimeAbsente = not joueurConnecte(id) or SansKillcam[id] == true
 
     Tickets[ticket] = {
         victime = id,
@@ -213,10 +219,11 @@ AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode, depart)
         victimeAbsente = victimeAbsente,
     }
 
-    Restants[id] = maintenant + Config.Video.WaitMs
     TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, durationMs, debitEnvoi())
-    -- La victime, si elle est là, affiche aussitôt l'écran d'attente du clip annoncé.
+    -- La victime, si elle est là et veut sa killcam, attend le clip et affiche
+    -- aussitôt l'écran d'attente.
     if not victimeAbsente then
+        Restants[id] = maintenant + Config.Video.WaitMs
         TriggerClientEvent('gf_killcam:pending', id, ticket, GetPlayerName(tueur) or '?')
     end
     SetTimeout(Config.Video.WaitMs, function()
@@ -364,6 +371,18 @@ RegisterNetEvent('gf_killcam:viewing', function(id, ouvert)
     Restants[src] = math.min(maintenant + FENETRE_VUE_MS, vue.debut + Config.Video.MaxWatchMs)
 end)
 
+-- ------------------------------------------------------------- Préférence
+
+-- Le joueur a coupé (false) ou remis (true) la killcam dans ses Paramètres. Le
+-- choix ne vaut que pour ses propres morts à venir : il ne voit plus de killcam
+-- et n'attend plus de clip. Seul un booléen est lu ; pas de limite de fréquence,
+-- le message ne fait que poser ou retirer un drapeau.
+RegisterNetEvent('gf_killcam:preference', function(active)
+    local src = source
+    if type(active) ~= 'boolean' or not joueurConnecte(src) then return end
+    SansKillcam[src] = (active == false) or nil
+end)
+
 -- ------------------------------------------------------------------ Départs
 
 -- Un joueur qui part ne reçoit plus rien, et ses attentes sont levées.
@@ -377,6 +396,7 @@ AddEventHandler('playerDropped', function()
     DerniereVue[src] = nil
     EnvoiAdmin[src] = nil
     Vues[src] = nil
+    SansKillcam[src] = nil
 
     local aAbandonner = {}
     for ticket, t in pairs(Tickets) do

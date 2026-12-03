@@ -665,6 +665,82 @@ do
     T.equal(#evenements(sb, 'gf_killcam:heure'), 0, 'heure : aucune réponse quand la vidéo est coupée')
 end
 
+-- ---------------------------------------------------------------- préférence de la victime
+-- gf_killcam:preference(false) : la victime a coupé la killcam dans ses
+-- Paramètres. Elle n'attend plus rien et ne reçoit plus rien ; le clip reste
+-- demandé au tueur et gardé pour les admins.
+local function annonces(sb, cible)
+    local liste = {}
+    for _, envoi in ipairs(evenements(sb, 'gf_killcam:pending')) do
+        if envoi.cible == cible then liste[#liste + 1] = envoi end
+    end
+    return liste
+end
+
+do
+    local sb = serveur()
+    T.check(sb.events['gf_killcam:preference'] ~= nil and sb.events['gf_killcam:preference'][1] ~= nil,
+        'handler présent : gf_killcam:preference')
+
+    depuis(sb, 1, 'gf_killcam:preference', false)
+    local t = tueEtDemande(sb)
+    T.check(t ~= nil, 'killcam coupée : le clip est quand même demandé au tueur')
+    T.equal(#annonces(sb, 1), 0, 'killcam coupée : aucun écran d\'attente annoncé')
+    T.equal(sb.provided.RemainingMs(1), 0, 'killcam coupée : aucune attente de réapparition au kill')
+
+    envoyerClip(sb, t, { donnees(16), donnees(16) })
+    T.equal(#relais(sb, 1), 0, 'killcam coupée : aucun morceau relayé à la victime')
+    T.equal(sb.provided.RemainingMs(1), 0, 'killcam coupée : aucune attente après le clip complet')
+    depuis(sb, 4, 'gf_killcam:adminList')
+    local liste = evenements(sb, 'gf_killcam:adminList')[1]
+    T.equal(liste and #liste.args[1], 1, 'killcam coupée : le clip reste gardé pour les admins')
+
+    -- Le choix d'un joueur ne touche pas les autres : 2 tué par 3 voit sa killcam.
+    tuer(sb, 2, 3, 24, 'attack')
+    T.equal(#annonces(sb, 2), 1, 'killcam coupée par 1 : l\'écran d\'attente de 2 reste annoncé')
+    T.check(sb.provided.RemainingMs(2) > 0, 'killcam coupée par 1 : 2 attend son clip')
+
+    -- Réactivée : tout revient.
+    depuis(sb, 1, 'gf_killcam:preference', true)
+    tueEtDemande(sb)
+    T.equal(#annonces(sb, 1), 1, 'killcam réactivée : écran d\'attente annoncé')
+    T.check(sb.provided.RemainingMs(1) > 0, 'killcam réactivée : la victime attend son clip')
+end
+
+-- Seul un booléen est accepté : toute autre valeur laisse la killcam active.
+do
+    local sb = serveur()
+    for _, valeur in ipairs({ 'false', 0, {} }) do
+        depuis(sb, 1, 'gf_killcam:preference', valeur)
+    end
+    depuis(sb, 1, 'gf_killcam:preference')
+    tueEtDemande(sb)
+    T.equal(#annonces(sb, 1), 1, 'préférence invalide : ignorée, killcam toujours active')
+end
+
+-- Une valeur invalide ne remet pas non plus une killcam coupée.
+do
+    local sb = serveur()
+    depuis(sb, 1, 'gf_killcam:preference', false)
+    for _, valeur in ipairs({ 'true', 1, {} }) do
+        depuis(sb, 1, 'gf_killcam:preference', valeur)
+    end
+    depuis(sb, 1, 'gf_killcam:preference')
+    tueEtDemande(sb)
+    T.equal(#annonces(sb, 1), 0, 'préférence invalide : ignorée, killcam toujours coupée')
+end
+
+-- Le choix ne survit pas au départ : le joueur suivant sous le même identifiant
+-- repart de la killcam active.
+do
+    local sb = serveur()
+    depuis(sb, 1, 'gf_killcam:preference', false)
+    playerDropped(sb, 1)
+    sb.noms[1] = 'Nouvelle'
+    tueEtDemande(sb)
+    T.equal(#annonces(sb, 1), 1, 'préférence : effacée au départ du joueur')
+end
+
 -- ---------------------------------------------------------------- export et vie privée
 do
     local sb = serveur()

@@ -3,7 +3,9 @@
    sans fichier, la barre de volume reste cachée. Il joue tant que le lobby est
    affiché et s'arrête au lancement d'une partie. Volume gardé dans le stockage
    local de la page NUI. ES5 strict, après app.js ; les fonctions pures sont
-   testées par tests/js/lobby_musique.test.js. */
+   testées par tests/js/lobby_musique.test.js. Le panneau Paramètres règle la
+   même musique par window.LobbyMusique (etat, regler, reglerCran, basculer,
+   abonner) ; etat().cran est la position du curseur, 0 à 100. */
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -42,6 +44,13 @@
     return Math.round(Math.pow(volume, 1 / EXPOSANT) * 100);
   }
 
+  // Valeur donnée à regler() -> volume 0 à 1, borné ; null si ce n'est pas un nombre.
+  function volumeSaisi(valeur) {
+    if (typeof valeur === 'string' && valeur.trim() !== '') valeur = Number(valeur);
+    if (typeof valeur !== 'number' || !isFinite(valeur)) return null;
+    return Math.min(1, Math.max(0, valeur));
+  }
+
   function demarrer(win) {
     var Lobby = win.Lobby;
     var doc = win.document;
@@ -50,7 +59,9 @@
     var volume = DEFAUT;
     try { volume = volumeLu(win.localStorage.getItem(CLE)); } catch (e) { volume = DEFAUT; }
     var muet = false;
+    var disponible = false; // morceau chargé (canplay) ; faux s'il manque (error)
     var voulu = false; // le lobby est affiché : la musique doit jouer
+    var abonnes = []; // fonctions prévenues à chaque changement (abonner)
     var audio = new win.Audio(SOURCE);
     audio.loop = true;
     audio.preload = 'auto';
@@ -98,6 +109,64 @@
       rendre();
     }
 
+    // Stocke le volume ; le muet ne l'est jamais (il ne survit pas à un rechargement).
+    function stocker() {
+      try { win.localStorage.setItem(CLE, String(volume)); } catch (e) { /* stockage indisponible */ }
+    }
+
+    function etat() {
+      return { volume: volume, cran: curseurVolume(volume), muet: muet, disponible: disponible };
+    }
+
+    // Prévient chaque abonné ; la liste est copiée, un abonné peut se désabonner pendant l'appel.
+    function annoncer() {
+      var courant = etat();
+      abonnes.slice().forEach(function (fn) { fn(courant); });
+    }
+
+    // Morceau chargé ou absent : le panneau n'est prévenu que si la valeur change.
+    function fixerDisponible(valeur) {
+      if (disponible === valeur) return;
+      disponible = valeur;
+      annoncer();
+    }
+
+    // Règle le volume (borné à 0-1) et remet le son s'il était coupé. Une valeur non numérique est ignorée.
+    function regler(valeur) {
+      var nouveau = volumeSaisi(valeur);
+      if (nouveau === null) return;
+      volume = nouveau;
+      muet = false;
+      stocker();
+      appliquer();
+      annoncer();
+    }
+
+    // Même réglage en crans du curseur (0 à 100), sur la courbe de la barre du logo.
+    function reglerCran(cran) {
+      var position = typeof cran === 'string' && cran.trim() !== '' ? Number(cran) : cran;
+      if (typeof position !== 'number' || !isFinite(position)) return;
+      regler(volumeCurseur(position));
+    }
+
+    // Coupe ou remet le son, sans toucher au volume réglé. Un volume nul est relevé au défaut en remettant le son.
+    function basculer() {
+      muet = !muet;
+      if (!muet && volume === 0) { volume = DEFAUT; stocker(); }
+      appliquer();
+      annoncer();
+    }
+
+    // fn(etat) à chaque changement, sans appel immédiat ; renvoie la fonction qui désabonne.
+    function abonner(fn) {
+      if (typeof fn !== 'function') return function () {};
+      abonnes.push(fn);
+      return function () {
+        var i = abonnes.indexOf(fn);
+        if (i >= 0) abonnes.splice(i, 1);
+      };
+    }
+
     function monter() {
       var marque = doc.querySelector('#brand');
       if (!marque || boite) return;
@@ -106,11 +175,7 @@
       bouton = doc.createElement('button');
       bouton.type = 'button';
       bouton.className = 'lobby-volume-btn';
-      bouton.addEventListener('click', function () {
-        muet = !muet;
-        if (!muet && volume === 0) volume = DEFAUT;
-        appliquer();
-      });
+      bouton.addEventListener('click', function () { basculer(); });
       curseur = doc.createElement('input');
       curseur.type = 'range';
       curseur.min = '0';
@@ -118,12 +183,7 @@
       curseur.step = '1';
       curseur.className = 'lobby-volume-range';
       curseur.setAttribute('aria-label', 'Volume de la musique du lobby');
-      curseur.addEventListener('input', function () {
-        volume = volumeCurseur(curseur.value);
-        muet = false;
-        try { win.localStorage.setItem(CLE, String(volume)); } catch (e) { /* stockage indisponible */ }
-        appliquer();
-      });
+      curseur.addEventListener('input', function () { regler(volumeCurseur(curseur.value)); });
       boite.appendChild(bouton);
       boite.appendChild(curseur);
       marque.appendChild(boite);
@@ -131,8 +191,11 @@
     }
 
     // Fichier présent : la barre apparaît ; absent : elle reste cachée.
-    audio.addEventListener('canplay', function () { if (boite) boite.classList.remove('hidden'); });
-    audio.addEventListener('error', function () { if (boite) boite.classList.add('hidden'); });
+    audio.addEventListener('canplay', function () { fixerDisponible(true); if (boite) boite.classList.remove('hidden'); });
+    audio.addEventListener('error', function () { fixerDisponible(false); if (boite) boite.classList.add('hidden'); });
+
+    // Réglages du panneau Paramètres : la même musique que la barre du logo.
+    win.LobbyMusique = { etat: etat, regler: regler, reglerCran: reglerCran, basculer: basculer, abonner: abonner };
 
     Lobby.on('state', function (state) {
       monter();

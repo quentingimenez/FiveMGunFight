@@ -27,5 +27,6 @@ files {
 
 client_scripts {
     'layers.lua',
+    'prefs.lua',
     'client.lua',
 }

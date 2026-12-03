@@ -62,6 +62,9 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C34 | Modèles d'armes en double | moyenne | 🟡 | — | P1, V6 |
 | C35 | Contrôle de position et plafond de pause côté serveur (SEC-07, SEC-10) | haute | 🟡 | C3 | S1, S9, P5 |
 | C36 | Débit latent de gf_screen, limite partagée avec la killcam | moyenne | ⬜ | — | S8 |
+| C37 | Paramètres du jeu du menu Échap (`gameSettings`) encore « BIENTÔT » | basse | ⬜ | — | — |
+| C38 | Killcam : la vidéo ignore les préférences d'affichage du tueur | basse | ⬜ | — | — |
+| C39 | Table des codes de touches `b_<n>` non documentée par Cfx.re | basse | ⬜ | — | — |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -906,3 +909,47 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Preuve** : `tests/lua/screen_server_test.lua` vérifie `Config.UploadBps` à
   1 000 000 o/s (`check(Config.UploadBps == UPLOAD_BPS ...)`) ; aucun test ne relie
   cette valeur à `server.cfg`. Aucun essai en jeu.
+
+## C37 — Paramètres du jeu du menu Échap encore « BIENTÔT »
+
+- **Constat** : l'entrée PARAMÈTRES DU JEU (`gameSettings`, rubrique SERVEUR du
+  menu Échap) reste désactivée : `Config.Features.gameSettings = false` dans
+  `gf_menu/config.lua`, et la page l'affiche avec le badge « BIENTÔT ». Les
+  réglages existent désormais dans le panneau Paramètres du lobby (SON,
+  AFFICHAGE, COMMANDES, VISEUR).
+- **Faire** : décider de ce que l'entrée fait : ouvrir le panneau du lobby,
+  renvoyer vers les réglages de FiveM, ou disparaître. Le choix revient à
+  l'utilisateur ; s'il change l'accès aux réglages, il donne un ADR.
+- **Matière brute** : `gf_menu/config.lua`, `gf_menu/html/index.html`,
+  `gf_lobby/html/js/hub.js` (fenêtre Paramètres).
+- **Preuve** : capture de la page avant et après, et `scripts/verifier_nui.py`
+  pour l'ouverture de la page.
+
+## C38 — Killcam : la vidéo ignore les préférences d'affichage du tueur
+
+- **Constat** : `gf_killcam` redessine le HUD de sa vidéo à partir des messages de
+  `gf_ui` (`hud_dessin.js`, voir [`killcam.md`](killcam.md), « HUD dans
+  l'image »). Le fil des éliminations et le marqueur de touche y restent donc,
+  même si le tueur a coupé `killfeed` ou `hitmarker` dans AFFICHAGE. Seule la
+  préférence `killcam` de la victime change le comportement (ADR 0020).
+- **Faire** : décider si la vidéo suit les préférences du tueur. Si oui, le dessin
+  les lit au moment du kill ; `gf_killcam` consomme déjà `gf_ui:GetPrefs`. Si non,
+  la limite reste notée dans `killcam.md`. Décision de l'utilisateur.
+- **Matière brute** : `gf_killcam/html/hud_dessin.js`, `gf_killcam/capture.lua`,
+  `gf_ui/html/app.js` (`appliquerPrefs`) et `gf_ui/html/hudfmt.js` (`classesPrefs`,
+  classes `sans-marqueur` et `sans-killfeed`).
+- **Preuve** : un clip de tueur dont le fil est masqué, comparé à la page en jeu.
+
+## C39 — Table des codes de touches `b_<n>` non documentée par Cfx.re
+
+- **Constat** : `gf_lobby/touches.lua` traduit les codes `b_<n>` renvoyés par
+  `GetControlInstructionalButton` (souris, F1 à F12, flèches, TAB, ESPACE…) à
+  partir d'un relevé d'usage. Cfx.re ne documente pas ces codes. Un code absent de
+  la table s'affiche « PERSONNALISÉE », sans erreur.
+- **Faire** : compléter la table au fil des touches rencontrées en jeu, en notant
+  la touche observée pour chaque code. Ne jamais deviner un code : un code faux
+  affiche une fausse touche.
+- **Matière brute** : `gf_lobby/touches.lua` (table `SPECIALES`), et le journal
+  client pendant l'ouverture de COMMANDES (`scripts/journal_client.py`).
+- **Preuve** : `tests/lua/lobby_parametres_test.lua` pour la forme de la table ;
+  en jeu, une touche vérifiée par ligne ajoutée.

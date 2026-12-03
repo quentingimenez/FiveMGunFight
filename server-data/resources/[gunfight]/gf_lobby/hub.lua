@@ -206,6 +206,66 @@ RegisterNUICallback('hubBuyPremium', function(_, cb)
     repondre(cb)
 end)
 
+-- ------------------------------------------------------------------ Paramètres
+-- Fenêtre PARAMÈTRES (html/js/parametres.js). Rien ne part au serveur :
+--   - AFFICHAGE : préférences gardées par gf_ui sur le poste (GetPrefs / SetPref) ;
+--   - COMMANDES : touches réellement réglées, lues dans le jeu (touches.lua) ;
+--   - VISEUR : gf_menu ouvre son onglet CROSSHAIR au-dessus du lobby.
+-- Chaque appel à une autre ressource est sous pcall : la page reçoit toujours
+-- une réponse, même si gf_ui ou gf_menu est arrêté.
+local CLE_MAX = 32
+
+-- Ressource en marche ? Chaque appelant demande l'état avec un nom littéral :
+-- le registre des contrats (scripts/contrats.py) y lit la dépendance optionnelle.
+local function demarree(lireEtat)
+    local ok, etat = pcall(lireEtat)
+    return ok and etat == 'started'
+end
+
+local function uiDemarree()
+    return demarree(function() return GetResourceState('gf_ui') end)
+end
+
+local function menuDemarre()
+    return demarree(function() return GetResourceState('gf_menu') end)
+end
+
+local function prefsAffichage()
+    if not uiDemarree() then return {} end
+    local ok, prefs = pcall(function() return exports.gf_ui:GetPrefs() end)
+    return ok and type(prefs) == 'table' and prefs or {}
+end
+
+-- Touche d'une commande RegisterKeyMapping : pad 2 (clavier et souris), hash de
+-- la commande marqué par 0x80000000. Rend « t_E », « b_1002 »…
+local function toucheReglee(commande)
+    return GetControlInstructionalButton(2, joaat(commande) | 0x80000000, true)
+end
+
+RegisterNUICallback('settingsGet', function(_, cb)
+    repondre(cb, {
+        ok = true,
+        prefs = prefsAffichage(),
+        touches = GFTouches.construire(toucheReglee),
+        viseur = menuDemarre(),
+    })
+end)
+
+-- gf_ui revalide la clé et la valeur (prefs.lua) ; ici, seulement la forme.
+RegisterNUICallback('settingsSet', function(data, cb)
+    if type(data) == 'table' and type(data.key) == 'string' and #data.key <= CLE_MAX
+        and type(data.value) == 'boolean' and uiDemarree() then
+        pcall(function() return exports.gf_ui:SetPref(data.key, data.value) end)
+    end
+    repondre(cb, { ok = true, prefs = prefsAffichage() })
+end)
+
+RegisterNUICallback('settingsCrosshair', function(_, cb)
+    local ouvert = menuDemarre()
+    if ouvert then TriggerEvent('gf_menu:openCrosshair') end
+    repondre(cb, { ok = true, ouvert = ouvert })
+end)
+
 -- Solde à jour au retour au lobby (les gains arrivent aussi pendant les parties).
 RegisterNetEvent('gf_core:modeChanged', function(mode)
     if mode == 'lobby' then TriggerServerEvent('gf_stats:economy') end

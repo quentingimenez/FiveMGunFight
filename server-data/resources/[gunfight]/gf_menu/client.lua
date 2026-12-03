@@ -169,7 +169,9 @@ RegisterNetEvent('gf_testbridge:fermer', function(page)
     if menuOuvert then fermerMenu() end
 end)
 
-local function ouvrirMenu()
+-- `onglet` (facultatif) : clé de l'item du rail à ouvrir d'emblée (data-key de
+-- html/index.html). Sans lui, le menu s'ouvre sur son accueil.
+local function ouvrirMenu(onglet)
     if menuOuvert then return end
     menuOuvert = true
     generationOuverture = generationOuverture + 1
@@ -179,7 +181,7 @@ local function ouvrirMenu()
     SetNuiFocusKeepInput(false)
     -- Mode courant envoyé avec l'ouverture : le bouton RETOUR AU MENU s'affiche
     -- dans la même image que les autres, sans attendre l'état du serveur.
-    SendNUIMessage({ type = 'open', data = { mode = modeCourant(), casier = casierAutorise() } })
+    SendNUIMessage({ type = 'open', data = { mode = modeCourant(), casier = casierAutorise(), onglet = onglet } })
     TriggerServerEvent('gf_menu:requestState')
     if etatEnAttente then
         SendNUIMessage({ type = 'state', data = etatEnAttente })
@@ -344,6 +346,16 @@ RegisterNetEvent('gf_inventory:openAdmin', function(data)
     exports.gf_ui:PushLayer(GetCurrentResourceName())
     ouvrirMenu()
     transmettreArmes('armory', data)
+end)
+
+-- Paramètres du lobby, onglet VISEUR : ouvre le menu sur l'onglet CROSSHAIR,
+-- en calque au-dessus du lobby (qui garde Échap pour lui, voir la boucle
+-- d'entrée). Événement local : seul un script client peut le déclencher. La
+-- fermeture rend le calque (fermerMenu), le lobby reprend alors le focus.
+AddEventHandler('gf_menu:openCrosshair', function()
+    if menuOuvert then return end
+    exports.gf_ui:PushLayer(GetCurrentResourceName())
+    ouvrirMenu('crosshair')
 end)
 
 RegisterNUICallback('locker', function(_, cb)

@@ -16,6 +16,7 @@ client_scripts {
   'scene.lua',
   'client.lua',
   'file_client.lua',
+  'touches.lua',
   'hub.lua',
 }
 
@@ -51,6 +52,7 @@ files {
   'html/css/pass.css',
   'html/css/boutique.css',
   'html/css/finitions.css',
+  'html/css/parametres.css',
   'html/img/sol-logo.png',
   'html/js/nui.js',
   'html/js/avatar.js',
@@ -71,6 +73,7 @@ files {
   'html/js/pass.js',
   'html/js/boutique.js',
   'html/js/musique.js',
+  'html/js/parametres.js',
   -- Musique du lobby : html/audio/lobby.mp3, hors Git (droits d auteur, pas d apostrophe ici : le test lit les chaines entre apostrophes) ;
   -- .gitkeep garde le dossier et le motif valides sans morceau.
   'html/audio/*',

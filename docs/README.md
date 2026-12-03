@@ -74,6 +74,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0015-boutique-v1-sans-paiement-reel.md`](adr/0015-boutique-v1-sans-paiement-reel.md) | boutique v1 sans paiement réel : coins crédités par commande admin, aucun Tebex, aucune conversion avec les trèfles |
 | [`adr/0016-redzone-100-places.md`](adr/0016-redzone-100-places.md) | redzone à 100 places, une seule redzone |
 | [`adr/0017-personnages-en-base.md`](adr/0017-personnages-en-base.md) | personnages du lobby en base, une ligne par joueur |
+| [`adr/0020-preferences-affichage-sur-le-poste.md`](adr/0020-preferences-affichage-sur-le-poste.md) | préférences d'affichage gardées sur le poste, possédées par gf_ui |
 
 ## Règles en une ligne
 
