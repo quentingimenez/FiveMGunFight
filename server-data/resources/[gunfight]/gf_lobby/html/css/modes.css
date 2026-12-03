@@ -269,50 +269,6 @@
   text-align: center;
 }
 
-/* Écrans étroits : la barre passe en colonne. */
-@media (max-width: 1180px) {
-  .modes-layout {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .modes-grid {
-    flex: 1 1 auto;
-    grid-auto-columns: minmax(168px, 1fr);
-  }
-
-  .modes-actions {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .mode-play {
-    width: auto;
-    min-width: 160px;
-    min-height: 44px;
-    flex: 0 0 auto;
-    flex-direction: row;
-    font-size: 12px;
-  }
-
-  .mode-play .mode-play-icon {
-    width: 15px;
-    height: 15px;
-    margin: 0;
-  }
-
-  .mode-play-sub {
-    display: none;
-  }
-
-  .modes-hint {
-    flex: 1 1 auto;
-    text-align: left;
-  }
-}
-
 @media (max-width: 820px) {
   #modes-bar {
     padding-right: 14px;
