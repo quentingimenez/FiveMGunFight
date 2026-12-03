@@ -256,3 +256,19 @@ essai**.
   `tests/lua/boutique_server_test.lua` (table d'en-tête, mode silence).
   Trouvé par une relecture indépendante de la boutique v1 : remboursement réussi
   annoncé comme échoué, verrou d'achat bloqué jusqu'à la déconnexion.
+
+## 9. Poids des modèles 3D
+
+- **Un petit fichier peut peser très lourd dans le jeu.** Le chargeur
+  `w_pi_rmg40incognito_mag6.ytd` (retiré par #204) pesait 8,5 Mo sur le disque et **199 Mio**
+  en mémoire. Le poids est écrit dans l'en-tête RSC7 (16 octets), pas dans la
+  taille du fichier : `scripts/poids_modeles.py` le lit, et FXServer l'alerte au
+  démarrage (`Asset … uses … MiB of … memory`).
+- **Les paliers sont 16, 32 et 64 Mio, pour chaque partie séparément** : mémoire
+  système et mémoire graphique (`ResourceStreamComponent.cpp` de citizenfx/fivem,
+  `ValidateSize`). Le script additionne les deux.
+- **La mémoire graphique, c'est surtout les textures.** Sur les 768 `.ytd` des
+  armes, la mémoire système pèse 6 Mio au total ; le reste est dans les pixels.
+- **Le calcul est exact** : une fois décompressé, un modèle fait exactement la
+  somme des deux parts (867 fichiers vérifiés, dont tous ceux qui ont le bit 4 des
+  pages, décompressés avec zlib).

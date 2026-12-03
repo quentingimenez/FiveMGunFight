@@ -109,7 +109,7 @@ un index en cours de synchronisation.
 | Dockerfiles | `hadolint` (`.hadolint.yaml`) | mauvaise pratique Docker, instruction qui casse le build ; vérifie le `Dockerfile` racine et `docker/verifier/Dockerfile`. Les ignores DL3008/DL4006 sont justifiés dans la configuration |
 | Secrets | `gitleaks dir` (`.gitleaks.toml`) sur une copie des fichiers vus par Git (`scripts/arbre-suivi.sh`) | clé ou jeton accidentellement présent dans un fichier suivi ou non ignoré. `.env`, `secrets/` et les autres fichiers ignorés ne sont jamais lus : ils sont protégés par `.gitignore` et par la classe `DepotGit` |
 | Style Python | `ruff check --extend-ignore EXE002 tests/` | import inutilisé, nom non défini, erreur évidente dans les tests. EXE002 est ignoré : un dossier Windows monté sous Docker Desktop est vu en 0777 |
-| Tests du dépôt | `python -m unittest discover -s tests -v` | manifestes, configuration, maps, documentation, Compose, chaîne CI ; `GF_OUTILS_OBLIGATOIRES=1` fait échouer un test sauté faute d'outil |
+| Tests du dépôt | `python -m unittest discover -s tests -v` | manifestes, configuration, maps, documentation, Compose, chaîne CI ; `GF_OUTILS_OBLIGATOIRES=1` fait échouer un test sauté faute d'outil ; la raison de tout autre test sauté est affichée (`saute …`), et le bilan annonce une vérification incomplète |
 | Compose | `docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q` et idem avec `docker-compose.prod.yml` | YAML invalide, référence de volume inexistante, variable mal écrite, surcouche qui ne se combine plus au socle |
 
 Un outil absent fait **échouer** le script (« outil absent : X ») : plus de
@@ -157,6 +157,7 @@ scénarios, qui ont besoin du serveur de développement.
 | `tests/lua/lib/` (`assert.lua`, `fivem.lua`) | harnais commun des tests Lua : bac à sable FiveM (événements, exports, horloge, threads, NUI, state bags, fichiers) ; nouveaux tests en `*_test.lua` ; un test touché est migré | CI et local |
 | `scripts/verifier-journal-serveur.sh <journal>` | aucune `SCRIPT ERROR`, `Error loading script`, `Couldn't start resource`, `Failed to load script` ; appelé par le job `smoke` | CI ; en local sur `docker compose … logs fxserver` |
 | `scripts/scenario.py <scénario.json>` | une suite de commandes rcon et de lignes de journal attendues ou interdites ; scénarios fournis dans `scripts/scenarios/` | local, serveur de développement démarré (`TXADMIN=false`) |
+| `scripts/poids_modeles.py` et `tests/test_poids_modeles.py` | aucun nouveau modèle 3D de plus de 32 Mio en mémoire ; une exception par fichier déjà trop lourd (`scripts/poids_modeles.json`), rouge si le fichier grossit ou si l'exception ne sert plus ([guide](ajouter-un-modele.md)) | CI et local ; sans `gf_weapons/stream` sur le disque, le contrôle est sauté et `verifier.sh` affiche pourquoi |
 | `scripts/mesurer_flux.py` | nombre de commits par type, rapport fix/feat, correctifs par portée, correctifs qui suivent une fonctionnalité de moins de 7 jours | à la demande ; l'indicateur de la [méthode](methode/README.md#p7--capitaliser) |
 
 Le smoke attend désormais la **dernière** ressource `ensure gf_` de

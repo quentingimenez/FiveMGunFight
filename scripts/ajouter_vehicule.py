@@ -16,6 +16,9 @@ Ce que fait le script :
   7. déclare les fichiers dans fxmanifest.lua et ajoute le véhicule à
      Config.Vehicles (don F10, caisse Voitures, garage du casier).
 
+Un fichier trop lourd en mémoire est refusé avant toute écriture (seuils et
+exceptions : scripts/poids_modeles.json).
+
 Ensuite : redémarrer le serveur. La photo du menu est prise automatiquement à la
 prochaine arrivée d'un admin au lobby. Guide complet : docs/ajouter-un-modele.md.
 
@@ -34,6 +37,9 @@ import tempfile
 import zlib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import poids_modeles  # noqa: E402
+
 RACINE = Path(__file__).resolve().parent.parent
 RESSOURCE = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_vehicles"
 MANIFESTE = RESSOURCE / "fxmanifest.lua"
@@ -42,8 +48,7 @@ CONFIG = RESSOURCE / "config.lua"
 MODELES = {".yft", ".ytd", ".ydr", ".ydd", ".ybn"}
 METAS = {"vehicles.meta", "handling.meta", "carcols.meta", "carvariations.meta", "vehiclelayouts.meta"}
 NL = "\n"
-# Taille au-delà de laquelle FXServer signale un « oversized asset »
-TAILLE_LOURDE = 16 * 1024 * 1024
+DOSSIER_STREAM = "[gunfight]/gf_vehicles/stream"
 
 
 # ---------------------------------------------------------------- Archive RPF7
@@ -440,7 +445,17 @@ def main() -> int:
         rels = [f for f in fichiers if f.name.lower().endswith((".dat151.rel", ".dat54.rel", ".dat10.rel", ".dat16.rel"))]
         awcs = [f for f in fichiers if f.suffix.lower() == ".awc"]
 
-        notes: list[str] = []
+        # Avant la première copie : un fichier trop lourd en mémoire est refusé.
+        try:
+            avis = poids_modeles.examiner_ajout(stream, DOSSIER_STREAM)
+        except ValueError as erreur:
+            print(f"Erreur : {erreur}", file=sys.stderr)
+            return 1
+        if avis.refus:
+            print(avis.refus, file=sys.stderr)
+            return 1
+
+        notes: list[str] = list(avis.avertissements)
         actions: list[str] = []
         manifeste = MANIFESTE.read_text(encoding="utf-8")
         config = CONFIG.read_text(encoding="utf-8")
@@ -452,8 +467,6 @@ def main() -> int:
             cible = RESSOURCE / "stream" / f.name.lower()
             if cible.exists() and cible.stat().st_size != f.stat().st_size:
                 notes.append(f"stream/{cible.name} existait déjà (remplacé)")
-            if f.suffix.lower() == ".ytd" and f.stat().st_size > TAILLE_LOURDE:
-                notes.append(f"{f.name} pèse {f.stat().st_size // (1024 * 1024)} Mo : textures lourdes, risque de chargement lent")
             actions.append(f"stream/{cible.name}")
             if not args.essai:
                 cible.parent.mkdir(parents=True, exist_ok=True)
@@ -541,7 +554,7 @@ def main() -> int:
 
     titre = "ESSAI (rien n'est écrit)" if args.essai else "Véhicule ajouté"
     print(f"{titre} : {nom} (modèle « {modele} »)")
-    print(f"  {len(stream)} fichier(s) 3D, {len(metas)} réglage(s), {len(rels) + len(awcs)} fichier(s) de son")
+    print(f"  {len(stream)} fichier(s) 3D ({poids_modeles.mio(avis.memoire)} en mémoire), {len(metas)} réglage(s), {len(rels) + len(awcs)} fichier(s) de son")
     for n in notes:
         print(f"  ! {n}")
     print("\nÉtapes suivantes :")

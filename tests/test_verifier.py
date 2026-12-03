@@ -9,7 +9,9 @@ script lance lui-même cette suite.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -75,6 +77,64 @@ class VerifierStrict(unittest.TestCase):
         self.assertIn("outil absent : luacheck", sortie)
         self.assertIn("outil absent : ruff", sortie)
         self.assertNotIn("Toutes les vérifications sont passées", sortie)
+
+
+SUITE_SAUTEE = """
+import unittest
+
+
+class Saut(unittest.TestCase):
+    def test_simple(self):
+        self.skipTest("copie partielle : 12 absents")
+
+    def test_apostrophe(self):
+        self.skipTest("pas d'outil")
+
+    def test_passe(self):
+        pass
+"""
+
+
+class TestsSautesVisibles(unittest.TestCase):
+    """Un test sauté n'est pas un test passé : sa raison s'affiche."""
+
+    def test_la_raison_de_chaque_saut_est_affichee(self) -> None:
+        executable = bash()
+        exiger(self, "bash", executable)
+        with tempfile.TemporaryDirectory() as tmp:
+            copie = Path(tmp)
+            (copie / "scripts").mkdir()
+            (copie / "tests").mkdir()
+            shutil.copyfile(RACINE / "scripts" / "verifier.sh", copie / "scripts" / "verifier.sh")
+            (copie / "tests" / "test_saut.py").write_text(SUITE_SAUTEE, encoding="utf-8")
+            variables = os.environ.copy()
+            variables.pop("GF_SANS_TESTS", None)
+            variables["GF_OUTILS_MASQUES"] = (
+                "luac5.4,luac5.3,luac,node,shellcheck,luacheck,lua5.4,lua,actionlint,hadolint,"
+                "gitleaks,ruff,docker"
+            )
+            resultat = subprocess.run(
+                [executable, "scripts/verifier.sh"],
+                cwd=str(copie),
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=300,
+                env=variables,
+            )
+        sortie = resultat.stdout + resultat.stderr
+        # Sous Windows, « python3 » est souvent le raccourci du Microsoft Store.
+        exiger(self, "python", None if "outil absent : python" in sortie else "python")
+        self.assertIn("ok      OK (skipped=2)", sortie)
+        self.assertIn("la vérification n'est pas complète", sortie)
+        self.assertIn("ce n'est pas une vérification complète", sortie)
+        self.assertNotIn("Toutes les vérifications sont passées", sortie)
+        lignes = [x.strip() for x in sortie.splitlines() if x.strip().startswith("saute")]
+        self.assertEqual(
+            ["saute   pas d'outil", "saute   copie partielle : 12 absents"], lignes, sortie
+        )
 
 
 if __name__ == "__main__":

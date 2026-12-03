@@ -58,6 +58,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C30 | Pile modale morte de la personnalisation du lobby (`customization.js`) | basse | ⬜ | — | — |
 | C31 | Motifs de débit de `gf_stats/trefles.lua` (verrou sans délai de garde, remboursement sans contrôle) | haute | ⬜ | — | — |
 | C32 | Scène du lobby refaite à chaque état, côté page et créateur | basse | ⬜ | — | P5 |
+| C33 | Armes trop lourdes en mémoire | haute | 🟡 | — | P1, V8 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -726,3 +727,66 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : `scripts/verifier_nui.py` (capture avant/après), `resmon` au lobby.
 - **Preuve** : trente états reçus au lobby sans à-coup (`resmon` avant et
   après) ; un créateur ouvert pendant un changement de file garde son formulaire.
+
+## C33 — Armes trop lourdes en mémoire
+
+- **Constat** (mesuré le 2 décembre 2026, 1 872 fichiers de `gf_weapons/stream`, avant
+  #204 qui retire 62 armes ; après : 1 268 modèles, 10,4 Gio en mémoire, 2,5 Go sur le
+  disque, 243 fichiers > 16 Mio, 65 > 32, 10 > 64, armes et véhicules compris) :
+  - 16,1 Gio en mémoire, pour 3,9 Go sur le disque ;
+  - 369 fichiers dépassent 16 Mio, 128 dépassent 32, 22 dépassent 64 ; le pire
+    prend 199 Mio ;
+  - une arme (modèle, textures, un chargeur) pèse 35 Mio en moyenne. Voir 30 armes
+    différentes demande 1 061 Mio ;
+  - le calcul est sûr : chaque `.ydr` et `.ytd`, une fois décompressé, a exactement
+    la taille annoncée au début du fichier.
+- **D'où vient le poids** :
+  - 12,3 Gio en mémoire graphique, pour l'essentiel des textures, et 3,9 Gio en
+    mémoire système (la forme 3D) ;
+  - 830 textures ne sont **pas compressées** (A8R8G8B8). Elles font 3,8 Gio à elles
+    seules, 4 fois plus qu'en DXT5 ;
+  - 3 575 textures de 256 px ou plus n'ont pas de versions réduites (mipmaps) :
+    elles scintillent de loin.
+- **Livré** : aucun nouveau fichier au-dessus de 32 Mio (scripts d'ajout et CI) ;
+  65 exceptions pour l'existant (64 fichiers d'armes, 1 de voiture) ; rapport
+  `scripts/poids_modeles.py` ([guide](ajouter-un-modele.md)). Aucun modèle n'a
+  changé. Le seuil de 32 Mio est une décision à formaliser en ADR.
+- **Faire** : alléger l'existant par étapes. Chiffres calculés texture par texture
+  (le même calcul sur les fichiers actuels donne 2 % de moins que la réalité). La
+  dernière colonne est un avis, à confirmer en jeu :
+
+  | Étape | Textures à refaire | Mémoire totale | Fichiers > 16 / > 32 Mio | 30 armes | Ce qui se perd à l'image |
+  |---|---|---|---|---|---|
+  | Aujourd'hui | — | 16,1 Gio | 369 / 128 | 1 061 Mio | — |
+  | 1. Compresser les textures brutes des 128 fichiers > 32 Mio | 214 (77 fichiers) | 14,2 Gio | 335 / 69 | 951 Mio | presque rien : dégradés un peu moins fins de très près |
+  | 2. Pareil pour tous les fichiers | 830 (314 fichiers) | 12,8 Gio | 261 / 69 | 875 Mio | pareil |
+  | 3. Puis 2048 px au plus, 1024 pour un chargeur | 1 307 (563 fichiers) | 10,5 Gio | 176 / 31 | 718 Mio | petites gravures moins nettes dans le casier |
+  | 4. Puis 1024 px au plus, 512 pour un chargeur | 2 548 (870 fichiers) | 7,4 Gio | 81 / 18 | 494 Mio | gravures et logos flous en visée et dans le casier |
+
+  Ordre conseillé : étape 1, essai en jeu, puis 2 et 3. L'étape 4 se voit : elle
+  demande l'accord de l'utilisateur, avec des captures avant/après. Pour n'alléger
+  que les 128 fichiers > 32 Mio à 1024 / 512 px : 460 textures, 12,0 Gio, 805 Mio
+  pour 30 armes.
+- **Ce que les textures ne régleront pas** : 18 fichiers restent au-dessus de
+  32 Mio après l'étape 4, dont 12 à cause de la seule forme 3D (`rcm4.ydr` : 60 Mio).
+  Il faut un modèle plus simple, ou retirer ces armes.
+- **Outils** : rien de prêt n'est installé sur le poste (ni OpenIV, ni CodeWalker,
+  ni texconv ; Blender 5.1 sans Sollumz). Deux chemins, durées estimées :
+  - **OpenIV ou CodeWalker**, à installer par l'utilisateur. Le plus sûr, mais à la
+    main : environ 5 minutes par fichier, donc 6 heures et demie pour l'étape 1
+    (77 fichiers) et 26 heures pour l'étape 2 (314 fichiers) ;
+  - **un script du dépôt**, deux à trois jours de travail. Lire un `.ytd` marche déjà
+    en Python (7 198 textures lues sans erreur). Pillow 13, déjà installé, lit et
+    écrit DXT1 et DXT5 (pas BC7) ; la qualité de sa compression n'est pas mesurée.
+    Reste à coder l'**écriture** du `.ytd` et du `.ydr` (pages et adresses), environ
+    300 lignes plus les tests. Risque : un fichier mal écrit fait planter le jeu,
+    comme en #66. Chaque arme du premier lot se vérifie donc en jeu.
+- **À savoir avant** : chaque fichier réécrit grossit l'historique Git (les 128 plus
+  lourds font 1,2 Go aujourd'hui). Retirer d'abord les fichiers en double évite du
+  travail inutile.
+- **Matière brute** : `py scripts/poids_modeles.py --limite 0`.
+- **Preuve** : le rapport avant/après ; `poids_modeles.json` qui rétrécit ; aucun
+  `Asset gf_weapons/… uses … MiB` au-dessus de 32 au démarrage de FXServer ; chaque
+  arme modifiée vue en jeu (en main, en visée, chargeur, casier).
+- **Voir aussi** : `scripts/installer_carspack.py` juge encore les fichiers lourds
+  d'après leur taille sur le disque (C27).
