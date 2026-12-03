@@ -150,7 +150,7 @@ essai**.
   l'envers.
 - **Un gros événement latent peut éjecter le joueur** : 1,7 Mo envoyés au
   serveur à 2 Mio/s donnent `latent event packet overflow` et la déconnexion ;
-  une quantité proche à 250 Ko/s passe.
+  une quantité proche à 250 Ko/s passe (limite détaillée au § 12).
 
 - **Une fonction native du navigateur rangée dans un objet ne s'appelle pas
   comme une méthode** : `deps.requestAnimationFrame(f)` lève « Illegal
@@ -367,3 +367,33 @@ par `gf_thumbs` et dans le code public de FiveM (`citizenfx/fivem`, commit
   « non enregistrée » après sa limite peut passer quand même : elle porte donc un
   numéro de révision, et une version plus ancienne n'écrase jamais une plus
   récente (`gf_lobby/character_store.lua`, ADR 0017).
+
+## 12. Réseau
+
+- **Un client envoie au plus 150 fragments par seconde, rafale 175.** Un
+  événement latent client vers serveur est découpé en fragments de 2047 octets ;
+  chacun consomme un jeton du limiteur `latentEventFlood` du joueur. Les
+  retransmissions comptent aussi. Au-delà, FXServer éjecte le joueur avec
+  `latent event packet overflow`. Seul le sens client vers serveur est concerné.
+  Le seuil vient de `ReassembledEventPacketHandler.cpp` (citizenfx/fivem) : il n'a
+  pas été mesuré en jeu ; l'éjection, elle, a été vue en production après la PR #205.
+- **Le débit demandé compte moins que la latence qu'il produit.**
+  `EventReassemblyComponent.cpp` convertit le débit en fragments par seconde
+  (`bps / 2047`), puis prend la pause entre deux fragments en millisecondes
+  entières. 786 432 o/s donnent 384 fragments par seconde demandés, une pause de
+  2 ms, donc **500 fragments par seconde réels** : au-dessus de 150, éjection. Le
+  même calcul à 256 000 o/s (environ 125 fragments par seconde) restait sous la
+  limite, d'où l'absence d'éjection avec la PR #200.
+- **Les convars de la limite sont lues une seule fois.**
+  `rateLimiter_latentEventFlood_rate` et `_burst` sont lues à la création du
+  limiteur, c'est-à-dire au premier fragment latent reçu par le serveur
+  (`KeyedRateLimiter.h`). Elles se posent donc dans `server-data/server.cfg`, avant
+  toute connexion. Un changement en cours de partie ne touche pas les limiteurs
+  déjà créés : il faut redémarrer le serveur.
+- **`GetConvar` rend toujours une chaîne.** `GetConvar('rateLimiter_latentEventFlood_rate', '150')`
+  rend `'600'`, pas `600`. Sans `tonumber`, le calcul ne voit pas de nombre et
+  retombe en silence sur la valeur sûre (`GFKillcamDebit.sur`, dans
+  `gf_killcam/debit.lua`) : le clip part trop lentement, sans aucune erreur.
+- **Le réglage 600 n'est pas encore mesuré en jeu.** Son effet vient du code de
+  FXServer et d'un modèle pur testé (`tests/lua/killcam_debit_test.lua`). Un essai
+  à deux joueurs reste à faire : voir [`killcam.md`](killcam.md), « Débit d'envoi ».

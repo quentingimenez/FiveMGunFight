@@ -171,6 +171,44 @@ jeu. Il remplace la copie simplifiée de l'étape 1.
 - Conséquence : un changement visuel de `gf_ui/html` se reporte à la main dans
   `gf_killcam/html/hud_*.js`.
 
+## Limite des événements latents (2026-12-03)
+
+Constat : depuis la PR #205, le tueur est éjecté à chaque kill avec
+`latent event packet overflow`. FXServer limite l'envoi latent de chaque joueur à
+150 fragments de 2047 octets par seconde (rafale 175). Le clip à 786 432 o/s en
+envoie 500 par seconde réelles, à cause de la troncature de la latence
+([`pieges-fivem.md`](../pieges-fivem.md) § 12).
+
+Décision :
+
+1. **Limite relevée** dans `server-data/server.cfg` :
+   `rateLimiter_latentEventFlood_rate 600` et `_burst 800`. Retour arrière : retirer
+   les deux lignes et redémarrer le serveur. Sans elles, la killcam est abandonnée
+   (aucune éjection, mais aucune killcam).
+2. **Débit décidé par le serveur** : au kill, le serveur calcule le débit du tueur
+   à partir de la limite lue (`GFKillcamDebit.sur`, `gf_killcam/debit.lua`), le
+   plafonne à `Config.Video.UploadBps` et l'envoie avec la demande de clip. À 600,
+   il vaut 682 333 o/s (333 fragments par seconde).
+3. **Le client n'envoie jamais plus vite que le débit annoncé.** Sans débit valide,
+   il prend le débit de repli de la limite par défaut, 170 583 o/s. Il n'y a pas
+   de repli dégradé : un clip qui ne peut pas arriver dans `WaitMs` n'est pas
+   envoyé, comme avant.
+4. **Amendement** : `UploadBps` n'est plus un débit fixe de 786 432 o/s (section
+   « Qualité 720p et visionnage ») mais un plafond, 700 000 o/s. `ForwardBps`, qui
+   ne passe pas par ce limiteur, reste à 786 432 o/s.
+
+Conséquences :
+
+- La limite est une convar de FXServer, lue une seule fois, à la création du
+  limiteur (premier fragment latent reçu par le serveur) : un changement n'a d'effet
+  qu'après redémarrage.
+- Elle est partagée par tous les envois latents du joueur vers le serveur.
+  `gf_screen` envoie à 500 fragments par seconde : seul, il passe ; pendant une
+  killcam, la somme dépasse 600. Le suivi est au chantier
+  [C36](../chantiers-techniques.md#c36--débit-latent-de-gf_screen).
+- Le réglage n'est pas encore mesuré en jeu à deux joueurs (voir
+  [`killcam.md`](../killcam.md), « Débit d'envoi »).
+
 ## Références
 
 - [`docs/killcam.md`](../killcam.md) : fonctionnement actuel de la killcam,

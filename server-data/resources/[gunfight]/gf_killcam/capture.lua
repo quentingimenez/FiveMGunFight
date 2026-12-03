@@ -7,15 +7,18 @@
 --  d'abord un écran d'attente, puis regarde le clip : le visionnage (viewing)
 --  garde sa réapparition ouverte. Le corps n'est pas gelé ici : gf_redzone le gèle
 --  au moment où il devient invisible.
---  Le serveur décide des destinataires et des fins d'attente ; les délais de
---  l'écran (attente, battement) sont ceux de ce fichier et de config.lua.
+--  Le serveur décide des destinataires, des fins d'attente et du débit d'envoi ;
+--  les délais de l'écran (attente, battement) sont ceux de ce fichier et de config.lua.
 -- =============================================================================
 
--- Tickets reçus et non encore rendus : ticket -> échéance (horloge client).
--- Un ticket absent ou expiré ne produit aucun envoi.
+-- Tickets reçus et non encore rendus : ticket -> { echeance (horloge client), debit
+-- (octets par seconde de l'envoi) }. Un ticket absent ou expiré ne produit aucun envoi.
 local Attente = {}
 -- Longueur maximale d'un identifiant de ticket ou de clip (contrat réseau).
 local IDENTIFIANT_MAX = 48
+-- Débit de repli, quand le serveur n'annonce pas un débit valable : la limite par défaut de
+-- FXServer (150 fragments par seconde), calculée comme le serveur le fait.
+local DEBIT_REPLI = GFKillcamDebit.sur(150, Config.Video.UploadBps)
 
 -- Jeton de l'affichage en cours : une fermeture ou un nouvel affichage invalide
 -- les minuteries précédentes.
@@ -181,17 +184,28 @@ end)
 
 -- -------------------------------------------------------------- Clip demandé
 
+-- Débit d'envoi du ticket : le débit annoncé par le serveur s'il est un entier entre 1 et
+-- Config.Video.UploadBps, sinon le débit de repli. Un débit annoncé très bas est suivi tel
+-- quel (jamais plus vite que l'annonce) : le clip qui ne tient pas dans WaitMs n'est pas envoyé.
+local function debitDuTicket(bps)
+    if type(bps) == 'number' and math.tointeger(bps) ~= nil
+        and bps >= 1 and bps <= Config.Video.UploadBps then
+        return math.tointeger(bps)
+    end
+    return DEBIT_REPLI
+end
+
 -- Le serveur demande au tueur le clip des dernières secondes : le ticket est
--- mémorisé avec son échéance, le clip revient par la page (killcamClip).
-RegisterNetEvent('gf_killcam:clipRequest', function(ticket, durationMs)
+-- mémorisé avec son échéance et son débit, le clip revient par la page (killcamClip).
+RegisterNetEvent('gf_killcam:clipRequest', function(ticket, durationMs, bps)
     if not identifiantValide(ticket) then return end
 
     local maintenant = GetGameTimer()
     -- Les tickets expirés sont retirés à chaque demande : la table reste bornée.
-    for ancien, echeance in pairs(Attente) do
-        if maintenant > echeance then Attente[ancien] = nil end
+    for ancien, attente in pairs(Attente) do
+        if maintenant > attente.echeance then Attente[ancien] = nil end
     end
-    Attente[ticket] = maintenant + Config.Video.WaitMs
+    Attente[ticket] = { echeance = maintenant + Config.Video.WaitMs, debit = debitDuTicket(bps) }
     SendNUIMessage({ action = 'clip', ticket = ticket, durationMs = durationMs })
 end)
 
@@ -206,18 +220,18 @@ local function decouper(segments)
     return morceaux
 end
 
--- Durée d'envoi d'un clip, pause du dernier morceau comprise : pour chaque morceau,
--- son temps de transfert (ceil(taille × 1000 / débit)) plus 50 ms de marge.
-local function dureeEnvoiMs(morceaux)
+-- Durée d'envoi d'un clip au débit du ticket, pause du dernier morceau comprise : pour
+-- chaque morceau, son temps de transfert (GFKillcamDebit.dureeMs) plus 50 ms de marge.
+local function dureeEnvoiMs(morceaux, debit)
     local total = 0
     for _, data in ipairs(morceaux) do
-        total = total + math.ceil(#data * 1000 / Config.Video.UploadBps) + 50
+        total = total + GFKillcamDebit.dureeMs(#data, debit) + 50
     end
     return total
 end
 
 -- File d'envoi : un clip à la fois, dans l'ordre des demandes. Chaque entrée porte
--- son ticket, ses morceaux et son échéance (celle de Attente, horloge client).
+-- son ticket, ses morceaux, son débit et son échéance (celle de Attente, horloge client).
 local fileEnvoi = {}
 -- Vrai tant qu'un clip est en cours d'envoi, pause finale comprise.
 local envoiEnCours = false
@@ -228,8 +242,8 @@ local demarrerProchain
 -- dernier, la fin du clip et le démarrage du clip suivant de la file.
 local function envoyerMorceau(clip, index)
     local data = clip.morceaux[index]
-    TriggerLatentServerEvent('gf_killcam:clipPart', Config.Video.UploadBps, clip.ticket, index, #clip.morceaux, data)
-    SetTimeout(math.ceil(#data * 1000 / Config.Video.UploadBps) + 50, function()
+    TriggerLatentServerEvent('gf_killcam:clipPart', clip.debit, clip.ticket, index, #clip.morceaux, data)
+    SetTimeout(GFKillcamDebit.dureeMs(#data, clip.debit) + 50, function()
         if index < #clip.morceaux then
             envoyerMorceau(clip, index + 1)
         else
@@ -244,7 +258,7 @@ end
 demarrerProchain = function()
     while not envoiEnCours and #fileEnvoi > 0 do
         local clip = table.remove(fileEnvoi, 1)
-        if GetGameTimer() + dureeEnvoiMs(clip.morceaux) > clip.echeance then
+        if GetGameTimer() + dureeEnvoiMs(clip.morceaux, clip.debit) > clip.echeance then
             TriggerServerEvent('gf_killcam:clipFailed', clip.ticket)
         else
             envoiEnCours = true
@@ -262,13 +276,13 @@ RegisterNUICallback('killcamClip', function(body, cb)
     if type(body) ~= 'table' or not identifiantValide(body.ticket) then return end
 
     local ticket = body.ticket
-    local echeance = Attente[ticket]
-    if echeance == nil then return end
+    local attente = Attente[ticket]
+    if attente == nil then return end
     -- Le ticket est consommé dans tous les cas : un échec de la page ne laisse
     -- pas d'entrée morte, et il ne peut pas être rejoué.
     Attente[ticket] = nil
     -- Réponse trop tardive : le serveur a déjà abandonné le ticket de son côté.
-    if GetGameTimer() > echeance then return end
+    if GetGameTimer() > attente.echeance then return end
 
     local morceaux = body.ok == true and decouper(body.segments) or nil
     if morceaux == nil then
@@ -276,7 +290,7 @@ RegisterNUICallback('killcamClip', function(body, cb)
         return
     end
     -- Le clip rejoint la file : il ne part qu'une fois le précédent entièrement envoyé.
-    fileEnvoi[#fileEnvoi + 1] = { ticket = ticket, morceaux = morceaux, echeance = echeance }
+    fileEnvoi[#fileEnvoi + 1] = { ticket = ticket, morceaux = morceaux, debit = attente.debit, echeance = attente.echeance }
     demarrerProchain()
 end)
 

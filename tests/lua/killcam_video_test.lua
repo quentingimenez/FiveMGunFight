@@ -15,9 +15,13 @@ local T = require('assert')
 
 local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
 local PARTIE = 131072
-local DEBIT = 786432
--- Un morceau de PARTIE caractères attend ceil(131072 * 1000 / 786432) + 50 ms.
+-- Débit annoncé par le serveur pour une limite de 600 fragments/s (server.cfg) : 682333 o/s.
+local DEBIT = 682333
+-- Un morceau de PARTIE caractères attend ceil(131072 * 1000 / débit) + 50 ms.
 local PAUSE = math.ceil(PARTIE * 1000 / DEBIT) + 50
+-- Débit de repli, sans débit valable annoncé (limite 150 par défaut) : 170583 o/s.
+local REPLI = 170583
+local PAUSE_REPLI = math.ceil(PARTIE * 1000 / REPLI) + 50
 local ATTENTE_MS = 12000
 local MAX_VISIONNAGE_MS = 30000
 local EPOCH = 1700000000000
@@ -54,6 +58,7 @@ local function client()
     })
     sb:load(RESSOURCE .. 'config.lua')
     sb:load(RESSOURCE .. 'parts.lua')
+    sb:load(RESSOURCE .. 'debit.lua')
     sb:load(RESSOURCE .. 'capture.lua')
     sb.ctx, sb.etat, sb.calques, sb.commandes = ctx, etat, calques, commandes
     return sb
@@ -226,14 +231,14 @@ end)
 -- ---------------------------------------------------------------- envoi par morceaux
 scenario('envoi par morceaux', function()
     local sb = client()
-    sb:emit('gf_killcam:clipRequest', 'k1-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k1-abc', 8000, DEBIT)
     -- PARTIE + 10 caractères : deux morceaux, le second de 10 caractères.
     local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
     local reponse = sb:nuiCall('killcamClip', { ticket = 'k1-abc', ok = true, segments = { segment } })
     T.equal(reponse and reponse.ok, true, 'envoi : la page reçoit ok aussitôt')
     local premiers = envois(sb, 'gf_killcam:clipPart')
     T.equal(#premiers, 1, 'envoi : premier morceau parti aussitôt')
-    T.equal(premiers[1] and premiers[1].args[1], DEBIT, 'envoi : débit UploadBps')
+    T.equal(premiers[1] and premiers[1].args[1], DEBIT, 'envoi : débit annoncé par le serveur')
     T.equal(premiers[1] and premiers[1].args[2], 'k1-abc', 'envoi : ticket transmis')
     T.equal(premiers[1] and premiers[1].args[3], 1, 'envoi : index 1')
     T.equal(premiers[1] and premiers[1].args[4], 2, 'envoi : total de 2 morceaux')
@@ -284,8 +289,8 @@ end)
 -- qu'après la pause du dernier morceau du premier.
 scenario('file d envoi : un clip à la fois', function()
     local sb = client()
-    sb:emit('gf_killcam:clipRequest', 'k11-abc', 8000)
-    sb:emit('gf_killcam:clipRequest', 'k12-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k11-abc', 8000, DEBIT)
+    sb:emit('gf_killcam:clipRequest', 'k12-abc', 8000, DEBIT)
     -- Deux morceaux par clip : PARTIE caractères, puis 10 (PAUSE puis 51 ms).
     local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
     sb:nuiCall('killcamClip', { ticket = 'k11-abc', ok = true, segments = { segment } })
@@ -309,49 +314,98 @@ end)
 
 -- Un clip qui ne peut plus partir entier avant son échéance (WaitMs depuis la demande)
 -- est abandonné par clipFailed, sans morceau envoyé ; le clip suivant de la file part
--- quand même. Huit morceaux pleins (217 ms chacun) occupent 1736 ms. Le clip k22, de 48
--- morceaux pleins (10416 ms), finirait à 12152 ms, après WaitMs = 12000 ms : il est
--- abandonné à 1736 ms. Le clip k23 (un morceau, 51 ms) tient encore et part à 1736 ms.
+-- quand même. Huit morceaux pleins (243 ms chacun) occupent 1944 ms. Le clip k22, de 48
+-- morceaux pleins (11664 ms), finirait à 13608 ms, après WaitMs = 12000 ms : il est
+-- abandonné à 1944 ms. Le clip k23 (un morceau, 51 ms) tient encore et part à 1944 ms.
 scenario('file d envoi : clip trop tardif abandonné, le suivant part', function()
     local sb = client()
-    sb:emit('gf_killcam:clipRequest', 'k21-abc', 8000)
-    sb:emit('gf_killcam:clipRequest', 'k22-abc', 8000)
-    sb:emit('gf_killcam:clipRequest', 'k23-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k21-abc', 8000, DEBIT)
+    sb:emit('gf_killcam:clipRequest', 'k22-abc', 8000, DEBIT)
+    sb:emit('gf_killcam:clipRequest', 'k23-abc', 8000, DEBIT)
     local huit = 'GkXf' .. string.rep('A', 8 * PARTIE - 4)
     local quaranteHuit = 'GkXf' .. string.rep('A', 48 * PARTIE - 4)
     sb:nuiCall('killcamClip', { ticket = 'k21-abc', ok = true, segments = { huit } })
     sb:nuiCall('killcamClip', { ticket = 'k22-abc', ok = true, segments = { quaranteHuit } })
     sb:nuiCall('killcamClip', { ticket = 'k23-abc', ok = true, segments = { 'GkXfAAAA' } })
-    -- Sept pauses : les huit morceaux du premier clip sont partis (1519 ms).
+    -- Sept pauses : les huit morceaux du premier clip sont partis (1701 ms).
     for _ = 1, 7 do sb:advance(PAUSE) end
     T.equal(#morceauxDe(sb, 'k21-abc'), 8, 'file : huit morceaux du premier clip partis')
-    -- Pause du dernier morceau : le clip suivant n est examiné qu à 1736 ms.
+    -- Pause du dernier morceau : le clip suivant n est examiné qu à 1944 ms.
     sb:advance(PAUSE - 1)
-    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : rien décidé avant la fin de la pause du premier clip (1735 ms)')
-    T.equal(#morceauxDe(sb, 'k23-abc'), 0, 'file : le clip suivant n a pas encore démarré (1735 ms)')
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : rien décidé avant la fin de la pause du premier clip (1943 ms)')
+    T.equal(#morceauxDe(sb, 'k23-abc'), 0, 'file : le clip suivant n a pas encore démarré (1943 ms)')
     sb:advance(1)
     local echecs = envois(sb, 'gf_killcam:clipFailed')
-    T.equal(#echecs, 1, 'file : clip trop tardif annoncé au serveur (1736 ms)')
+    T.equal(#echecs, 1, 'file : clip trop tardif annoncé au serveur (1944 ms)')
     T.equal(echecs[1] and echecs[1].args[1], 'k22-abc', 'file : le clip abandonné est k22')
     T.equal(#morceauxDe(sb, 'k22-abc'), 0, 'file : aucun morceau du clip abandonné')
     local suivants = morceauxDe(sb, 'k23-abc')
     T.equal(#suivants, 1, 'file : le clip suivant tient encore et part (1736 ms)')
     T.equal(suivants[1] and suivants[1].args[3], 1, 'file : clip suivant, morceau 1')
     T.equal(suivants[1] and suivants[1].args[4], 1, 'file : clip suivant, un seul morceau')
+    T.equal(suivants[1] and suivants[1].args[1], DEBIT, 'file : clip suivant, débit de son ticket')
 end)
 
 -- Un clip qui ne tient pas entre sa demande et son échéance n'est pas envoyé du tout.
--- Avec WaitMs = 12 s, le clip le plus long (48 morceaux, 10416 ms) tient toujours : ce
+-- Avec WaitMs = 12 s, le clip le plus long (48 morceaux pleins, 11664 ms) tient toujours : ce
 -- cas est donc joué avec WaitMs réduit à 10 s, dans ce seul scénario.
 scenario('file d envoi : clip trop long abandonné sans envoi', function()
     local sb = client()
     sb.env.Config.Video.WaitMs = 10000
-    sb:emit('gf_killcam:clipRequest', 'k31-abc', 8000)
+    sb:emit('gf_killcam:clipRequest', 'k31-abc', 8000, DEBIT)
     sb:nuiCall('killcamClip', { ticket = 'k31-abc', ok = true, segments = { 'GkXf' .. string.rep('A', 48 * PARTIE - 4) } })
     T.equal(#morceauxDe(sb, 'k31-abc'), 0, 'trop long : aucun morceau envoyé')
     local echecs = envois(sb, 'gf_killcam:clipFailed')
     T.equal(#echecs, 1, 'trop long : clipFailed envoyé au serveur')
     T.equal(echecs[1] and echecs[1].args[1], 'k31-abc', 'trop long : ticket transmis')
+end)
+
+-- ---------------------------------------------------------------- débit annoncé
+-- Le client envoie chaque clip au débit annoncé pour son ticket : le morceau 2 ne part
+-- jamais avant la fin du transfert du morceau 1 à ce débit, ni plus vite.
+scenario('débit annoncé : pauses au débit du ticket', function()
+    local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
+    for _, annonce in ipairs({ 12257, 20000, REPLI, DEBIT, 700000 }) do
+        local sb = client()
+        sb:emit('gf_killcam:clipRequest', 'k41-abc', 8000, annonce)
+        sb:nuiCall('killcamClip', { ticket = 'k41-abc', ok = true, segments = { segment } })
+        local pause = math.ceil(PARTIE * 1000 / annonce) + 50
+        local premier = envois(sb, 'gf_killcam:clipPart')[1]
+        T.equal(premier and premier.args[1], annonce, 'débit annoncé ' .. annonce .. ' : utilisé pour le morceau 1')
+        sb:advance(pause - 1)
+        T.equal(#envois(sb, 'gf_killcam:clipPart'), 1, 'débit annoncé ' .. annonce .. ' : pas de morceau 2 avant ' .. pause .. ' ms')
+        sb:advance(1)
+        T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'débit annoncé ' .. annonce .. ' : morceau 2 à ' .. pause .. ' ms')
+    end
+end)
+
+-- Sans débit valable (absent, chaîne, non entier, nul, négatif ou au-dessus du plafond
+-- Config.Video.UploadBps, dont l'ancien débit fixe de 786432), le ticket part au repli de
+-- 170583 o/s : jamais à un débit plus rapide que celui que le serveur a annoncé.
+scenario('débit absent ou invalide : repli à 170583', function()
+    local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
+    local cas = {
+        { 'absent', nil },
+        { 'chaîne', '682333' },
+        { 'non entier', 12.5 },
+        { 'au-dessus du plafond', 700001 },
+        { 'ancien débit fixe', 786432 },
+        { 'zéro', 0 },
+        { 'négatif', -1 },
+        { 'infini', math.huge },
+        { 'booléen', true },
+    }
+    for _, essai in ipairs(cas) do
+        local sb = client()
+        sb:emit('gf_killcam:clipRequest', 'k42-abc', 8000, essai[2])
+        sb:nuiCall('killcamClip', { ticket = 'k42-abc', ok = true, segments = { segment } })
+        local premier = envois(sb, 'gf_killcam:clipPart')[1]
+        T.equal(premier and premier.args[1], REPLI, 'repli : débit ' .. essai[1] .. ' remplacé par 170583')
+        sb:advance(PAUSE_REPLI - 1)
+        T.equal(#envois(sb, 'gf_killcam:clipPart'), 1, 'repli : débit ' .. essai[1] .. ', morceau 2 pas avant 819 ms')
+        sb:advance(1)
+        T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'repli : débit ' .. essai[1] .. ', morceau 2 à 819 ms')
+    end
 end)
 
 -- ---------------------------------------------------------------- lecture victime

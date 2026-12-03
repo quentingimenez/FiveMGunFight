@@ -14,7 +14,8 @@ En bref :
   mémoire, les 30 dernières secondes de son écran (un anneau), encodées en VP8,
   1280×720, 30 images/s, 2 Mbit/s ;
 - au kill, le tueur n'encode rien : il lit dans son anneau les 8 dernières
-  secondes et les envoie au serveur, par morceaux de 128 Ki caractères ;
+  secondes et les envoie au serveur, par morceaux de 128 Ki caractères, à un
+  débit que le serveur calcule d'après la limite d'envoi de FXServer ;
 - le serveur annonce le clip à la victime dès le kill (écran d'attente), relaie
   chaque morceau dès qu'il le reçoit, et garde le clip 10 minutes en mémoire
   pour les administrateurs ;
@@ -123,16 +124,19 @@ est là et tient en 48 morceaux au plus, le client le découpe en morceaux de
 `Config.Video.PartChars` (128 Ki caractères) et les envoie **un par un** :
 
 ```
-TriggerLatentServerEvent('gf_killcam:clipPart', UploadBps, ticket, index, total, morceau)
+TriggerLatentServerEvent('gf_killcam:clipPart', débit, ticket, index, total, morceau)
 ```
 
-Entre deux morceaux, le client attend la durée de transfert du précédent, plus
-50 ms de marge. Sinon, il envoie `gf_killcam:clipFailed`.
+Le `débit` est celui du ticket (section « Débit d'envoi » plus bas). Entre deux
+morceaux, le client attend la durée de transfert du précédent à ce débit, plus
+50 ms de marge. Un clip qui ne peut pas arriver avant l'échéance (`WaitMs`) n'est
+pas envoyé : le client envoie `gf_killcam:clipFailed`.
 
 Pour un clip de 8 s (environ 2 Mo, soit environ 2,7 millions de caractères en
-base64), cela fait 21 morceaux, et environ 4,5 s d'envoi à 786 432 o/s (768 Kio/s).
-Le cas le plus lourd mesuré, une scène très agitée encodée en VP8 720p à 2 Mbit/s,
-fait 3,09 Mo : 4,12 millions de caractères en 32 morceaux, soit environ 7 s d'envoi.
+base64), cela fait 21 morceaux, et environ 5 s d'envoi à 682 333 o/s (666 Kio/s,
+soit le débit d'une limite de 600 fragments par seconde). Le cas le plus lourd
+mesuré, une scène très agitée encodée en VP8 720p à 2 Mbit/s, fait 3,09 Mo : 4,12
+millions de caractères en 32 morceaux, soit environ 7,7 s d'envoi.
 
 Le serveur contrôle chaque morceau avant de le garder :
 
@@ -164,7 +168,38 @@ mais plus rien n'est relayé.
 
 Pourquoi des morceaux : un bloc de 1,4 Mo envoyé à 2 Mio/s par événement latent
 a donné `latent event packet overflow` et l'éjection du joueur, au kill. Chaque
-morceau reste petit et son envoi est espacé.
+morceau reste petit et son envoi est espacé, au débit que la limite de FXServer
+permet (section suivante).
+
+### Débit d'envoi
+
+Le débit d'envoi ne vient pas du client : il suit la **limite d'envoi latent** de
+FXServer. Chaque fragment de 2047 octets d'un envoi latent consomme un jeton du
+limiteur `latentEventFlood` du joueur : 150 par seconde, avec une rafale de 175 par
+défaut. Les retransmissions comptent aussi. Au-delà, FXServer éjecte le client
+(`latent event packet overflow`). Trois points en découlent :
+
+- `server-data/server.cfg` pose la limite à 600 fragments par seconde, rafale 800 :
+  `rateLimiter_latentEventFlood_rate` et `rateLimiter_latentEventFlood_burst`.
+- Au kill, le serveur relit la convar (150 si elle est absente ou n'est pas un
+  nombre), calcule le débit avec `GFKillcamDebit.sur` (`debit.lua`), le plafonne à
+  `Config.Video.UploadBps` et le joint à la demande de clip.
+- Le client prend ce débit s'il est un entier entre 1 o/s et
+  `Config.Video.UploadBps`. Sinon (débit absent ou invalide), il prend le débit de
+  repli, 170 583 o/s (limite 150). Il n'envoie jamais plus vite que le débit reçu
+  pour le ticket : un clip qui ne tient pas dans `WaitMs` à ce débit n'est pas envoyé.
+
+| Limite de FXServer (fragments par seconde) | Débit demandé | Fragments réels par seconde |
+|---|---|---|
+| 150 (défaut) | 170 583 o/s | 83 |
+| 600 (`server.cfg`) | 682 333 o/s | 333 |
+
+Le calcul vise 60 % de la limite (`GFKillcamDebit.MARGE`), et FXServer n'arrondit la
+latence qu'à la milliseconde entière : le débit réel reste donc sous la cible.
+`tests/lua/killcam_debit_test.lua` vérifie cette garantie pour des limites de 10 à
+5000 fragments par seconde. Les deux convars ne sont lues par FXServer qu'à la
+création du limiteur, au premier fragment reçu d'un joueur : un changement exige un
+redémarrage du serveur.
 
 ## 3. Lecture chez la victime
 
@@ -175,7 +210,8 @@ l'ancien, et un clip incomplet après 15 s est jeté.
 ### Écran d'attente
 
 Dès la mort, la victime voit un **écran d'attente** (message `pending`, qui
-porte aussi le nom du tueur) : le transfert du clip prend environ 4,5 s (7 s dans le cas agité mesuré), et un
+porte aussi le nom du tueur) : le clip arrive en environ 5 s (7,7 s dans le cas
+agité mesuré), au rythme de l'envoi du tueur, et un
 calque noir « Chargement de la killcam… » recouvre la scène pendant ce temps.
 Le Lua n'ouvre ni **focus NUI** ni **calque `gf_ui`** pour cet écran : le joueur
 est mort, il n'a pas besoin de curseur.
@@ -328,14 +364,21 @@ Partagés client et serveur, dans `config.lua`.
 | `PartChars` | `131072` | Taille maximale d'un morceau, en caractères base64 (128 Ki) |
 | `MaxParts` | `48` | Nombre maximal de morceaux par clip |
 | `MaxClipChars` | `6 * 1024 * 1024` | Taille maximale d'un clip, en caractères base64 (6 Mi) |
-| `UploadBps` | `786432` | Débit d'envoi tueur vers serveur, en **octets** par seconde (768 Kio/s) |
+| `UploadBps` | `700000` | **Plafond** du débit d'envoi tueur vers serveur, en **octets** par seconde. Le débit demandé vient de la limite de FXServer (682 333 o/s pour 600 fragments par seconde, section « Débit d'envoi ») et ne dépasse jamais ce plafond |
 | `ForwardBps` | `786432` | Débit de relais serveur vers victime ou admin, en octets par seconde (768 Kio/s) |
-| `WaitMs` | `12000` | Délai maximal pour recevoir tout le clip du tueur, depuis le kill (environ 4,5 s de transfert pour un clip typique, 7 s dans le cas agité mesuré) |
+| `WaitMs` | `12000` | Délai maximal pour recevoir tout le clip du tueur, depuis le kill (environ 5 s de transfert pour un clip typique, 7,7 s dans le cas agité mesuré, à 682 333 o/s) |
 | `MaxWatchMs` | `30000` | Visionnage de la victime : fermeture au plus tard 30 s après le premier `viewing` |
 | `EndMarginMs` | `3000` | **Plus lu** depuis la v2 : la victime est libérée à la fin du visionnage, non plus à la fin du clip. Réglage à retirer par une PR dédiée |
 | `KeepMs` | `600000` | Conservation en mémoire, pour les admins (10 minutes) |
 | `MaxClips` | `100` | Nombre de clips gardés ; au-delà, le plus ancien est effacé |
 | `MaxStoreChars` | `160 * 1024 * 1024` | Plafond mémoire total (caractères) ; le plus ancien est effacé d'abord |
+
+Hors de `config.lua`, dans `server-data/server.cfg` (section « Verrous réseau ») :
+
+| Convar | Valeur | Effet |
+|---|---|---|
+| `rateLimiter_latentEventFlood_rate` | `600` | Fragments par seconde permis à un client pour ses envois latents (défaut de FXServer : 150) |
+| `rateLimiter_latentEventFlood_burst` | `800` | Rafale permise (défaut de FXServer : 175) |
 
 Réglages supprimés avec le rejeu par positions : `BufferSeconds`, `SampleMs`,
 `BatchMs`, `MaxOthers`, `OthersRadius`, `Video.Bps` (remplacé par `UploadBps`
@@ -353,7 +396,7 @@ rate-limit. Ceux de la killcam :
 | `gf_core:spawned` | écouté (local) | réapparition réelle (`spectator` à false) : ferme l'écran d'attente et une lecture victime ; un passage en spectateur ne ferme rien |
 | `gf_ui:hudMessage` | écouté | message de HUD, redessiné dans l'image |
 | `playerDropped` | écouté | abandon du ticket si le tueur part pendant l'envoi ; rien n'est relayé si la victime part, et son visionnage est oublié |
-| `gf_killcam:clipRequest` | serveur vers tueur | demande le clip (ticket, durée) |
+| `gf_killcam:clipRequest` | serveur vers tueur | demande le clip (ticket, durée, débit d'envoi) |
 | `gf_killcam:clipPart` | tueur vers serveur, latent | un morceau du clip |
 | `gf_killcam:clipFailed` | tueur vers serveur | pas de clip : abandon |
 | `gf_killcam:pending` | serveur vers victime | annonce du clip : écran d'attente (ticket, nom du tueur) |
@@ -389,17 +432,21 @@ garde plus de tampon de positions.
   dans un mode listé, à 2 Mbit/s (environ 250 Ko/s de sortie, gardée en anneau,
   jamais envoyée au fil de l'eau). Mesuré à l'essai de l'étape 1 (un client,
   sans adversaire, 854×480 à 1 Mbit/s, ADR 0012) : 30,00 images/s tenues,
-  environ −2 % d'images/s avec la capture, environ −4 % avec envoi continu. La mesure Chromium à 720p ne donne que la taille des clips (voir ci-dessous) ;
-  la charge d'encodage en jeu reste à mesurer, ainsi qu'à deux joueurs.
+  environ −2 % d'images/s avec la capture, environ −4 % avec envoi continu. La
+  mesure Chromium à 720p ne donne que la taille des clips (voir ci-dessous) ; la
+  charge d'encodage en jeu reste à mesurer, ainsi qu'à deux joueurs.
 - **Coût réseau au kill** : environ 2 Mo de vidéo par kill et par sens (8 s à
-  2 Mbit/s), soit environ 2,7 millions de caractères en base64. Le clip voyage une fois
-  du tueur au serveur, puis une fois du serveur à la victime, en environ 21
-  morceaux : environ 4,5 s à 786 432 o/s, dans les 12 s de `WaitMs`. Un admin qui
-  relit un clip le télécharge à son tour. Cas agité mesuré : un vrai Chromium, VP8
-  720p à 2 Mbit/s, scène très agitée, donne un clip de 8 s de 3,09 Mo, soit 4,12
-  millions de caractères en 32 morceaux, 50 % au-dessus du débit visé. À 524 288
-  o/s, l'envoi prenait 9,5 s, trop juste pour un délai de 10 s : d'où 768 Kio/s et
-  `WaitMs` à 12 s. Ce cas part en environ 7 s.
+  2 Mbit/s), soit environ 2,7 millions de caractères en base64. Le clip voyage une
+  fois du tueur au serveur, puis une fois du serveur à la victime, en environ 21
+  morceaux : environ 5 s d'envoi du tueur à 682 333 o/s, dans les 12 s de `WaitMs`.
+  Le relais du serveur, à 786 432 o/s, prend environ 4,5 s. Un admin qui relit un
+  clip le télécharge à son tour. Cas agité mesuré : un vrai Chromium, VP8 720p à
+  2 Mbit/s, scène très agitée, donne un clip de 8 s de 3,09 Mo, soit 4,12 millions de
+  caractères en 32 morceaux, qui part en environ 7,7 s à 682 333 o/s.
+- **Sans la limite de `server.cfg`**, le débit de repli (170 583 o/s) ne fait pas
+  tenir un clip typique dans `WaitMs` (environ 17 s) : le client envoie alors
+  `clipFailed` sans rien transmettre. Il n'y a pas de killcam, et aucun joueur n'est
+  éjecté.
 - **Qualité 720p non vérifiée en jeu.** L'heure est écrite pour 854×480
   (`h / 480`, `timecode.js`) et le HUD pour 1920×1080 (`h / 1080`,
   `hud_dessin.js`) : la mise en page reste proportionnelle, mais le rendu reste à vérifier avant de compter sur la vidéo.
@@ -432,10 +479,16 @@ garde plus de tampon de positions.
 - Écran d'attente qui reste affiché : il se ferme au plus tard à `WaitMs` + 3 s
   (15 s avec `WaitMs` à 12 s).
   Si la victime reste bloquée au-delà, c'est un défaut de la page NUI.
-- Clip reçu en retard ou jamais : vérifier `Config.Video.WaitMs` et
-  `UploadBps`. Un seul morceau refusé abandonne tout le clip. Une scène très
-  agitée met environ 7 s à 768 Kio/s : un débit plus bas, ou un délai réduit, la
-  ferait manquer.
+- Clip reçu en retard ou jamais : vérifier les deux convars `rateLimiter_latentEventFlood_*`
+  de `server.cfg` (sans elles, le débit de repli, 170 583 o/s, ne fait pas tenir un
+  clip typique dans `WaitMs`), puis `Config.Video.WaitMs` et `UploadBps`. Un seul
+  morceau refusé abandonne tout le clip. Une scène très agitée met environ 7,7 s à
+  682 333 o/s : un débit plus bas, ou un délai réduit, la ferait manquer.
+- `latent event packet overflow` dans le journal du serveur : un client a dépassé la
+  limite d'envoi latent de FXServer. Vérifier que `server.cfg` pose
+  `rateLimiter_latentEventFlood_rate 600` et `_burst 800` hors commentaire, puis
+  redémarrer : ces convars ne sont lues qu'à la création du limiteur. Ce n'est pas
+  un réglage de `config.lua`.
 - Victime qui réapparaît trop tôt ou trop tard : vérifier `Config.Video.MaxWatchMs`
   et l'envoi de `gf_killcam:viewing` (`false` à la fermeture). Une réapparition
   forcée par `gf_redzone`, vers 33 s, ferme la lecture : c'est voulu.

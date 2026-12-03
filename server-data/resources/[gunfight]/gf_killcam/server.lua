@@ -86,6 +86,14 @@ local function nouveauTicket()
     return ticket
 end
 
+-- Débit d'envoi demandé au tueur, d'après la limite d'envoi latent de FXServer : la convar
+-- est relue à chaque kill (150 si elle est absente ou farfelue), et le débit reste sous
+-- Config.Video.UploadBps (debit.lua).
+local function debitEnvoi()
+    local limite = tonumber(GetConvar('rateLimiter_latentEventFlood_rate', '150'))
+    return GFKillcamDebit.sur(limite, Config.Video.UploadBps)
+end
+
 -- Abandon d'un ticket : il est retiré, l'attente de la victime est levée, et la
 -- victime est prévenue si elle est toujours là. Sans effet sur un ticket absent.
 local function abandonner(ticket)
@@ -206,7 +214,7 @@ AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode, depart)
     }
 
     Restants[id] = maintenant + Config.Video.WaitMs
-    TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, durationMs)
+    TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, durationMs, debitEnvoi())
     -- La victime, si elle est là, affiche aussitôt l'écran d'attente du clip annoncé.
     if not victimeAbsente then
         TriggerClientEvent('gf_killcam:pending', id, ticket, GetPlayerName(tueur) or '?')

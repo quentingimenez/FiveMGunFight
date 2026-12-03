@@ -42,14 +42,16 @@ Config.Video = {
     PartChars = 131072,             -- caractères base64 par morceau (128 Ki)
     MaxParts = 48,                  -- donc clip de 6 Mi caractères au plus
     MaxClipChars = 6 * 1024 * 1024,
-    -- Débits des transferts latents, en octets par seconde (768 Kio/s). Mesure dans un vrai
-    -- Chromium (VP8 720p à 2 Mbit/s, scène très agitée) : clip de 8 s de 3,09 Mo, soit 4,12 M
-    -- caractères en 32 morceaux (+50 % au-dessus du débit visé). À 524288 o/s, l'envoi prenait
-    -- 9,5 s, trop juste pour WaitMs = 10 s.
-    UploadBps = 786432,             -- tueur vers serveur (3e argument de TriggerLatentServerEvent)
+    -- Débits des transferts latents, en octets par seconde. UploadBps est un PLAFOND : le
+    -- serveur demande au tueur un débit calculé d'après la limite d'envoi de FXServer
+    -- (rateLimiter_latentEventFlood_rate, 600 dans server.cfg, soit 682333 o/s), sans jamais
+    -- dépasser ce plafond (debit.lua). Le tueur n'envoie jamais plus vite que le débit annoncé.
+    -- Mesure dans un vrai Chromium (VP8 720p à 2 Mbit/s, scène très agitée) : clip de 8 s de
+    -- 3,09 Mo, soit 4,12 M caractères en 32 morceaux, à environ 7,7 s à 682333 o/s.
+    UploadBps = 700000,             -- plafond, tueur vers serveur (2e argument de TriggerLatentServerEvent)
     ForwardBps = 786432,            -- serveur vers victime ou admin
-    -- Délai maximal pour recevoir tout le clip du tueur, depuis le kill : ≈ 7 s dans le cas
-    -- agité mesuré, cas typique (≈ 2 Mo) ≈ 4,5 s.
+    -- Délai maximal pour recevoir tout le clip du tueur, depuis le kill : ≈ 7,7 s dans le cas
+    -- agité mesuré, cas typique (≈ 2 Mo) ≈ 5 s à 682333 o/s.
     WaitMs = 12000,
     -- Non lu depuis la v2 : la victime n'est plus libérée à la fin du clip mais à la fin de
     -- son visionnage (MaxWatchMs). Réglage conservé, à retirer avec une PR dédiée.
