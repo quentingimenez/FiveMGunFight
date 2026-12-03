@@ -61,6 +61,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C33 | Armes trop lourdes en mémoire | haute | 🟡 | — | P1, V8 |
 | C34 | Modèles d'armes en double | moyenne | 🟡 | — | P1, V6 |
 | C35 | Contrôle de position et plafond de pause côté serveur (SEC-07, SEC-10) | haute | 🟡 | C3 | S1, S9, P5 |
+| C36 | Débit latent de gf_screen, limite partagée avec la killcam | moyenne | ⬜ | — | S8 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -884,3 +885,24 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Preuve** : `tests/lua/audit_position_test.lua` (cas honnêtes et triche),
   `tests/lua/audit_server_test.lua` et `tests/lua/attack_audit_position_test.lua` ;
   en jeu, pas encore fait : voir la PR.
+
+## C36 — Débit latent de gf_screen
+
+- **Constat** : `gf_screen/config.lua` règle `Config.UploadBps` à 1 000 000 o/s, et
+  `gf_screen/client.lua` l'envoie au serveur par `TriggerLatentServerEvent`. Cela
+  fait 500 fragments de 2047 octets par seconde réels ([`pieges-fivem.md`](pieges-fivem.md)
+  § 12). La limite par défaut de FXServer est de 150 fragments par seconde, rafale
+  175 : une image de plus de 350 à 500 Ko, selon la vitesse d'envoi, éjecterait le
+  joueur qui la capture. Avec le réglage de `server-data/server.cfg` (600, rafale
+  800, [ADR 0012](adr/0012-killcam-video-pov.md)), gf_screen passe seul. Mais la
+  limite est partagée par tous les envois latents du joueur : pendant un clip de
+  killcam (333 fragments par seconde), la somme dépasse 600 et l'éjection revient.
+- **Reste à faire** : (1) choisir le débit de gf_screen, ou un canal à part : au
+  plus 267 fragments par seconde, soit environ 547 000 o/s, pour rester sous 600
+  pendant un clip de killcam ; (2) mesurer en jeu un envoi de gf_screen qui
+  chevauche une killcam, avec le journal client et le journal serveur ; (3) relier
+  par un test la valeur de `gf_screen` à la limite de `server.cfg` et au débit de la
+  killcam.
+- **Preuve** : `tests/lua/screen_server_test.lua` vérifie `Config.UploadBps` à
+  1 000 000 o/s (`check(Config.UploadBps == UPLOAD_BPS ...)`) ; aucun test ne relie
+  cette valeur à `server.cfg`. Aucun essai en jeu.

@@ -9,6 +9,7 @@ version '1.0.0'
 shared_scripts {
     'config.lua',
     'parts.lua',
+    'debit.lua',
 }
 
 client_scripts {

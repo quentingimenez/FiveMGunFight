@@ -408,6 +408,28 @@ class ConfigurationServeur(unittest.TestCase):
                 self.assertIn(nom.lower(), reglages, "verrou absent de server.cfg")
                 self.assertEqual(attendu, reglages[nom.lower()], "verrou désactivé ou mal posé")
 
+    def test_server_cfg_pose_la_limite_des_clips_killcam(self) -> None:
+        # Killcam : le débit d'envoi du tueur suit cette limite (docs/killcam.md). FXServer ne lit
+        # ces convars qu'à la création du limiteur, au premier clip : elles sont posées hors commentaire.
+        texte = lire(RACINE / "server-data" / "server.cfg")
+        posees = {
+            nom.lower(): int(valeur)
+            for nom, valeur in re.findall(
+                r"^\s*set\s+(rateLimiter_latentEventFlood_(?:rate|burst))\s+(\d+)\s*(?:#.*)?$",
+                texte,
+                re.MULTILINE | re.IGNORECASE,
+            )
+        }
+        cle_taux = "ratelimiter_latenteventflood_rate"
+        cle_rafale = "ratelimiter_latenteventflood_burst"
+        self.assertIn(cle_taux, posees, "limite de fragments absente de server.cfg")
+        self.assertIn(cle_rafale, posees, "rafale de fragments absente de server.cfg")
+        self.assertGreater(
+            posees[cle_taux], 150,
+            "limite au défaut de FXServer : un clip de killcam n'arrive pas dans WaitMs",
+        )
+        self.assertGreaterEqual(posees[cle_rafale], posees[cle_taux], "rafale inférieure à la limite")
+
     def test_server_cfg_n_execute_aucun_commentaire(self) -> None:
         # Vu au démarrage : « No such command décision » (piège « server.cfg »).
         texte = lire(RACINE / "server-data" / "server.cfg")

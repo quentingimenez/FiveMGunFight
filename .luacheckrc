@@ -35,6 +35,9 @@ globals = {
   -- Module partagé des morceaux de clip de la killcam (gf_killcam/parts.lua) :
   -- chargé côté client et côté serveur (shared_scripts).
   "GFKillcamParts",
+  -- Débit d'envoi latent de la killcam (gf_killcam/debit.lua) : module pur, chargé
+  -- côté client et côté serveur (shared_scripts).
+  "GFKillcamDebit",
   -- Magasin mémoire des clips de la killcam (gf_killcam/store.lua) : serveur.
   "GFKillcamStore",
   -- Dégâts de chute coupés (gf_core/chute.lua).

@@ -49,6 +49,7 @@ local function client()
     })
     sb:load(RESSOURCE .. 'config.lua')
     sb:load(RESSOURCE .. 'parts.lua')
+    sb:load(RESSOURCE .. 'debit.lua')
     sb:load(RESSOURCE .. 'capture.lua')
     sb.ctx, sb.etat, sb.calques = ctx, etat, calques
     return sb

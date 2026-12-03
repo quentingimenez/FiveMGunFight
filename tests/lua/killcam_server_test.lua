@@ -20,6 +20,9 @@ local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
 local BASE_HEURE = 1700000000 * 1000
 local PREFIXE = 'GkXf'
 local PARTIE = 131072
+-- Plafond d'envoi tueur vers serveur (Config.Video.UploadBps) : le débit demandé ne le dépasse jamais.
+local PLAFOND_ENVOI = 700000
+-- Débit de relais serveur vers la victime ou l'admin (Config.Video.ForwardBps).
 local DEBIT = 786432
 -- Un morceau de PARTIE caractères attend ceil(131072 * 1000 / 786432) + 50 ms.
 local PAUSE_PARTIE = math.ceil(PARTIE * 1000 / DEBIT) + 50
@@ -36,12 +39,18 @@ local function serveur()
     local noms = {}
     for id, nom in pairs(NOMS) do noms[id] = nom end
     local admins = { [4] = true }
+    -- Convars posées par le test (nom -> chaîne) ; une convar absente rend sa valeur par défaut.
+    local convars = {}
 
     local sb = F.sandbox({
         resource = 'gf_killcam',
         globals = {
             os = { time = function() return 1700000000 end },
             GetPlayerName = function(id) return noms[id] end,
+            GetConvar = function(nom, defaut)
+                if convars[nom] == nil then return defaut end
+                return convars[nom]
+            end,
             GetPlayerIdentifiers = function()
                 IDENTIFIANTS.lus = IDENTIFIANTS.lus + 1
                 return {}
@@ -60,11 +69,13 @@ local function serveur()
     })
     sb:load(RESSOURCE .. 'config.lua')
     sb:load(RESSOURCE .. 'parts.lua')
+    sb:load(RESSOURCE .. 'debit.lua')
     sb:load(RESSOURCE .. 'store.lua')
     sb:load(RESSOURCE .. 'server.lua')
 
     sb.noms = noms
     sb.admins = admins
+    sb.convars = convars
     return sb
 end
 
@@ -174,7 +185,7 @@ do
     T.equal(C.Video.PartChars, PARTIE, 'config : morceau de 128 Ki caractères')
     T.equal(C.Video.MaxParts, 48, 'config : 48 morceaux au plus')
     T.equal(C.Video.MaxClipChars, 6 * 1024 * 1024, 'config : clip de 6 Mi caractères au plus')
-    T.equal(C.Video.UploadBps, DEBIT, 'config : envoi tueur vers serveur à 786432 o/s')
+    T.equal(C.Video.UploadBps, PLAFOND_ENVOI, 'config : plafond d envoi tueur vers serveur à 700000 o/s')
     T.equal(C.Video.ForwardBps, DEBIT, 'config : relais serveur vers victime à 786432 o/s')
     T.equal(C.Video.WaitMs, 12000, 'config : 12 s pour recevoir tout le clip')
     T.equal(C.Video.MaxWatchMs, 30000, 'config : visionnage de la victime plafonné à 30 s')
@@ -258,6 +269,42 @@ do
     sb.env.Config.ReplaySeconds = 1
     tuer(sb, 1, 2, 24, 'attack')
     T.equal(evenements(sb, 'gf_killcam:clipRequest')[1].args[2], 3000, 'durée : plancher de 3 s')
+end
+
+-- ---------------------------------------------------------------- débit demandé au tueur
+-- Le débit d'envoi suit la limite de FXServer, lue à chaque kill dans la convar
+-- rateLimiter_latentEventFlood_rate : 600 donne 682333 o/s ; 150, une convar absente
+-- ou farfelue donnent le repli 170583 o/s. Le plafond Config.Video.UploadBps n'est
+-- jamais dépassé. Le débit est transmis en 3e argument de clipRequest (ticket, durée, débit).
+local function debitDemande(valeur)
+    local sb = serveur()
+    if valeur ~= nil then sb.convars['rateLimiter_latentEventFlood_rate'] = valeur end
+    tuer(sb, 1, 2, 24, 'attack')
+    local demande = evenements(sb, 'gf_killcam:clipRequest')[1]
+    return demande and demande.args[3]
+end
+
+do
+    T.equal(debitDemande(nil), 170583, 'débit : convar absente, limite 150 par défaut, 170583 o/s')
+    T.equal(debitDemande('150'), 170583, 'débit : limite 150 donne 170583 o/s')
+    T.equal(debitDemande('600'), 682333, 'débit : limite 600 (server.cfg) donne 682333 o/s')
+    T.equal(math.type(debitDemande('600')), 'integer', 'débit : valeur entière')
+    T.equal(debitDemande('5000'), PLAFOND_ENVOI, 'débit : limite haute plafonnée à Config.Video.UploadBps')
+    for _, farfelu in ipairs({ 'abc', '', '-5', '0', 'nan' }) do
+        T.equal(debitDemande(farfelu), 170583, 'débit : convar « ' .. farfelu .. ' » donne le repli 170583')
+    end
+end
+
+-- La convar est lue à chaque kill : un changement prend effet au kill suivant.
+do
+    local sb = serveur()
+    sb.convars['rateLimiter_latentEventFlood_rate'] = '600'
+    tuer(sb, 1, 2, 24, 'attack')
+    sb.convars['rateLimiter_latentEventFlood_rate'] = '150'
+    tuer(sb, 1, 2, 24, 'attack')
+    local demandes = evenements(sb, 'gf_killcam:clipRequest')
+    T.equal(demandes[1] and demandes[1].args[3], 682333, 'débit : premier kill à la limite 600')
+    T.equal(demandes[2] and demandes[2].args[3], 170583, 'débit : second kill relit la limite 150')
 end
 
 -- ---------------------------------------------------------------- relais et clip complet
