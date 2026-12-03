@@ -151,11 +151,6 @@
     return mode.short || mode.label || mode.id || 'Mode';
   }
 
-  function playersLabel(mode) {
-    var n = Number(mode && mode.players) || 0;
-    return n + (n === 1 ? ' joueur' : ' joueurs');
-  }
-
   function cooldownMs() {
     var state = Lobby.state;
     var value = Number(state && state.modeCooldownMs);
@@ -274,7 +269,7 @@
     record.mode = mode;
     setText(record.name, mode.label || mode.id || '');
     setText(record.desc, mode.description || '');
-    setText(record.players, playersLabel(mode));
+    setText(record.players, window.GFPlaces.libelle(mode));
 
     var iconName = mode.icon || 'target';
     if (record.iconName !== iconName) {
@@ -284,10 +279,11 @@
     }
 
     var unavailable = !mode.available || !!mode.placeholder;
-    setBadge(record, !unavailable ? '' : mode.placeholder ? 'BIENTÔT' : 'INDISPONIBLE');
+    var pleine = !unavailable && window.GFPlaces.pleine(mode);
+    setBadge(record, pleine ? 'PLEINE' : !unavailable ? '' : mode.placeholder ? 'BIENTÔT' : 'INDISPONIBLE');
     record.node.setAttribute(
       'aria-label',
-      'Choisir le mode ' + (mode.label || mode.id || '') + (unavailable ? ' (indisponible)' : '')
+      'Choisir le mode ' + (mode.label || mode.id || '') + (unavailable ? ' (indisponible)' : pleine ? ' (pleine)' : '')
     );
   }
 

@@ -86,8 +86,11 @@ statistiques : uniquement des données réelles.
   par **tous** les joueurs du lobby ; pour un joueur non inscrit, l'indice est
   « File : N/20 joueurs ». L'inscription survit au lancement d'une partie :
   au retour au lobby, l'escouade est recomptée et peut relancer. Pour Redzone,
-  il lance l'escouade comme avant (et la retire d'abord de la file). Le bouton
-  est désactivé si le mode est indisponible ou pendant un lancement.
+  il lance l'escouade, qui quitte la file en entrant. Le bouton
+  est désactivé si le mode est indisponible ou pendant un lancement ;
+- la carte Redzone affiche les places (« 100/100 joueurs ») et le badge
+  **PLEINE** quand il n'y en a plus. C'est un affichage : le bouton reste
+  cliquable, le serveur accepte ou refuse.
 
 ### Modales et notifications
 
@@ -158,7 +161,8 @@ Le personnage existe : le lobby s'affiche directement, sans écran de création.
      escouade n'est pas dans la file. » ou « Escouade retirée de la file. ».
      L'état NUI est rediffusé, la NUI n'est jamais fermée pendant l'attente.
    - L'inscription ne disparaît **que** par annulation du chef, lancement d'un
-     autre mode (Redzone retire d'abord l'escouade de la file) ou disparition de
+     autre mode (l'escouade quitte la file en entrant en Redzone ; refusée faute
+     de place, elle y reste) ou disparition de
      l'escouade. Elle survit au lancement d'une partie : au retour au lobby,
      l'escouade est recomptée automatiquement et peut relancer.
    - Un thread serveur vérifie le seuil toutes les 500 ms. Le drapeau
@@ -204,8 +208,15 @@ Le personnage existe : le lobby s'affiche directement, sans écran de création.
      Au lancement, `gf_lobby` transmet la carte retenue à `gf_attack` par
      l'export `SetNextMap`, puis remet tous les votes à zéro pour le match
      suivant.
-3. **Redzone** : comportement inchangé (`minPlayers = 1`), lancement pour
-   l'escouade via `play` ; l'escouade est d'abord retirée de la file Attaque.
+3. **Redzone** : `minPlayers = 1`, lancement pour l'escouade via `play`.
+   100 joueurs au plus (`gf_redzone`, `Config.MaxPlayers`,
+   [ADR 0016](adr/0016-redzone-100-places.md)). Après les 700 ms de
+   `launching`, `exports.gf_core:CheckModePlaces` dit si toute l'escouade tient :
+   - oui : elle quitte la file Attaque et chaque membre entre ;
+   - non : **personne n'entre**, l'escouade garde sa place dans la file Attaque,
+     JOUER redevient utilisable et chaque membre lit « Redzone pleine
+     (100/100). » ou « Redzone : pas assez de places pour ton escouade (97/100,
+     il en faut 4). ».
 4. Dans les deux cas, `party.launching = true` est posé côté serveur et diffusé.
    Un échec de `SetMode` restaure `launching = false` — y compris sur toutes les
    escouades retenues quand il s'agit d'Attaque —, rediffuse l'état et affiche
@@ -248,6 +259,7 @@ server-data/resources/[gunfight]/gf_lobby/
     ├── css/customization.css
     ├── js/nui.js              # transport fetch vers les callbacks Lua
     ├── js/app.js              # état global, shell, profil, toasts, routage
+    ├── js/places.js           # places d'un mode (« 100/100 joueurs », carte pleine)
     ├── js/modes.js            # barre de modes + bouton Jouer
     ├── js/votes.js            # vote de la carte de la file (toggle, décompte NUI)
     ├── js/squad.js            # panneau escouade + invitations
@@ -354,7 +366,8 @@ Enveloppe unique : `{type = "...", data = {...}}`.
       players = 0, minPlayers = 1, available = true, placeholder = false },
     { id = "redzone", label = "Redzone", short = "REDZONE",
       description = "Chacun pour soi dans la zone.", icon = "zone",
-      players = 0, minPlayers = 1, available = true, placeholder = false },
+      players = 0, maxPlayers = 100, -- maxPlayers absent : pas de plafond
+      minPlayers = 1, available = true, placeholder = false },
     { id = "gungame", label = "Gun Game", short = "GUN GAME",
       description = "Chaque élimination change d'arme.", icon = "weapon",
       players = 0, available = false, placeholder = true },
@@ -449,7 +462,7 @@ serveur.
 | `gf_lobby:leaveParty` | — | membre, lobby |
 | `gf_lobby:kickMember` | id cible | chef, cible du groupe |
 | `gf_lobby:selectMode` | mode, `cancel?` | chef ; si `cancel`, retire l'escouade du chef de la file |
-| `gf_lobby:play` | mode | chef, mode disponible ; Attaque : inscrit l'escouade (lobby + personnage pour tous les membres) ; Redzone : tous les membres dans le lobby |
+| `gf_lobby:play` | mode | chef, mode disponible ; Attaque : inscrit l'escouade (lobby + personnage pour tous les membres) ; Redzone : tous les membres dans le lobby, une place pour chacun |
 | `gf_lobby:voteMap` | id de carte (`false` pour retirer) | joueur en lobby dont l'escouade est inscrite dans la file ; id de carte connu ; anti-spam 500 ms |
 | `gf_lobby:requestState` | — | réinscription si le joueur est en lobby |
 
@@ -468,7 +481,8 @@ serveur.
 ### 5.5 Hooks `gf_core` utilisés
 
 - serveur : `gf:modeJoined`, `gf:modeLeft`, `playerDropped`,
-  `exports.gf_core:SetMode`, `GetMode`, `GetPlayersInMode`, `IsAdmin` ;
+  `exports.gf_core:SetMode`, `GetMode`, `GetPlayersInMode` (joueurs, puis
+  nombre de places), `CheckModePlaces`, `IsAdmin` ;
 - client : `gf_core:modeChanged`, `gf_core:spawned`,
   `LocalPlayer.state.gf_mode`.
 

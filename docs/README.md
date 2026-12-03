@@ -72,6 +72,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0013-classement-touche-tab.md`](adr/0013-classement-touche-tab.md) | classement sur TAB au lieu de Z/W |
 | [`adr/0014-pass-de-combat-v1.md`](adr/0014-pass-de-combat-v1.md) | pass de combat v1 : 30 paliers saisonniers, XP de kills et de parties, piste premium à 5 000 trèfles |
 | [`adr/0015-boutique-v1-sans-paiement-reel.md`](adr/0015-boutique-v1-sans-paiement-reel.md) | boutique v1 sans paiement réel : coins crédités par commande admin, aucun Tebex, aucune conversion avec les trèfles |
+| [`adr/0016-redzone-100-places.md`](adr/0016-redzone-100-places.md) | redzone à 100 places, une seule redzone |
 
 ## Règles en une ligne
 

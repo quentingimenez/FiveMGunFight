@@ -14,6 +14,7 @@
 -- =============================================================================
 Config = {}
 
+Config.MaxPlayers = 100        -- joueurs au plus dans la redzone (ADR 0016) ; un client FiveM ne voit que 127 autres joueurs
 Config.GameDuration = 600      -- durée d'une partie en secondes (600 = 10 min)
 Config.EndDelay = 15           -- pause entre deux parties (classement final)
 Config.RespawnDelay = 3        -- secondes avant de réapparaître

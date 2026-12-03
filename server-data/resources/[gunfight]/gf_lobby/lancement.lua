@@ -157,6 +157,17 @@ local function launchQueuedSquads(picked, mode)
     end)
 end
 
+-- Message de refus si ces joueurs ne tiennent pas tous dans le mode, sinon nil.
+-- Si gf_core ne répond pas, personne n'entre : une escouade ne part pas à moitié.
+local function refusDePlaces(mode, joueurs)
+    local ok, refus = pcall(function()
+        return exports.gf_core:CheckModePlaces(mode.id, joueurs)
+    end)
+    if ok then return refus end
+    log(('places de %s non vérifiées : %s'):format(mode.id, tostring(refus)))
+    return ('%s indisponible pour le moment.'):format(mode.label)
+end
+
 local function launchParty(src, modeId)
     local player = Players[src]
     local party = findParty(src)
@@ -187,15 +198,7 @@ local function launchParty(src, modeId)
         return
     end
 
-    -- Autres modes (Redzone) : on retire d'abord l'escouade de la file.
-    if LobbyQueue.leave(Queue, party.id) then
-        for _, member in ipairs(party.members) do
-            Votes[member] = nil
-        end
-        broadcastQueueState()
-    end
-
-    -- Comportement d'escouade inchangé.
+    -- Autres modes (Redzone) : lancement direct de l'escouade.
     local members = {}
     for _, member in ipairs(party.members) do members[#members + 1] = member end
     if #members == 0 then
@@ -247,6 +250,29 @@ local function launchParty(src, modeId)
         local current = Parties[partyId]
         if not current then return end
         if not current.launching then return end
+
+        -- Escouade entière ou pas du tout : sans place pour tous les membres
+        -- encore là, personne n'entre. Aucun Wait d'ici aux SetMode.
+        local partants = {}
+        for _, member in ipairs(members) do
+            local memberPlayer = Players[member]
+            if memberPlayer and memberPlayer.inLobby and memberPlayer.partyId == partyId then
+                partants[#partants + 1] = member
+            end
+        end
+        local refus = refusDePlaces(mode, partants)
+        if refus then
+            log(('launchParty %s refusé : %s'):format(src, refus))
+            resetLaunching()
+            for _, member in ipairs(partants) do notify(member, refus, 'error') end
+            return
+        end
+
+        -- L'escouade part : elle quitte la file d'Attaque.
+        if LobbyQueue.leave(Queue, partyId) then
+            for _, member in ipairs(members) do Votes[member] = nil end
+            broadcastQueueState()
+        end
 
         local launched = 0
         for _, member in ipairs(members) do

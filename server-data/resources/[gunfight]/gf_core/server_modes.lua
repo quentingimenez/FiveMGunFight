@@ -44,6 +44,33 @@ function M.canJoin(mode)
     end)
 end
 
+-- Table `Modes` de server.lua ([src] = mode). Les places se comptent toujours
+-- dessus, sans compteur à part : une sortie, un changement de mode ou une
+-- déconnexion libère la place sans rien faire de plus.
+local occupation = {}
+function M.suivre(modes) occupation = modes end
+
+-- Message de refus si ces joueurs ne tiennent pas tous dans le mode, sinon nil.
+-- Le compte et l'entrée (setMode) se suivent sans Wait : deux joueurs ne
+-- peuvent pas prendre la même place.
+function M.refusPlaces(mode, joueurs)
+    return GfModes.refusPlaces(registre, mode, occupation, joueurs)
+end
+
+-- Refus d'un setmode admin : le plafond du mode vaut aussi pour lui (ADR 0016).
+function M.refusEntree(mode, src)
+    if not M.canJoin(mode) then return 'Le match est déjà en cours ou complet.' end
+    return M.refusPlaces(mode, { src })
+end
+
+-- Nombre de places du mode (second retour de GetPlayersInMode), nil sans plafond.
+function M.capacite(mode)
+    local def = M.def(mode)
+    return def and def.maxPlayers
+end
+
+exports('CheckModePlaces', M.refusPlaces)
+
 function M.allowDamage(mode, sender, victim)
     return GfModes.allowDamage(registre, mode, sender, victim, function(def, source, cible)
         return exports[def.resource][def.allowDamageExport](source, cible)
