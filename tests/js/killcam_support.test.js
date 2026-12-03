@@ -74,3 +74,15 @@ test('VERTEX_SHADER_DIRECT ne retourne pas la texture et differe du shader histo
     support.VERTEX_SHADER.replace('vUv = vec2(uv.x, 1.0 - uv.y)', 'vUv = vec2(uv.x, uv.y)')
   );
 });
+
+test('instantFinUs : chunk le plus recent de l anneau, -1 si l anneau est vide', () => {
+  const chunks = [{ timestampUs: 1000 }, { timestampUs: 3000 }, { timestampUs: 2000 }];
+  const anneau = { size: () => chunks.length, at: (i) => chunks[i] };
+  assert.equal(support.instantFinUs(anneau), 3000);
+  assert.equal(support.instantFinUs({ size: () => 0, at: () => null }), -1);
+});
+
+test('instantFinUs ignore les entrees absentes', () => {
+  const anneau = { size: () => 2, at: (i) => (i === 0 ? null : { timestampUs: 500 }) };
+  assert.equal(support.instantFinUs(anneau), 500);
+});

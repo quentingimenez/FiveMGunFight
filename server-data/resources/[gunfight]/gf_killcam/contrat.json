@@ -4,14 +4,13 @@
     "RemainingMs"
   ],
   "consomme": [
-    "gf_core:GetMode",
+    "gf_core:IsAdmin",
     "gf_ui:GetHudState",
     "gf_ui:PopLayer",
     "gf_ui:PushLayer"
   ],
   "emet": [],
   "ecoute": [
-    "gf:modeLeft",
     "gf:playerKilled",
     "gf_ui:hudMessage"
   ],

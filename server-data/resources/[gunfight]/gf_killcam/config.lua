@@ -1,37 +1,18 @@
 -- =============================================================================
 --  gf_killcam - CONFIGURATION partagée (client et serveur)
---  Toutes les durées sont en millisecondes sauf BufferSeconds et
---  ReplaySeconds, exprimés en secondes. OthersRadius est en mètres.
+--  Durées en millisecondes, sauf ReplaySeconds (secondes). Débits en octets par
+--  seconde. Tailles de morceaux en caractères base64.
 -- =============================================================================
 
 Config = {}
 
--- Activer ou désactiver complètement l'enregistrement et la lecture de la killcam.
+-- Active ou désactive complètement la killcam.
 Config.Enabled = true
 
--- Durée du tampon serveur conservé pour chaque joueur (en secondes).
--- Doit couvrir au moins ReplaySeconds.
-Config.BufferSeconds = 30
-
--- Durée du clip rejoué à la victime après sa mort (en secondes).
+-- Durée du clip vidéo demandé au tueur (en secondes). Bornée à 3..12 par le serveur.
 Config.ReplaySeconds = 8
 
--- Intervalle entre deux échantillons enregistrés par le client (en millisecondes).
-Config.SampleMs = 100
-
--- Intervalle entre deux envois au serveur (en millisecondes).
--- Un lot contient au plus 15 échantillons, soit 1500 ms à 100 ms par échantillon ;
--- avec 1000 ms par défaut, chaque lot tient dans la limite du contrat.
-Config.BatchMs = 1000
-
--- Nombre maximum de joueurs proches inclus dans le clip en plus du tueur et de la victime.
-Config.MaxOthers = 6
-
--- Distance maximale (en mètres) entre le tueur et un autre joueur pour l'inclure
--- dans `others`.
-Config.OthersRadius = 120.0
-
--- Modes de jeu dans lesquels l'enregistrement est actif.
+-- Modes de jeu dans lesquels la killcam est active.
 -- La clé doit correspondre à LocalPlayer.state.gf_mode côté client.
 Config.Modes = {
     attack = true,   -- Attaque : mode principal de prise de zone
@@ -39,36 +20,38 @@ Config.Modes = {
 }
 
 -- =============================================================================
---  Killcam video : la victime revoit les dernieres secondes du point de vue du
---  tueur, encodees par la page NUI du tueur. Le rejeu de donnees ci-dessus
---  reste le repli quand le clip video n'arrive pas a temps.
---  Durees en millisecondes, sauf Width/Height (pixels), Fps (images par
---  seconde), Bitrate (bits par seconde) et Bps (octets par seconde).
+--  Killcam vidéo : la victime revoit la vraie vidéo de l'écran de son tueur.
+--  Le tueur encode en continu l'anneau de ses dernières secondes ; au kill, le
+--  serveur lui demande le clip, qu'il envoie par morceaux et que le serveur
+--  relaie à la victime. Si la vidéo n'arrive pas à temps, il n'y a pas de
+--  killcam de repli : la victime réapparaît normalement.
 -- =============================================================================
 Config.Video = {
-    -- Active la capture video et la lecture du clip ; desactivee, seule la
-    -- killcam de donnees est utilisee. Coupee : l'encodage du clip chez le
-    -- tueur faisait planter son jeu au moment du kill (docs/killcam.md).
-    Enabled = false,
-    -- Resolution de capture transmise a la page NUI.
+    -- Coupée : aucun ticket, aucune capture, aucune attente de la victime.
+    Enabled = true,
+    -- Capture : résolution, images par seconde et débit visé de l'encodeur.
     Width = 854,
     Height = 480,
-    -- Encodeur : images par seconde et debit vise.
     Fps = 30,
-    Bitrate = 1000000,
-    -- Anneau conserve par la page (dernieres secondes).
+    Bitrate = 600000,               -- bit/s (≈ 600 Ko pour 8 s)
+    -- Anneau conservé par la page (dernières secondes).
     RingMs = 30000,
-    -- Intervalle entre deux demandes de l'heure du serveur (horloge incrustee).
+    -- Intervalle entre deux demandes de l'heure du serveur (horloge incrustée).
     ClockMs = 60000,
-    -- Delai laisse au tueur pour rendre son clip, puis marge ajoutee a
-    -- l'attente de reapparition de la victime.
-    WaitMs = 2500,
-    MarginMs = 2500,
-    -- Duree ou la page de lecture garde le focus apres la fin annoncee du clip :
-    -- la victime ne reapparait pas sous une page NUI encore ouverte.
+    -- Morceaux : taille maximale d'un morceau, nombre maximal, plafond du clip.
+    PartChars = 65536,              -- caractères base64 par morceau
+    MaxParts = 32,                  -- donc clip de 2 Mi caractères au plus
+    MaxClipChars = 2 * 1024 * 1024,
+    -- Débits des transferts latents, en octets par seconde.
+    UploadBps = 256000,             -- tueur vers serveur (3e argument de TriggerLatentServerEvent)
+    ForwardBps = 256000,            -- serveur vers victime ou admin
+    -- Délai maximal pour recevoir tout le clip du tueur, depuis le kill.
+    WaitMs = 7000,
+    -- Focus NUI gardé après la fin annoncée du clip : la victime ne réapparaît
+    -- pas sous une page encore ouverte.
     EndMarginMs = 3000,
-    -- Plafond total du clip en caracteres base64, et debit du transfert latent
-    -- en octets par seconde (3e argument de TriggerLatentClientEvent).
-    MaxClipChars = 4 * 1024 * 1024,
-    Bps = 2 * 1024 * 1024,
+    -- Conservation en RAM, pour les admins uniquement.
+    KeepMs = 10 * 60 * 1000,        -- dix minutes, puis effacement
+    MaxClips = 100,                 -- au-delà, le plus ancien est effacé
+    MaxStoreChars = 64 * 1024 * 1024, -- plafond mémoire total (caractères), le plus ancien part d'abord
 }

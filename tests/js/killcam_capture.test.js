@@ -354,8 +354,8 @@ test('a. 30 i/s sur 2 s a 144 Hz : 60 images, timestamps croissants et keyframes
   assert.deepEqual(indexKeyframes, [0, 30]);
 
   await capture.stop();
-  assert.equal(capture.mode(), 'webcodecs');
-  assert.equal(capture.ringSize(), 60);
+  assert.equal(capture.mode(), 'none', 'encodeur arrete apres stop');
+  assert.equal(capture.ringSize(), 60, 'anneau conserve apres stop');
 });
 
 test('b. file pleine : une echeance sautee, aucune VideoFrame, aucun rendu', async () => {
@@ -535,7 +535,7 @@ test('i. clip apres stop : anneau conserve, base64 WebM valide', async () => {
   assert.equal(tailleAvant, 60);
 
   await capture.stop();
-  assert.equal(capture.mode(), 'webcodecs');
+  assert.equal(capture.mode(), 'none', 'encodeur arrete : mode none');
   assert.equal(capture.ringSize(), tailleAvant, 'stop ne vide pas l anneau');
 
   const resultat = await capture.clip(1000);
@@ -686,4 +686,66 @@ test('requestAnimationFrame et cancelAnimationFrame sont appeles comme dans un n
   env.avancer(40);
   await capture.stop();
   assert.equal(env.annulations, 1);
+});
+
+test('o. clip pendant la capture n appelle jamais flush : il lit l anneau deja encode', async () => {
+  const env = creerEnvironnement();
+  const capture = env.creerCapture();
+  assert.equal(await capture.start(), true);
+  for (let i = 0; i < 60; i += 1) env.avancerA(i * (1000 / 30));
+
+  const encodeur = env.encodeurs[0];
+  const flushAvant = encodeur.flushCalls;
+  const resultat = await capture.clip(1000);
+  assert.equal(resultat.ok, true);
+  assert.equal(encodeur.flushCalls, flushAvant, 'clip ne flush pas l encodeur');
+  await capture.stop();
+});
+
+test('p. la fenetre se termine au dernier chunk de l anneau, pas a l horloge', async () => {
+  const env = creerEnvironnement();
+  const capture = env.creerCapture();
+  assert.equal(await capture.start(), true);
+  for (let i = 0; i < 60; i += 1) env.avancerA(i * (1000 / 30));
+  const dernierUs = Math.round(59 * (1000 / 30) * 1000);
+  await capture.stop();
+
+  /* Une minute plus tard : l horloge ne doit pas tronquer la fenetre. */
+  env.temps = 60000;
+  const vus = [];
+  const original = globalThis.GFKillcamWebm;
+  globalThis.GFKillcamWebm = {
+    buildWebm: function (chunks, options) {
+      vus.push(chunks);
+      return original.buildWebm(chunks, options);
+    }
+  };
+  let resultat;
+  try {
+    resultat = await capture.clip(8000);
+  } finally {
+    globalThis.GFKillcamWebm = original;
+  }
+
+  assert.equal(resultat.ok, true);
+  assert.equal(vus.length, 1);
+  assert.equal(vus[0].length, 60, 'toute la fenetre disponible, pas seulement 8 s avant l horloge');
+  assert.equal(vus[0][0].keyFrame, true);
+  assert.equal(vus[0][0].timestampUs, 0);
+  assert.equal(vus[0][vus[0].length - 1].timestampUs, dernierUs);
+});
+
+test('q. anneau sans keyframe : aucune fenetre decodable, clip refuse proprement', async () => {
+  const env = creerEnvironnement();
+  let anneau = null;
+  const capture = env.creerCapture({
+    createRing: function () {
+      anneau = ringApi.createRing();
+      return anneau;
+    }
+  });
+  assert.equal(await capture.start(), true);
+  anneau.push({ timestampUs: 0, keyFrame: false, data: new Uint8Array([1, 2]) });
+  await capture.stop();
+  assert.deepEqual(await capture.clip(1000), { ok: false, reason: 'anneau vide' });
 });

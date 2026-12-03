@@ -70,7 +70,12 @@ Commandes de partie :
   commande `/customveh` est retirée ;
 - `announce <texte...>` : annonce à tous les joueurs (titre **ANNONCE**,
   8 secondes). Le texte est nettoyé et doit faire entre 1 et 120 caractères ;
-  l'auteur et le texte sont journalisés côté serveur.
+  l'auteur et le texte sont journalisés côté serveur ;
+- `killcams` : bouton **KILLCAMS**, qui ouvre la liste des killcams gardées
+  10 minutes en mémoire (la vidéo de l'écran du tueur, avec HUD et heure). Le
+  panneau se ferme pour laisser voir la liste et le lecteur. C'est la commande
+  client de `gf_killcam`, sans argument ; le serveur revérifie les droits avant
+  de répondre. Voir [`killcam.md`](killcam.md).
 
 Chaque bouton exécute côté client la commande serveur existante au moyen de
 `ExecuteCommand`. La source de la commande est l'administrateur : le serveur

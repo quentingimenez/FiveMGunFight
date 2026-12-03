@@ -1,6 +1,6 @@
 # ADR 0012 — Killcam : vraie vidéo du joueur, HUD et heure compris
 
-- **Statut** : accepté pour la capture (étape 1) ; le reste est proposé
+- **Statut** : accepté le 2026-12-02 (étapes 1 à 4 ; essais à deux joueurs ouverts)
 - **Date** : 2026-12-02
 - **Décideurs** : Warden696
 - **Remplace** : [0006](0006-killcam-video.md)
@@ -53,7 +53,44 @@ retrait du rejeu de positions) auront chacune leur accord.
 - Une nouvelle information du HUD passe par `gf_ui` **et** par
   `html/hud_etat.js` et `html/hud_dessin.js`, sinon elle manque à la vidéo.
 
+## Étapes 2 à 4 (2026-12-02)
+
+Après l'étape 1, l'utilisateur a tranché le reste. Les points 1 à 3 de la
+décision restent valables. Le point 4 ne vaut plus : `Config.Video.Enabled`
+passe à `true` avec cette étape.
+
+Décisions de l'utilisateur :
+
+1. **Mémoire vive seulement** : les clips restent en RAM du serveur, jamais
+   écrits sur disque ni en base. Ils sont gardés **10 minutes pour les
+   admins**, puis effacés.
+2. **Rejeu par positions supprimé, sans repli** : `replay.lua`, `record.lua`,
+   `track.lua`, les échantillons `gf_killcam:samples`, les clones de peds et la
+   caméra scriptée disparaissent. Si la vidéo n'arrive pas, il n'y a pas de
+   killcam : la victime réapparaît normalement.
+3. **Envoi en morceaux** : le clip va du tueur au serveur, puis à la victime,
+   en morceaux de 64 Ki caractères base64, à 256 000 octets/s, relayés dès
+   réception. L'envoi d'un bloc de 1,4 Mo à 2 Mio/s avait donné
+   `latent event packet overflow` et l'éjection du joueur.
+4. **Lecteur WebCodecs sur canvas** : le WebM produit n'a pas d'index `Cues`,
+   donc la balise `<video>` ne le lit pas de façon fiable. La page le
+   démultiplexe (`demux.js`) et dessine les images décodées sur un canvas
+   (`lecteur.js`).
+5. **Accès admin** : `/killcams` et le bouton KILLCAMS du panneau F10 ouvrent la
+   liste des clips gardés ; un administrateur peut relire un clip.
+
+Conséquences :
+
+- Un clip disparaît après 10 minutes ou au redémarrage du serveur : un admin
+  qui arrive plus tard ne le voit plus.
+- Pas de killcam si la vidéo échoue : encodeur absent, clip refusé ou trop
+  lourd, envoi interrompu, ou délai `Config.Video.WaitMs` dépassé.
+- Il n'y a plus qu'une source d'images pour la killcam : le rejeu par positions
+  ne reviendra pas comme repli.
+- L'étape 5 (essais à deux joueurs) reste ouverte :
+  [chantier C25](../chantiers-techniques.md#c25--killcam-refaite-proprement).
+
 ## Références
 
-- [`docs/killcam.md`](../killcam.md),
+- [`docs/killcam.md`](../killcam.md) : fonctionnement actuel de la killcam,
   [chantier C25](../chantiers-techniques.md#c25--killcam-refaite-proprement)
