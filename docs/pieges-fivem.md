@@ -72,6 +72,11 @@ essai**.
   est le hash du natif. `journal_client.py` le traduit
   (`CREATE_RUNTIME_TEXTURE_FROM_IMAGE`) et affiche sa signature ;
   `native.py 00000000786d8bc3` aussi.
+- **`IS_ENTITY_DEAD` est un natif client** (`python scripts/native.py IsEntityDead`
+  le liste `[ENTITY, client]`) : côté serveur, ne pas compter dessus. La mort se
+  lit par `GetEntityHealth(ped) <= 0`, et cette vie est celle que le client
+  réplique, avec plusieurs secondes de retard (voir
+  [`chantiers-techniques.md`](chantiers-techniques.md) C3).
 - **`pcall` cache la vraie erreur** : afficher le message d'erreur du `pcall`,
   pas un texte générique (« image introuvable » a masqué un `invalid handle`).
 - **Un natif qui retourne BOOL rend le nombre `1` pour vrai et `false` pour

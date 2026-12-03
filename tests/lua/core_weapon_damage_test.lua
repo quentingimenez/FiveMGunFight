@@ -644,7 +644,7 @@ do
     mixte(h, { ENNEMI }, { { victime = ALLIE, raison = 'equipe' } }, 'pompe : coéquipier et ennemi', 12)
     T.equal(h.tueur(ENNEMI), TIREUR, 'pompe : l\'ennemi tué est crédité au tireur')
     T.equal(h.morts[1] and h.morts[1].arme, h.pompe, 'pompe : kill avec l\'arme du tir')
-    T.equal(h.tueur(ENNEMI), 'personne', 'pompe : un seul kill')
+    T.equal(h.tueur(ENNEMI), nil, 'pompe : une seule mort par vie')
 end
 
 -- Le client annonce une autre arme pour la mort : c'est l'arme du tir enregistrée qui compte.
@@ -759,7 +759,7 @@ do
     T.equal(h.tueur(ENNEMI), TIREUR, 'touche mortelle : la victime meurt, kill au tireur')
     T.equal(h.morts[1] and h.morts[1].victime, ENNEMI, 'touche mortelle : la victime est morte')
     T.equal(h.morts[1] and h.morts[1].arme, h.pistolet, 'touche mortelle : kill avec l\'arme du tir')
-    T.equal(h.tueur(ENNEMI), 'personne', 'touche mortelle : un seul kill')
+    T.equal(h.tueur(ENNEMI), nil, 'touche mortelle : une seule mort par vie')
 end
 
 -- ------------- 13. Repli par arme (weaponDamage absent ou nul) : table ou repli commun

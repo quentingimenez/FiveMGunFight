@@ -90,10 +90,30 @@ Config.ValidateDeathHealth = true
 
 -- La mort n'est signalée qu'UNE fois par le client (baseevents), parfois avant
 -- que la santé à 0 soit arrivée au serveur (mort écrasé par un véhicule). La
--- vérification est alors refaite toutes les delayMs, au plus tries fois. Après
--- le dernier essai, la mort est traitée sans kill crédité : sinon le joueur ne
--- réapparaîtrait jamais.
-Config.DeathConfirm = { tries = 8, delayMs = 250 }
+-- vérification est alors refaite toutes les delayMs, au plus tries fois. Si la
+-- vie reste au-dessus de 0 jusqu'au dernier essai, l'annonce est refusée : ni
+-- soin ni réapparition. Le serveur constate la mort lui-même (DeathWatch) si la
+-- vie passe à 0 plus tard.
+-- Si un tireur vient de le toucher (KillCreditWindow), l'annonce est peut-être
+-- fausse (pour effacer le kill) : le serveur attend alors de voir la vie à 0,
+-- au plus damagedWaitMs (millisecondes), et garde le kill du tireur pendant
+-- cette attente. Valeur choisie, plus longue que le retard de vie mesuré
+-- (plusieurs secondes, docs/chantiers-techniques.md C3).
+Config.DeathConfirm = { tries = 8, delayMs = 250, damagedWaitMs = 15000 }
+
+-- Le serveur regarde lui-même la vie des joueurs en partie : une mort n'a pas
+-- besoin de l'annonce du client. Durées en millisecondes.
+--   enabled        : false = seules les morts annoncées par le client comptent
+--   intervalMs     : temps entre deux passages
+--   reads          : lectures à 0 de suite, sur le même personnage, pour conclure
+--   graceMs        : aucune mort constatée pendant ce temps après une apparition
+--                    (une vie à 0 de la mort d'avant peut arriver en retard) ;
+--                    doit rester plus court que KillCreditWindow
+--   lateAnnounceMs : après une mort constatée, la première annonce du client est
+--                    celle de cette même mort si elle arrive dans ce délai
+Config.DeathWatch = {
+    enabled = true, intervalMs = 500, reads = 2, graceMs = 8000, lateAnnounceMs = 10000,
+}
 
 -- Multi-kills : délai max (secondes) entre deux kills pour enchaîner
 -- DOUBLÉ, TRIPLÉ, QUADRUPLÉ, QUINTUPLÉ... (remis à zéro si tu meurs)

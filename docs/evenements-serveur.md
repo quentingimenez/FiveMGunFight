@@ -89,7 +89,7 @@ même s'ils sont normalement émis par son script.
 | `gf_screen:frame` | joueur regardé (client `gf_screen`) | table `{ image, meta }` : `source` présent dans `Viewer`, image WebP (`data:image/webp;base64,`) ou JPEG (`data:image/jpeg;base64,`) de longueur ≤ `Config.MaxFrameChars`, `meta` validée champ par champ (types et bornes, chaînes tronquées ; méta invalide → `nil`) | débit `Config.Presets[preset].fps` + 1 par seconde et par joueur, fenêtre fixe de 1000 ms (les images invalides ne consomment pas) | non | Relais latent à 1500000 octets (`Config.ForwardBps`), transmis uniquement à l'admin qui regarde. Aucune notification, aucun stockage ; émetteur = joueur regardé. |
 | `gf_testbridge:clientPret` | `gf_testbridge/client.lua` (boucle de disponibilité) | aucun argument ; réservé au développement, le serveur imprime seulement l'`id` de l'émetteur (aucun état de jeu modifié) | aucun | non | Passerelle de test NUI : ressource jamais `ensure` dans `server.cfg`, arrêtée si `gf_dev_testbridge` ne vaut pas `"true"`. |
 | `gf_testbridge:rapport` | `gf_testbridge/client.lua` (après `gf_bridge open`, `close` ou `status`) | rapport normalisé par `GfTestbridge.ligne` (page, action, état, calques, sommet, détail) ; rapport invalide ignoré ; réservé au développement | aucun | non | Ligne de journal consommée par `scripts/verifier_nui.py` ; aucune donnée de jeu modifiée. |
-| `baseevents:onPlayerKilled` | `[cfx-default] baseevents/deathevents.lua` (client) | killerId client ignoré ; tueur dérivé de `lastDamager` (< `Config.KillCreditWindow` = 10 s, même mode), victime réellement morte si `Config.ValidateDeathHealth`, anti-doublon 1,5 s, distance max `Config.MaxKillDistance` | aucun dédié ; anti-doublon 1,5 s et refus journalisé au plus 1/min/joueur | non | Le tueur vient exclusivement de `weaponDamageEvent` côté serveur ; l'arme du client ne sert que si le serveur n'en a pas enregistré. Sans dégât serveur récent, aucun kill n'est crédité. |
+| `baseevents:onPlayerKilled` | `[cfx-default] baseevents/deathevents.lua` (client) | killerId client ignoré ; tueur dérivé de `lastDamager` (< `Config.KillCreditWindow` = 10 s, même mode), victime réellement morte si `Config.ValidateDeathHealth`, anti-doublon 1,5 s, distance max `Config.MaxKillDistance` | aucun dédié ; anti-doublon 1,5 s et refus journalisé au plus 1/min/joueur | non | Le tueur vient exclusivement de `weaponDamageEvent` côté serveur ; l'arme du client ne sert, à défaut, que si elle est connue du serveur. Sans dégât serveur récent, aucun kill n'est crédité. |
 | `baseevents:onPlayerDied` | `[cfx-default] baseevents/deathevents.lua` (client) | mêmes règles que `onPlayerKilled`, sans arme fournie | aucun dédié ; anti-doublon 1,5 s | non | Mort sans tueur identifié : `killer = nil`, sauf dégât serveur récent. |
 | `baseevents:onPlayerWasted` | `[cfx-default] baseevents/deathevents.lua` (client) | aucune (événement cfx-default, non traité par gf_core) | aucun | non | Enregistré par `baseevents/server.lua` ; aucun handler gf_core ne l'écoute. Tout client peut l'émettre, sans effet sur le jeu. |
 | `baseevents:enteringVehicle` | `[cfx-default] baseevents/vehiclechecker.lua` (client) | aucune (événement cfx-default, non traité par gf_core) | aucun | non | Enregistré par `baseevents/server.lua`. Arguments à traiter comme non fiables si une ressource les écoute un jour. |
@@ -199,25 +199,40 @@ Désormais :
    `weaponDamage` vaut 0 (exception), le repli est rendu : `degatsMeles` pour un
    fusil à pompe (Damage x plombs x `partPlombs`, borné à `degatMax`), sinon
    `degatRepli`. La cadence compte un tir, pas une victime.
-2. `handleDeath` ignore totalement le tueur fourni par le client. Il lit
-   `lastDamager[victime]`, efface l'entrée, puis crédite le tireur seulement si
+2. Le tueur fourni par le client est ignoré. Le serveur lit `lastDamager[victime]`
+   au moment de la mort (annonce ou constat) et crédite le tireur seulement si
    le dégât a moins de `Config.KillCreditWindow` secondes (10 par défaut) et si
-   le tireur est dans le même mode que la victime (`Modes[tireur] == mode`).
-3. Si le client fournit une arme, elle sert à l'affichage ; sinon l'arme
-   enregistrée par `weaponDamageEvent` est utilisée.
+   le tireur est dans le même mode que la victime (`Modes[tireur] == mode`). La
+   preuve n'est effacée qu'au traitement de la mort (`traiterMort`), jamais par
+   une annonce seule. Pendant l'attente du point 4, le premier tireur vu est gardé.
+3. L'arme affichée est celle du dégât vu par le serveur (`weaponDamageEvent`).
+   Celle du client n'est prise qu'à défaut, si son hash figure dans le catalogue
+   `Config.Weapons`, dans `Config.ShotValidation` ou parmi les morts du jeu
+   (explosion, véhicule) ; sinon l'arme est `nil`.
 4. La victime doit être réellement morte côté serveur : `GetPlayerPed(victime)`
    existe et `GetEntityHealth(ped) <= 0`. La vérification est contrôlée par
    `Config.ValidateDeathHealth` (activée par défaut). Le client ne signale la
    mort qu'une fois, parfois avant que la santé à 0 soit arrivée au serveur
    (joueur écrasé par un véhicule) : tant que la santé lue est celle d'un
    vivant, la vérification est refaite toutes les `Config.DeathConfirm.delayMs`
-   (250 ms), au plus `Config.DeathConfirm.tries` fois (8, soit 2 s). Si la
-   victime paraît encore vivante après le dernier essai, la mort est traitée
-   quand même (réapparition) mais **sans kill crédité**, avec la ligne
-   `kill refusé … : mort non confirmée` dans les logs : un joueur ne reste
-   jamais bloqué mort, et une fausse mort ne rapporte rien à personne.
+   (250 ms), au plus `Config.DeathConfirm.tries` fois (8, soit 2 s). Si un
+   tireur vient de toucher la victime (point 2), l'attente va jusqu'à
+   `Config.DeathConfirm.damagedWaitMs` (15 s) et le kill de ce tireur est gardé.
+   Si la victime paraît encore vivante à la fin de l'attente, l'annonce est
+   **refusée** : ni kill, ni soin, ni réapparition, avec la ligne
+   `annonce de mort refusé … : non-vue (vivant)` dans les logs. La preuve de
+   dégât reste en place. Un joueur dont la vie arrive en retard n'est pas perdu
+   pour autant : le point 6 constate sa mort quand la santé passe à 0.
 5. `lastDamager` est nettoyé à la déconnexion du joueur (`playerDropped`),
    y compris les entrées où il était le tireur.
+6. Le serveur lit lui-même la vie des joueurs en partie (`Config.DeathWatch` :
+   une lecture toutes les `intervalMs`, 500 ms, pour tous les modes sauf le
+   lobby, joueurs vivants et non spectateurs seulement). Deux lectures à 0 de
+   suite, sur le même personnage déjà vu vivant, hors de la grâce `graceMs`
+   (8 s) après une apparition, constatent la mort : elle est traitée comme une
+   annonce validée (même kill, même événement `gf:playerKilled`), sans attendre
+   le client. Une annonce reçue moins de `lateAnnounceMs` (10 s) après une mort
+   constatée est considérée comme la même mort.
 
 Conséquences : un kill sans dégât serveur récent n'est **jamais** crédité. Une
 mort par chute, noyade ou autre source sans `weaponDamageEvent` a donc
@@ -308,7 +323,7 @@ surface client → serveur, mais ils sont documentés pour la cohérence.
 |---|---|---|---|---|---|
 | `gf:modeJoined` | `gf_core/server.lua` (`setMode`) | interne, jamais reçu du réseau | aucun | non | Écouté par `gf_attack` et `gf_redzone` pour placer le joueur, par `gf_inventory` pour oublier le menu CUSTOM. |
 | `gf:modeLeft` | `gf_core/server.lua` (`setMode`, `playerDropped`) | interne, jamais reçu du réseau | aucun | non | Permet aux modes de nettoyer leurs équipes et scores, et à `gf_inventory` d'oublier le menu CUSTOM. |
-| `gf:playerKilled` | `gf_core/server.lua` (`handleDeath`) | tueur déjà validé ou `nil` | aucun | non | Consommé par les modes pour les scores ; l'arme peut être `nil`. |
+| `gf:playerKilled` | `gf_core/server.lua` (`handleDeath` pour une annonce, `traiterMort` pour la surveillance `Config.DeathWatch`) | tueur déjà validé ou `nil` | aucun | non | Consommé par les modes pour les scores ; l'arme peut être `nil`. |
 | `weaponDamageEvent` | FiveM (serveur) | event serveur natif, non déclenché par un client | aucun | non | Sert de source de vérité pour `lastDamager` après les annulations de dégâts. Explosions et chocs de véhicule (`Config.ShotValidation.forbidden`) sont toujours refusés entre joueurs (`arme-interdite`). Tous les motifs : « Contrôle de chaque tir ». |
 | `gf_core:degat` | `gf_core/server.lua` (`weaponDamageEvent`, tir mêlé) : serveur vers le joueur visé seulement | entier positif (montant fixé par le serveur) | aucun | non | Le client applique `ApplyDamageToPed(ped, degat, true)` seulement si le joueur est vivant, ni protégé ni spectateur. Aucun événement n'est envoyé du client au serveur. |
 | `explosionEvent` | FiveM (serveur), à chaque explosion créée par un client | toujours annulé (`CancelEvent`) : aucune arme explosive ni véhicule destructible dans le jeu | refus journalisé au plus 1/min/joueur | non | Empêche un tricheur de tuer avec une arme explosive donnée ; les véhicules de mode sont indestructibles (`gf_core/client.lua`). |

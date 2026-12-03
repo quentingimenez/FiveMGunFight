@@ -29,7 +29,8 @@ local Equipes = {}      -- [src] = identifiant d'équipe ('A'|'B') ou nil
 local Anomalies = {}
 local Spawning = {}     -- [src] = true tant qu'un spawn vient d'être envoyé (anti doublon)
 local lastDeath = {}    -- [src] = GetGameTimer() de la dernière mort (anti doublon)
-local DeathPending = {} -- [src] = true pendant que la mort attend la santé à 0 côté serveur
+local DeathPending = {} -- [src] = annonce de mort qui attend la santé à 0 côté serveur
+local Vies = {}         -- [src] = vie en cours (Validation.nouvelleVie)
 local Multi = {}        -- [src] = { count, last } pour les multi-kills
 local Vehicles = {}     -- [src] = netId du véhicule de mode (redzone)
 local lastDamager = {}  -- [victime] = { src = tireur, at, weapon } (dégât serveur autorisé)
@@ -66,6 +67,7 @@ local REGLES_TIRS = {
     toleranceMortMs = Config.ShotValidation.deadShooterGraceMs, distanceMax = Config.ShotValidation.maxDistance,
     exigerLoadout = Config.ShotValidation.requireLoadout, actions = Config.ShotValidation.actions,
 }
+local ARMES_CONNUES = Validation.armesConnues(Config, ShotValidation.joaat)
 
 -- Rate-limits par joueur (voir rate_limit.lua et config.lua)
 local rateVehicle = {}
@@ -202,6 +204,8 @@ local function spawn(src, opts)
     -- pu conserver le premier).
     Spawning[src] = true
     GfApparition.ordonner(src, opts)
+    Vies[src] = Validation.nouvelleVie(Vies[src], GetGameTimer(), opts.spectator)
+    DeathPending[src] = nil -- une annonce de la vie d'avant ne compte plus
     SetTimeout(3000, function()
         Spawning[src] = nil
         GfApparition.observer(src)
@@ -547,6 +551,7 @@ AddEventHandler('playerDropped', function()
     Spawning[src] = nil
     GfApparition.oublier(src)
     lastDeath[src] = nil
+    Vies[src] = nil
     DeathPending[src] = nil
     lastDamager[src] = nil
     for victime, entree in pairs(lastDamager) do
@@ -564,76 +569,27 @@ AddEventHandler('playerDropped', function()
 end)
 
 -- ---------------------------------------------------------------- Morts / kills
-local function mortConfirmee(victime)
-    return Validation.mortConfirmee(victime, {
-        ped = GetPlayerPed,
-        health = GetEntityHealth,
-        -- Native serveur indisponible sur certaines versions : le pcall évite
-        -- une erreur et Validation retombe alors sur la santé.
-        dead = function(ped)
-            local ok, mort = pcall(IsEntityDead, ped)
-            return ok and mort == true
-        end,
-    })
+-- IsEntityDead est une native client (scripts/native.py) : côté serveur, seule la vie compte.
+local LECTURE_VIE = { ped = GetPlayerPed, health = GetEntityHealth }
+local function mortConfirmee(victime) return Validation.mortConfirmee(victime, LECTURE_VIE) end
+
+-- Tueur et arme que le serveur peut créditer maintenant. Le tueur ne vient
+-- jamais du client : seulement du dernier dégât autorisé vu par
+-- weaponDamageEvent, récent et dans le même mode.
+local function tireurCreditable(victim, now, mode)
+    local entree = lastDamager[victim]
+    return Validation.tueurCreditable(entree, now, Config.KillCreditWindow * 1000,
+        entree ~= nil and Modes[entree.src] == mode, victim)
 end
 
-local function handleDeath(victim, weapon, essai, entree)
+-- Mort retenue, annoncée ou constatée par le serveur : une seule fois par vie.
+-- C'est ici, et seulement ici, que la preuve de dégât est consommée.
+local function traiterMort(victim, mode, killer, armeDegat, armeClient, constatee)
     local now = GetGameTimer()
-    if not essai then
-        -- Nouveau signalement : ignoré si une mort vient d'être traitée ou si
-        -- la précédente est encore en cours de confirmation.
-        if lastDeath[victim] and now - lastDeath[victim] < 1500 then return end
-        if DeathPending[victim] then return end
-        essai = 1
-        -- La preuve de dégât est consommée dès qu'une mort est signalée : elle ne
-        -- doit jamais servir deux fois, même si la validation suivante échoue.
-        -- Elle suit les nouvelles tentatives de confirmation ci-dessous.
-        entree = lastDamager[victim]
-        lastDamager[victim] = nil
-    end
-    DeathPending[victim] = nil
-
-    local mode = Modes[victim]
-    if not mode then return end
-
-    -- La victime doit être réellement morte côté serveur (configurable pour
-    -- les serveurs où GetEntityHealth ne reflète pas la mort au bon moment).
-    -- La santé peut arriver au serveur après le signalement : on réessaie.
-    if Config.ValidateDeathHealth then
-        local morte, raison = mortConfirmee(victim)
-        if not morte then
-            if raison == 'vivant' and essai < Config.DeathConfirm.tries then
-                DeathPending[victim] = true
-                SetTimeout(Config.DeathConfirm.delayMs, function()
-                    if DeathPending[victim] then handleDeath(victim, weapon, essai + 1, entree) end
-                end)
-                return
-            end
-            if raison ~= 'vivant' then
-                journaliserRefus(victim, 'mort', raison)
-                return
-            end
-            -- Toujours « vivant » après tous les essais : la mort est traitée
-            -- quand même (sinon le joueur ne réapparaît jamais), mais sans
-            -- créditer de kill, puisque le serveur ne l'a pas vue.
-            journaliserRefus(victim, 'kill', 'mort non confirmée, aucun kill crédité')
-            entree = nil
-        end
-    end
-
-    lastDeath[victim] = now
+    lastDeath[victim], lastDamager[victim] = now, nil
     ShotValidation.marquerMort(etatTirs, victim, now) -- ses tirs seront refusés jusqu'à l'apparition
-
-    -- Le tueur ne vient jamais du client : seulement du dernier dégât autorisé
-    -- vu par weaponDamageEvent, récent et dans le même mode.
-    local memeMode = entree ~= nil and entree.src ~= nil and Modes[entree.src] == mode
-    local killer, armeDegat = nil, nil
-    if entree then
-        killer, armeDegat = Validation.tueurCreditable(
-            entree, now, Config.KillCreditWindow * 1000, memeMode, victim
-        )
-    end
-    weapon = armeDegat or weapon -- arme du tir enregistrée d'abord ; celle du client sinon
+    Vies[victim] = Validation.cloreVie(Vies[victim], now, constatee and Config.DeathWatch.lateAnnounceMs)
+    local weapon = Validation.armeDuKill(armeDegat, armeClient, ARMES_CONNUES)
 
     -- Validation supplémentaire du tueur (sécurité en profondeur)
     if killer then
@@ -684,6 +640,50 @@ local function handleDeath(victim, weapon, essai, entree)
         TriggerClientEvent('gf_ui:killfeed', p, entry)
     end
 end
+
+-- Mort annoncée par le client. Avec ValidateDeathHealth, seule une vie à 0 vue par
+-- le serveur la confirme : l'annonce attend alors, sans rien effacer (Validation.suiteAnnonce).
+local function handleDeath(victim, armeClient, attente)
+    local now, mode = GetGameTimer(), Modes[victim]
+    if not attente then
+        if Validation.annonceEnDouble(Vies[victim], now) then return end
+        if lastDeath[victim] and now - lastDeath[victim] < 1500 then return end
+        if DeathPending[victim] then return end
+        attente = { debut = now, essai = 0, mode = mode }
+    end
+    DeathPending[victim] = nil
+    if not mode or mode ~= attente.mode then return end
+
+    -- Le premier tireur vu est gardé pendant toute l'attente.
+    if not attente.tueur then attente.tueur, attente.arme = tireurCreditable(victim, now, mode) end
+    if Config.ValidateDeathHealth then
+        local morte, raison = mortConfirmee(victim)
+        attente.essai = attente.essai + 1
+        local suite = Validation.suiteAnnonce(attente, morte, raison, now, Config.DeathConfirm)
+        if suite == 'attendre' then
+            DeathPending[victim] = attente
+            SetTimeout(Config.DeathConfirm.delayMs, function()
+                if DeathPending[victim] == attente then handleDeath(victim, armeClient, attente) end
+            end)
+            return
+        end
+        if suite ~= 'mort' then journaliserRefus(victim, 'annonce de mort', suite .. ' (' .. raison .. ')') return end
+    end
+    traiterMort(victim, mode, attente.tueur, attente.arme, armeClient, false)
+end
+
+-- Morts que le client n'annonce pas : le serveur lit la vie des joueurs en partie.
+CreateThread(function()
+    while Config.DeathWatch.enabled do
+        Wait(Config.DeathWatch.intervalMs)
+        local erreurs = Validation.surveillerMorts(Modes, Vies, DeathPending, mortConfirmee, GetGameTimer(),
+            Config.DeathWatch, function(src, mode, now)
+                local killer, arme = tireurCreditable(src, now, mode)
+                traiterMort(src, mode, killer, arme, nil, true)
+            end)
+        for _, erreur in ipairs(erreurs) do print('[gf_core] mort constatée : ' .. erreur) end
+    end
+end)
 
 -- Ces événements sont envoyés par la ressource "baseevents" (côté client).
 -- Le tueur fourni par le client est ignoré : il vient de weaponDamageEvent.
