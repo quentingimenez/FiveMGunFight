@@ -48,6 +48,7 @@ globals = {
   "GFLobbyAppearance",
   "GFLobbyAppearanceSchema",
   "GFLobbyBackdrop",
+  "GFLobbyScene",
   -- Profil Cfx.re du lobby (gf_lobby/cfx.lua) : photo, pseudo, inscription.
   "GFLobbyCfx",
   -- Modules de chargement de gf_lobby server (découpage de server.lua).
