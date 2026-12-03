@@ -62,7 +62,7 @@ des contrats (C17) :
 | un événement du bus `gf:*` | la ressource désignée dans le registre ; les autres émetteurs y sont listés un par un | l'écoutent |
 | un state bag, une clé de `GlobalState` | la ressource qui l'écrit | le lisent ; un client ne fait jamais foi (S3) |
 | une table SQL | la ressource qui la crée dans `gf_db/migrations/` | passent par ses exports |
-| un fichier de données (`maps.json`, `characters.json`, `custom.json`, photos) | la ressource qui le contient | passent par ses exports |
+| un fichier de données (`maps.json`, `custom.json`, photos) | la ressource qui le contient | passent par ses exports |
 | un calque NUI | gf_ui (pile des calques) | demandent un calque, ne cachent jamais la page d'une autre ressource |
 
 ## Forme d'une ressource

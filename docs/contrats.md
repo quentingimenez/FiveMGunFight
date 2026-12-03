@@ -379,6 +379,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:CountPlayersInMode
   - gf_core:GetMode
   - gf_core:SetMode
+  - gf_db:Pret
   - gf_thumbs:Get
 - Événements émis
   - gf_inventory:customVehicle
@@ -415,6 +416,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_mode
 - Dépendances dures
   - gf_core
+  - gf_db
+  - oxmysql
 - Dépendances optionnelles
   - gf_admin
   - gf_attack

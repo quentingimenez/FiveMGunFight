@@ -564,7 +564,7 @@ conservé séparément pour que les maps créées en jeu survivent aux mises à 
 
 Les volumes de production s'appellent **`gunfight-prod-txdata`** (comptes txAdmin),
 **`gunfight-prod-dbdata`** (base MariaDB), **`gunfight-prod-maps`** (`maps.json`),
-**`gunfight-prod-characters`** (personnages), **`gunfight-prod-thumbs`** (photos des menus,
+**`gunfight-prod-characters`** (ancien fichier des personnages, importé en base), **`gunfight-prod-thumbs`** (photos des menus,
 `/thumbs`) et **`gunfight-prod-vehicles`** (véhicule de base et customs). Ils
 sont distincts de ceux du développement (`gunfight_txdata`, `gunfight_dbdata`) : lancer
 le mauvais fichier Compose ne peut donc pas écrire dans l'autre environnement.
@@ -626,7 +626,7 @@ bash scripts/sauvegarder.sh
 
 Le script crée `backups/<horodatage>/` avec trois archives : `base.sql.gz` (dump
 MariaDB), `txdata.tar.gz` (volume txAdmin) et `maps.tar.gz` (données `gf_maps`),
-plus `jeu.tar.gz` (personnages, photos des menus, véhicules) et un `manifeste.sha256`. Il utilise la surcouche prod et exige `IMAGE_REF`.
+plus `jeu.tar.gz` (ancien fichier des personnages, photos des menus, véhicules) et un `manifeste.sha256`. Il utilise la surcouche prod et exige `IMAGE_REF`.
 
 Options facultatives :
 
@@ -671,7 +671,7 @@ La procédure complète, y compris la bascule réelle en production, est dans
 | Impossible de se connecter | vérifie dans les journaux qu'il n'y a pas d'erreur rouge ; essaie `connect 127.0.0.1` |
 | Le port 30120 est déjà utilisé | un autre serveur FiveM tourne sur la machine : arrête-le |
 | Le mode ne démarre pas | il faut 20 joueurs dans la recherche du lobby ou `/startround` en admin |
-| L'interface du lobby ne s'affiche pas | tape `/lobbyui` ; vérifie que `gf_lobby` est démarrée et que `data/characters.json` est accessible |
+| L'interface du lobby ne s'affiche pas | tape `/lobbyui` ; vérifie que `gf_lobby` est démarrée (elle attend `oxmysql` et `gf_db`) |
 | Le personnage n'apparaît pas / est invisible | attends la fin du fondu de connexion ; vérifie que `gf_core` et `gf_lobby` sont démarrées dans cet ordre |
 | Je veux recommencer la création de personnage | un admin lance `/resetchar [id]` ; le joueur retourne à l'écran de création |
 | `fxserver` reste `unhealthy` | normal en mode moniteur tant que txAdmin n'est pas configuré : termine l'assistant du panneau, le healthcheck passe ensuite au vert |
@@ -712,7 +712,8 @@ et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par 
 puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
 et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md),
 puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md)
-et [ADR 0016 — redzone à 100 places](docs/adr/0016-redzone-100-places.md).
+et [ADR 0016 — redzone à 100 places](docs/adr/0016-redzone-100-places.md),
+puis [ADR 0017 — personnages en base](docs/adr/0017-personnages-en-base.md).
 
 État réel à ne pas surinterpréter :
 

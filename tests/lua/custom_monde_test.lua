@@ -4,6 +4,7 @@
 -- met le handler en pause : le joueur peut changer de mode pendant l'attente.
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
+local B = require('lobby_base')
 local F = require('fivem')
 
 local BASE = 'server-data/resources/[gunfight]/'
@@ -27,7 +28,7 @@ local function scriptsInventaire()
 end
 
 local SCRIPTS_LOBBY = {
-    'config.lua', 'queue.lua', 'diffusion.lua', 'etat.lua', 'fichier.lua', 'escouade.lua', 'lancement.lua', 'server.lua',
+    'config.lua', 'queue.lua', 'diffusion.lua', 'etat.lua', 'character_store.lua', 'characters.lua', 'fichier.lua', 'escouade.lua', 'lancement.lua', 'server.lua',
 }
 
 local function nouveauServeur()
@@ -123,11 +124,12 @@ local function nouveauServeur()
     inventaire.env.GlobalState.gf_vehicle_base = 'gt'
     for _, chemin in ipairs(scriptsInventaire()) do inventaire:load(chemin) end
 
-    lobby = F.sandbox({ resource = 'gf_lobby', globals = communs, exports = {
+    lobby = F.sandbox({ resource = 'gf_lobby', globals = communs, overrides = { MySQL = B.MySQL, json = B.json }, exports = {
         gf_core = core,
+        gf_db = B.gf_db,
         gf_attack = { CanJoin = function() return true end, GetMapChoices = function() return {} end },
     } })
-    for _, fichier in ipairs(SCRIPTS_LOBBY) do lobby:load(BASE .. 'gf_lobby/' .. fichier) end
+    for _, fichier in ipairs(SCRIPTS_LOBBY) do B.charger(lobby, BASE .. 'gf_lobby/' .. fichier) end
 
     S.inventaire, S.lobby = inventaire, lobby
     S.base = lobby.env.Config.BucketBase

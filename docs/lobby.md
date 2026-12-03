@@ -108,8 +108,9 @@ statistiques : uniquement des données réelles.
 
 1. `gf_core` connecte le joueur, le place en mode `lobby` (bucket 0), déclenche
    `gf:modeJoined(src, 'lobby')`.
-2. `gf_lobby` charge la fiche du personnage depuis `data/characters.json`
-   (clé : identifiant `license:…`).
+2. `gf_lobby` lit la ligne du joueur en base (§ 9, clé : identifiant
+   `license:…`). Tant que la réponse n'est pas là, le joueur n'entre pas dans
+   le lobby : le créateur ne s'ouvre donc jamais à tort.
 3. Aucun personnage : le serveur envoie l'état avec `me.character = nil`.
 4. Le client bascule la caméra en gros plan, applique un aperçu par défaut,
    ouvre la NUI sur l'écran de création.
@@ -117,7 +118,7 @@ statistiques : uniquement des données réelles.
    ressemblance, teint), sa coupe, sa tenue, ses accessoires et ses tatouages,
    avec une remise à zéro et un mode aléatoire. Chaque changement envoie
    `previewCharacter`.
-6. `createCharacter` : validation serveur, sauvegarde JSON, envoi d'un état avec
+6. `createCharacter` : validation serveur, écriture de sa ligne en base, envoi d'un état avec
    le personnage.
 7. Le client applique le personnage, recadre la caméra sur l'escouade et affiche
    le lobby. Le joueur est chef de son escouade solo.
@@ -251,13 +252,15 @@ server-data/resources/[gunfight]/gf_lobby/
 ├── queue.lua                  # module pur de la file par escouade (LobbyQueue)
 ├── diffusion.lua              # module pur : quand diffuser (LobbyDiffusion)
 ├── etat.lua                   # joueurs, escouades, état complet
+├── character_store.lua        # module pur : règles des personnages en base
+├── characters.lua             # serveur : relie ce module à oxmysql et aux joueurs
 ├── fichier.lua                # file, votes, diffusion du petit message
 ├── escouade.lua               # escouades et invitations
 ├── lancement.lua              # seuil et lancement
-├── server.lua                 # événements NUI, persistance, autorité
+├── server.lua                 # événements NUI, autorité
 ├── data/
 │   ├── .gitkeep
-│   └── characters.json        # généré à l'exécution, jamais versionné
+│   └── characters.json        # ancien fichier : lu pour l'import, jamais écrit
 └── html/
     ├── index.html
     ├── css/base.css
@@ -277,12 +280,13 @@ server-data/resources/[gunfight]/gf_lobby/
     └── data/tattoos.json      # catalogue vanilla compact (généré par script)
 ```
 
-`queue.lua`, `scene.lua` et `diffusion.lua` sont des modules purs, testés hors jeu par
-`tests/lua/lobby_queue_test.lua`, `tests/lua/lobby_scene_test.lua` et
-`tests/lua/lobby_diffusion_test.lua`.
+`queue.lua`, `scene.lua`, `diffusion.lua` et `character_store.lua` sont des modules purs,
+testés hors jeu par `tests/lua/lobby_queue_test.lua`, `tests/lua/lobby_scene_test.lua`,
+`tests/lua/lobby_diffusion_test.lua` et `tests/lua/character_store_test.lua`.
 
-Ordre de démarrage : `gf_ui`, `gf_core`, `gf_lobby`, `gf_maps`, `gf_attack`,
-`gf_redzone`. `gf_lobby` dépend de `gf_core` (manifeste + `server.cfg`).
+Ordre de démarrage : `oxmysql`, `gf_db`, `gf_ui`, `gf_core`, `gf_lobby`,
+`gf_maps`, `gf_attack`, `gf_redzone`. `gf_lobby` dépend de `oxmysql`, `gf_db`
+et `gf_core` (manifeste + `server.cfg`).
 
 La NUI est une page unique, sans dépendance externe ni police distante. Toutes
 les données serveur sont insérées avec `textContent` ou `Lobby.el`, jamais par
@@ -853,7 +857,62 @@ le joueur prisonnier :
 
 ## 9. Persistance
 
-`data/characters.json` :
+Un personnage = une ligne de la table `gf_characters` (migration `0013`,
+[ADR 0017](adr/0017-personnages-en-base.md)) :
+
+| Colonne | Contenu |
+|---|---|
+| `identifier` | clé : premier identifiant `license:`, sinon `fivem:`, `discord:`, `steam:`, en minuscules, 64 caractères au plus |
+| `character_data` | le personnage en JSON (16 384 octets au plus), ou `NULL` après `/resetchar` |
+| `revision` | 0 = venu de l'ancien fichier, 1 et plus = écrit en jeu ; une ligne n'est jamais remplacée par une révision plus petite ou égale |
+
+Règles (`character_store.lua`) :
+
+- la ligne est lue quand le joueur arrive ; ni état ni personnage ne sont
+  envoyés à sa NUI avant la réponse (sinon le créateur s'ouvrirait à tort) ;
+- rien n'est écrit pour un joueur dont la ligne n'a pas été lue ;
+- création, retouche et `/resetchar` n'écrivent que sa ligne, sans bloquer le
+  serveur. **Le personnage n'apparaît et la réponse n'arrive qu'après la
+  confirmation de la base.** Une seule écriture à la fois par joueur : une
+  demande arrivant pendant une autre reçoit « Patiente » ;
+- sans réponse en 5 s ou en erreur, la demande est annoncée « non enregistrée »
+  et n'est pas rejouée. La base peut tout de même l'avoir reçue : une version plus
+  ancienne n'écrase jamais une plus récente ;
+- joueur sans identifiant stable : personnage de session, jamais enregistré.
+
+**Base en panne** (pas de réponse en 5 s, erreur, ou `gf_db` pas prêt) :
+
+- le joueur entre avec un personnage **provisoire** (`Config.Character.temporary`)
+  et un message ; création et retouche sont refusées ;
+- rien n'est enregistré, donc rien n'est écrasé ;
+- la lecture est retentée toutes les 5 s : le vrai personnage revient seul.
+- `/resetchar` sur un joueur dont la ligne n'a pas encore été lue est refusé
+  (message à l'admin) : il ne peut pas effacer une ligne qu'il ne voit pas.
+
+**Ligne illisible** : personnage provisoire, une ligne de journal, la donnée
+n'est pas touchée. Un admin peut faire `/resetchar [id]` : c'est la seule façon de
+la remplacer.
+
+**Import de l'ancien fichier** (`data/characters.json`) :
+
+- fait une fois, au premier démarrage : le fichier est lu, écrit en base par
+  lots de 100, et chaque lot est relu pour vérification ;
+- une coupure au milieu fait tout reprendre ; une ligne écrite en jeu n'est
+  jamais touchée ;
+- pendant l'import, un joueur pas encore importé est lu dans le fichier ;
+- une fois fini, `gf_character_imports` le note et le fichier n'est plus lu.
+  Journal : « import des personnages terminé : … » ;
+- le fichier n'est jamais modifié ni supprimé : c'est le secours ;
+- fichier absent : rien à faire, rien n'est noté.
+- fichier **illisible** (JSON cassé, par exemple tronqué) : erreur au journal,
+  rien n'est noté, et les joueurs **sans ligne** entrent avec un personnage
+  provisoire sans pouvoir créer le leur (un personnage se trouve peut-être dans
+  le fichier). Les joueurs qui ont une ligne en base jouent normalement. Réparer
+  ou restaurer le fichier, puis redémarrer `gf_lobby`.
+- fichier lisible sans aucun personnage valable : rien n'est noté, aucun
+  joueur n'est bloqué (ces entrées étaient déjà inutilisables).
+
+Le JSON d'un personnage, ici dans l'ancien fichier :
 
 ```json
 {
@@ -888,11 +947,6 @@ le joueur prisonnier :
 des nombres ou des chaînes ; le schéma accepte les deux. `thirdMix` est toujours
 zéro et conservé pour la forme GTA.
 
-- clé : premier identifiant `license:`, sinon `license2:`, sinon `fivem:` ;
-- chargement au démarrage, sauvegarde après création et à l'arrêt de la
-  ressource ;
-- fichier absent/corrompu : journal d'erreur, démarrage avec un fichier vide
-  (les joueurs repassent par la création) ;
 - `data/characters.json` est ignoré par Git ;
 - commande admin `/resetchar [id]` pour retester la création d'un joueur.
 
@@ -982,6 +1036,11 @@ Statique (CI) :
   réponses immédiates, escouades ;
 - `tests/lua/lobby_file_client_test.lua` et `tests/js/lobby_file.test.js` : le
   petit message met à jour le client et la page sans refaire la scène ;
+- `tests/lua/character_store_test.lua` : règles des personnages en base (clé,
+  taille, révision, import, pannes, suites d'événements au hasard) ;
+  `tests/lua/lobby_characters_test.lua` : les vrais fichiers serveur avec une
+  fausse base qui tombe en panne ; `tests/test_personnages.py` : ordre de
+  démarrage, manifeste, migration et volumes ;
 - `node --check` sur les scripts JS de la NUI ;
 - tests `tests/test_depot.py` : `gf_lobby` dans la liste des ressources, chaque
   fichier du manifeste existe, ressource citée dans `server.cfg` et `README`,
@@ -993,7 +1052,9 @@ Statique (CI) :
 Manuel en jeu :
 
 1. premier personnage (homme puis femme), aperçu, validation ;
-2. reconnection : le personnage revient, pas de création ;
+2. reconnection : le personnage revient, pas de création ; puis la même chose
+   avec MariaDB arrêtée : personnage provisoire et message, retour du vrai
+   personnage quand la base est relancée ;
 3. onglet Personnage : modification du visage, de la tenue, d'un tatouage,
    enregistrement, retour au lobby, puis reconnection ;
 4. invitation, acceptation, refus, expiration, escouade pleine ;

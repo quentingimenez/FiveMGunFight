@@ -94,6 +94,9 @@ end
 local function joinLobby(src)
     local player = ensurePlayer(src)
     if not player then return end
+    -- Personnage pas encore lu en base : un état sans personnage ouvrirait le
+    -- créateur à tort. characters.lua rappelle joinLobby à la fin de la lecture.
+    if not player.characterReady then return end
 
     player.inLobby = true
     if not findParty(src) then

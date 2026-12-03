@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Sauvegarde de la production : base MariaDB, données txAdmin, maps et
-#  données de jeu (personnages, photos des menus, véhicules).
+#  Sauvegarde de la production : base MariaDB (personnages compris), données
+#  txAdmin, maps et données de jeu (ancien fichier des personnages, photos des
+#  menus, véhicules).
 #
 #  Usage : bash scripts/sauvegarder.sh [dossier_de_destination]
 #          (défaut : backups/, ignoré par Git)
@@ -115,7 +116,7 @@ echo " - maps de l'éditeur"
 docker compose "${compose[@]}" exec -T fxserver \
   tar -czf - -C "/opt/fivem/server-data/resources/[gunfight]/gf_maps/data" . > "$destination/maps.tar.gz"
 
-echo " - données de jeu (personnages, photos, véhicules)"
+echo " - données de jeu (ancien fichier des personnages, photos, véhicules)"
 docker compose "${compose[@]}" exec -T fxserver   tar -czf - -C "/opt/fivem/server-data/resources/[gunfight]"   gf_lobby/data gf_thumbs/thumbs gf_vehicles/custom > "$destination/jeu.tar.gz"
 
 for fichier in base.sql.gz txdata.tar.gz maps.tar.gz jeu.tar.gz; do

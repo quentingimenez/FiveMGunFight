@@ -12,17 +12,15 @@ local RESOURCE = Etat.RESOURCE
 local ADMIN_ACE = Etat.ADMIN_ACE
 local Players = Etat.Players
 local Invites = Etat.Invites
-local Store = Etat.Store
 local Votes = Etat.Votes
 local Queue = Etat.Queue
 local notify = Etat.notify
 local ensurePlayer = Etat.ensurePlayer
 local findParty = Etat.findParty
 local displayNameOf = Etat.displayNameOf
-local findIdentifier = Etat.findIdentifier
 local normalizeCharacter = Etat.normalizeCharacter
-local loadCharacters = Etat.loadCharacters
-local saveCharacters = Etat.saveCharacters
+local saveCharacter = Etat.saveCharacter
+local resetCharacter = Etat.resetCharacter
 local sendState = Etat.sendState
 local broadcastParty = Etat.broadcastParty
 local joinLobby = Escouade.joinLobby
@@ -44,10 +42,29 @@ local launchParty = Lancement.launchParty
 --  Événements NUI → serveur
 -- ---------------------------------------------------------------------------
 
+-- Personnage provisoire (base indisponible) : ni création ni retouche, elles
+-- écraseraient le vrai personnage.
+local TEMPORARY_ERROR = 'Ton personnage n’est pas encore chargé. Réessaie dans un instant.'
+-- Réponse seulement après la confirmation de la base : sans elle, rien n'est affiché.
+local SAVE_ERROR = 'Enregistrement impossible : la base ne répond pas. Réessaie dans un instant.'
+local BUSY_ERROR = 'Patiente : une modification est déjà en cours d’enregistrement.'
+local INVALID_ERROR = 'Personnage invalide : genre, seed ou carnation.'
+
+-- Demande refusée tout de suite (characters.lua) : le message dit pourquoi.
+local function refusal(reason, invalidText)
+    if reason == 'not_ready' then return TEMPORARY_ERROR end
+    if reason == 'too_large' or reason == 'encode' or reason == 'unreadable' then return invalidText end
+    return SAVE_ERROR
+end
+
 RegisterNetEvent('gf_lobby:createCharacter', function(payload)
     local src = source
     local player = ensurePlayer(src)
     if not player or not player.inLobby then return end
+    if player.temporary then
+        TriggerClientEvent('gf_lobby:createResult', src, { ok = false, error = TEMPORARY_ERROR })
+        return
+    end
     if player.character then
         TriggerClientEvent('gf_lobby:createResult', src, { ok = false, error = 'Tu as déjà un personnage.' })
         return
@@ -64,25 +81,39 @@ RegisterNetEvent('gf_lobby:createCharacter', function(payload)
     if type(payload) == 'table' then payload.name = Etat.nomPersonnage(src) end
     local character = normalizeCharacter(payload)
     if not character then
-        TriggerClientEvent('gf_lobby:createResult', src, {
-            ok = false,
-            error = 'Personnage invalide : genre, seed ou carnation.',
-        })
+        TriggerClientEvent('gf_lobby:createResult', src, { ok = false, error = INVALID_ERROR })
+        return
+    end
+    if player.saving then
+        TriggerClientEvent('gf_lobby:createResult', src, { ok = false, error = BUSY_ERROR })
         return
     end
 
-    player.character = character
-    if player.persistent then
-        Store[player.identifier] = character
-        saveCharacters()
-    end
+    -- Le personnage n'apparaît qu'une fois la base d'accord.
+    player.saving = true
+    local accepted, reason = saveCharacter(player, character, function(ok)
+        player.saving = false
+        if Players[src] ~= player then return end
+        if not ok then
+            TriggerClientEvent('gf_lobby:createResult', src, { ok = false, error = SAVE_ERROR })
+            return
+        end
+        player.character = character
 
-    TriggerClientEvent('gf_lobby:createResult', src, { ok = true })
-    notify(src, 'Personnage créé. Bienvenue dans le lobby.', 'success')
-    -- L'escouade d'abord : l'état immédiat du joueur annule alors son envoi groupé.
-    if player.partyId then broadcastParty(player.partyId) end
-    sendState(src)
-    broadcastQueueState()
+        TriggerClientEvent('gf_lobby:createResult', src, { ok = true })
+        notify(src, 'Personnage créé. Bienvenue dans le lobby.', 'success')
+        -- L'escouade d'abord : l'état immédiat du joueur annule alors son envoi groupé.
+        if player.partyId then broadcastParty(player.partyId) end
+        sendState(src)
+        broadcastQueueState()
+    end)
+    if not accepted then
+        player.saving = false
+        TriggerClientEvent('gf_lobby:createResult', src, {
+            ok = false,
+            error = refusal(reason, INVALID_ERROR),
+        })
+    end
 end)
 
 -- Mise à jour de l'apparence depuis l'éditeur (onglet Personnage). Le nom, le
@@ -91,6 +122,10 @@ RegisterNetEvent('gf_lobby:updateAppearance', function(payload)
     local src = source
     local player = ensurePlayer(src)
     if not player or not player.character or not player.inLobby then return end
+    if player.temporary then
+        TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = false, error = TEMPORARY_ERROR })
+        return
+    end
 
     local now = GetGameTimer()
     if now - player.lastAppearance < 1000 then
@@ -130,18 +165,36 @@ RegisterNetEvent('gf_lobby:updateAppearance', function(payload)
         skin
     )
 
-    player.character.appearance = appearance
-    player.character.skin = skin
-    player.character.gender = gender
-    if player.persistent then
-        Store[player.identifier] = player.character
-        saveCharacters()
+    local edited = {}
+    for key, value in pairs(player.character) do edited[key] = value end
+    edited.appearance, edited.skin, edited.gender = appearance, skin, gender
+    if player.saving then
+        TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = false, error = BUSY_ERROR })
+        return
     end
 
-    TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = true })
-    notify(src, 'Apparence enregistrée.', 'success')
-    if player.partyId then broadcastParty(player.partyId) end
-    sendState(src)
+    player.saving = true
+    local accepted, reason = saveCharacter(player, edited, function(ok)
+        player.saving = false
+        if Players[src] ~= player then return end
+        if not ok then
+            TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = false, error = SAVE_ERROR })
+            return
+        end
+        player.character = edited
+
+        TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = true })
+        notify(src, 'Apparence enregistrée.', 'success')
+        if player.partyId then broadcastParty(player.partyId) end
+        sendState(src)
+    end)
+    if not accepted then
+        player.saving = false
+        TriggerClientEvent('gf_lobby:appearanceResult', src, {
+            ok = false,
+            error = refusal(reason, 'Apparence invalide.'),
+        })
+    end
 end)
 
 RegisterNetEvent('gf_lobby:requestState', function()
@@ -403,7 +456,7 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= RESOURCE then return end
-    saveCharacters()
+    Etat.flushCharacters()
     for _, src in ipairs(GetPlayers()) do
         local target = tonumber(src)
         if target then
@@ -437,32 +490,45 @@ RegisterCommand('resetchar', function(src, args)
         return
     end
 
-    local player = Players[target]
-    if player and player.identifier then
-        Store[player.identifier] = nil
-        player.character = nil
-        saveCharacters()
+    local player = ensurePlayer(target)
+    local function tellAdmin(text)
+        if src == 0 then print(text) else notify(src, text, 'error') end
+    end
+    if player.saving then
+        tellAdmin(('Personnage du joueur %d : enregistrement en cours, réessaie.'):format(target))
+        return
+    end
+
+    player.saving = true
+    local accepted = resetCharacter(player, function(ok)
+        player.saving = false
+        if Players[target] ~= player then return end
+        if not ok then
+            tellAdmin(('Réinitialisation du joueur %d non enregistrée : la base ne répond pas.')
+                :format(target))
+            return
+        end
+        player.character, player.temporary = nil, false
         if player.inLobby then
             if player.partyId then broadcastParty(player.partyId) end
             sendState(target)
             broadcastQueueState()
         end
         notify(target, 'Ton personnage a été réinitialisé.', 'info')
-    else
-        local identifier = findIdentifier(target)
-        Store[identifier] = nil
-        saveCharacters()
-    end
 
-    if src ~= 0 then notify(src, 'Personnage réinitialisé.', 'success') end
+        if src ~= 0 then notify(src, 'Personnage réinitialisé.', 'success') end
 
-    if GetResourceState('gf_admin') == 'started' then
-        pcall(function() exports.gf_admin:LogAction(src, 'resetchar', target, 'personnage') end)
+        if GetResourceState('gf_admin') == 'started' then
+            pcall(function() exports.gf_admin:LogAction(src, 'resetchar', target, 'personnage') end)
+        end
+    end)
+    if not accepted then
+        player.saving = false
+        tellAdmin(('Personnage du joueur %d pas encore chargé : réessaie.'):format(target))
     end
 end, false)
 
 CreateThread(function()
-    loadCharacters()
     Wait(500)
 
     for _, rawId in ipairs(GetPlayers()) do

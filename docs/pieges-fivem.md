@@ -316,3 +316,20 @@ par `gf_thumbs` et dans le code public de FiveM (`citizenfx/fivem`, commit
   « … donc les mods ; décision » : `No such command décision.` Sans danger ici,
   mais un commentaire qui contient « ; quit » arrêterait le serveur. Gardé par
   `test_server_cfg_n_execute_aucun_commentaire`.
+
+## 11. oxmysql
+
+- **Base qui tombe en cours de jeu : la fonction de retour n'est jamais
+  appelée.** `getConnection` échoue hors du `try` d'oxmysql (lu dans
+  `oxmysql/dist/build.js`) ; un `.await` attend alors sans fin. Toute requête
+  dont dépend un joueur a donc sa propre limite de temps (modèle :
+  `Store:ask` dans `gf_lobby/character_store.lua`).
+- **Une erreur SQL ne rappelle pas non plus**, sauf avec
+  `mysql_option 'return_callback_errors'` dans le manifeste : l'erreur arrive
+  alors en second argument.
+- **Le texte d'une erreur contient les paramètres**, donc des identifiants de
+  joueurs : n'en journaliser que la dernière ligne.
+- **Une requête abandonnée peut s'exécuter plus tard.** Une écriture annoncée
+  « non enregistrée » après sa limite peut passer quand même : elle porte donc un
+  numéro de révision, et une version plus ancienne n'écrase jamais une plus
+  récente (`gf_lobby/character_store.lua`, ADR 0017).

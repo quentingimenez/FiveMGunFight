@@ -10,6 +10,7 @@
 
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
+local B = require('lobby_base')
 local F = require('fivem')
 
 local RESOURCE = 'server-data/resources/[gunfight]/gf_lobby/'
@@ -126,8 +127,9 @@ local function nouveauServeur(intervalle)
 
     options = {
         resource = 'gf_lobby',
-        exports = { gf_core = core, gf_attack = attack },
+        exports = { gf_core = core, gf_attack = attack, gf_db = B.gf_db },
         globals = {
+            MySQL = B.MySQL,
             print = function() end,
             GetConvar = function(_, defaut) return defaut end,
             GetResourceState = function(nom)
@@ -142,7 +144,7 @@ local function nouveauServeur(intervalle)
             SetPlayerRoutingBucket = function() end,
             PerformHttpRequest = function() end,
             RegisterCommand = function(nom, fn) s.commandes = s.commandes or {} s.commandes[nom] = fn end,
-            json = { encode = function() return '{}' end, decode = function() return nil end },
+            json = B.json,
         },
     }
     local sb = F.sandbox(options)
@@ -158,7 +160,9 @@ local function nouveauServeur(intervalle)
     sb:load(RESOURCE .. 'config.lua')
     if intervalle then env.Config.QueueBroadcastMs = intervalle end
     sb:load(RESOURCE .. 'appearance_schema.lua')
-    for _, nom in ipairs(scriptsServeur()) do sb:load(RESOURCE .. nom) end
+    for _, nom in ipairs(scriptsServeur()) do
+        if nom:sub(1, 1) ~= '@' then B.charger(sb, RESOURCE .. nom) end
+    end
     local Etat = env.GfLobbyEtat
     s.Etat = Etat
     s.config = env.Config

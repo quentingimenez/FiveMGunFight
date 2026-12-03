@@ -10,6 +10,7 @@
 -- =============================================================================
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
+local B = require('lobby_base')
 local F = require('fivem')
 
 local BASE = 'server-data/resources/[gunfight]/'
@@ -157,7 +158,8 @@ local function nouveauServeur()
             TriggerEvent = diffuser,
             print = function(texte) s.journal[#s.journal + 1] = tostring(texte) end,
             os = setmetatable({ time = function() return horloge end }, { __index = os }),
-            json = { encode = function() return '{}' end, decode = rien },
+            json = B.json,
+            MySQL = B.MySQL,
             vector2 = vecteur, vector3 = vecteur,
             GetResourceState = function(nom)
                 if s.arretees[nom] then return 'stopped' end
@@ -192,12 +194,13 @@ local function nouveauServeur()
         s.core:load(BASE .. 'gf_core/' .. f .. '.lua')
     end
 
-    s.lobby = bac('gf_lobby', { gf_core = exportsCore, gf_attack = {
+    s.lobby = bac('gf_lobby', { gf_core = exportsCore, gf_db = B.gf_db, gf_attack = {
         CanJoin = function() return s.attaqueOuverte end,
         GetMapChoices = function() return { { id = 'a', name = 'Alpha' } } end,
     } })
-    for _, f in ipairs({ 'config', 'queue', 'diffusion', 'etat', 'fichier', 'escouade', 'lancement', 'server' }) do
-        s.lobby:load(BASE .. 'gf_lobby/' .. f .. '.lua')
+    for _, f in ipairs({ 'config', 'queue', 'diffusion', 'etat', 'character_store', 'characters', 'fichier',
+        'escouade', 'lancement', 'server' }) do
+        B.charger(s.lobby, BASE .. 'gf_lobby/' .. f .. '.lua')
     end
 
     s.redzone = bac('gf_redzone', { gf_core = exportsCore })
