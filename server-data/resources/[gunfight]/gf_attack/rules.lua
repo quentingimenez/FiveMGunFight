@@ -8,7 +8,8 @@
 --    - le hasard vient de aleatoire(n), qui rend un entier entre 1 et n.
 --
 --  Les durées de `config` sont DÉJÀ en millisecondes :
---    SelectTimeMs, PlacementTimeMs, RoundTimeMs, EndDelayMs, MatchEndDelayMs.
+--    SelectTimeMs, PlacementTimeMs, RoundTimeMs, MaxPauseMs (chrono.lua),
+--    EndDelayMs, MatchEndDelayMs.
 --
 --  Chaque fonction publique renvoie une liste ORDONNÉE d'effets. Le serveur
 --  (server.lua) est le seul à interpréter ces effets (appels natives, timers,
@@ -262,9 +263,7 @@ local verifierVictoire
 
 local function demarrerLive(etat, liste, maintenantMs)
     etat.phase = 'live'
-    etat.echeance = maintenantMs + etat.config.RoundTimeMs
-    etat.chronoMisAJourA = maintenantMs
-    etat.chronoEnPause = false
+    AttackChrono.demarrer(etat, maintenantMs)
 
     for _, src in ipairs(listeJoueurs(etat)) do
         if etat.vivants[src] then
@@ -424,6 +423,7 @@ function AttackRules.nouveau(config, aleatoire)
         echeance = 0,          -- millisecondes, 0 si aucune
         chronoEnPause = false,
         chronoMisAJourA = 0,   -- millisecondes du dernier tic pendant 'live'
+        pauseCumuleeMs = 0,    -- pause déjà accordée dans la manche
         solo = false,
         matchOver = false,
         matchADeux = false,
@@ -443,9 +443,7 @@ function AttackRules.reinitialiser(etat)
     etat.score = { A = 0, B = 0 }
     etat.attaquants = 'A'
     etat.manche = 0
-    etat.echeance = 0
-    etat.chronoEnPause = false
-    etat.chronoMisAJourA = 0
+    AttackChrono.arreter(etat)
     etat.solo = false
     etat.matchOver = false
     etat.matchADeux = false
@@ -616,12 +614,7 @@ function AttackRules.tic(etat, maintenantMs, attaquantDansZone)
     elseif phase == 'place' then
         if maintenantMs >= etat.echeance then demarrerLive(etat, liste, maintenantMs) end
     elseif phase == 'live' then
-        etat.chronoEnPause = attaquantDansZone and true or false
-        if etat.chronoEnPause then
-            etat.echeance = etat.echeance + (maintenantMs - etat.chronoMisAJourA)
-        end
-        etat.chronoMisAJourA = maintenantMs
-        if maintenantMs >= etat.echeance then
+        if AttackChrono.avancer(etat, maintenantMs, attaquantDansZone) then
             if etat.solo and AttackRules.compter(etat, etat.attaquants) > 0 then
                 terminerManche(etat, liste, etat.attaquants, 'Temps écoulé : manche de test terminée', maintenantMs)
             else
@@ -657,11 +650,9 @@ function AttackRules.finMatch(etat)
     etat.matchADeux = false
     etat.forfait = false
     etat.attaquants = 'A'
-    etat.echeance = 0
+    AttackChrono.arreter(etat)
     etat.phase = 'waiting'
     etat.solo = false
-    etat.chronoEnPause = false
-    etat.chronoMisAJourA = 0
     etat.echangeDeCamp = false
 
     for _, src in ipairs(joueurs) do

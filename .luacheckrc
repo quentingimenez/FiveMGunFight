@@ -24,7 +24,9 @@ globals = {
   "Config",
   -- Modules chargés par fxmanifest.lua et exposés volontairement en globales
   -- (pas de `return` : FiveM les partage entre fichiers de la ressource).
+  "AttackChrono",
   "AttackRules",
+  "AuditPosition",
   "AuditVie",
   "Base64",
   "GFAdminCommands",

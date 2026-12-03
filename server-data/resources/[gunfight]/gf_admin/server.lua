@@ -322,6 +322,7 @@ RegisterCommand('goto', function(src, args)
     end
 
     local coords = GetEntityCoords(GetPlayerPed(cible))
+    TriggerEvent('gf:teleported', src) -- gf_audit : déplacement voulu
     TriggerClientEvent('gf_admin:teleport', src, {
         x = coords.x + 1.5, y = coords.y, z = coords.z,
     })
@@ -365,6 +366,7 @@ RegisterCommand('bring', function(src, args)
     end
 
     local coords = GetEntityCoords(GetPlayerPed(src))
+    TriggerEvent('gf:teleported', cible) -- gf_audit : déplacement voulu
     TriggerClientEvent('gf_admin:teleport', cible, {
         x = coords.x + 1.5, y = coords.y, z = coords.z,
     })
@@ -478,6 +480,7 @@ local function stop(admin, message, silencieux)
         SetPlayerRoutingBucket(admin, etat.bucket)
     end
     Spectating[admin] = nil
+    TriggerEvent('gf:spectating', admin, false) -- gf_audit
     TriggerClientEvent('gf_admin:spectateStop', admin)
     if not silencieux and GetPlayerName(admin) ~= nil then
         reply(admin, message or 'Vue arrêtée.')
@@ -533,6 +536,7 @@ RegisterCommand('spectate', function(src, args)
     end
     local coords = GetEntityCoords(GetPlayerPed(cible))
     Spectating[src] = { target = cible, bucket = bucket }
+    TriggerEvent('gf:spectating', src, true) -- gf_audit : le ped suit la cible
     TriggerClientEvent('gf_admin:spectateStart', src, {
         target = cible, name = nom, x = coords.x, y = coords.y, z = coords.z,
     })

@@ -23,6 +23,7 @@ local CONFIG_MANCHES = {
     SelectTimeMs = Config.SelectTime * 1000,
     PlacementTimeMs = Config.PlacementTime * 1000,
     RoundTimeMs = Config.RoundTime * 1000,
+    MaxPauseMs = Config.MaxPauseEnabled and (Config.MaxPauseTime or 0) * 1000 or 0,
     EndDelayMs = Config.EndDelay * 1000,
     MatchEndDelayMs = Config.MatchEndDelay * 1000,
 }
@@ -105,22 +106,12 @@ local function zone() return currentMap end
 
 -- Même contour que celui utilisé par le client pour les limites de la zone.
 local function attackerInZone()
-    local points = zone().points
     for src, team in pairs(etat.equipes) do
         if team == etat.attaquants and etat.vivants[src] then
             local ped = GetPlayerPed(src)
             if ped ~= 0 then
                 local pos = GetEntityCoords(ped)
-                local inside, j = false, #points
-                for i = 1, #points do
-                    local a, b = points[i], points[j]
-                    if (a.y > pos.y) ~= (b.y > pos.y)
-                        and pos.x < (b.x - a.x) * (pos.y - a.y) / (b.y - a.y) + a.x then
-                        inside = not inside
-                    end
-                    j = i
-                end
-                if inside then return true end
+                if AttackChrono.dansContour(zone().points, pos.x, pos.y) then return true end
             end
         end
     end
@@ -210,6 +201,7 @@ local function toSpectator(src)
     local c = zone().center
     -- keepVehicle : la voiture du joueur mort reste dans la manche
     core:Spawn(src, { x = c.x, y = c.y, z = c.z + 45.0, heading = 0.0, spectator = true, keepVehicle = true })
+    TriggerEvent('gf:spectating', src, true) -- après l'apparition, qui remet le joueur en jeu pour gf_audit
     TriggerClientEvent('gf_attack:spectate', src, true)
 end
 

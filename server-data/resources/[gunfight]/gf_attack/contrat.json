@@ -22,6 +22,7 @@
     "gf:modeKill",
     "gf:phase",
     "gf:roundEnded",
+    "gf:spectating",
     "gf_ui:announce",
     "gf_ui:hud",
     "gf_ui:items",

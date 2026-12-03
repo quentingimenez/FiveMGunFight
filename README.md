@@ -185,7 +185,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 >
 > Les joueurs inscrits dans la file votent pour la carte du prochain match : la plus votée est jouée, une égalité se départage au hasard et, sans vote, la rotation actuelle s’applique.
 
-Le combat commence avec 3 minutes au chrono. Il se met en pause tant qu’au moins un attaquant vivant se trouve dans la zone et reprend lorsque le dernier en sort. À zéro, la défense gagne la manche.
+Le combat commence avec 3 minutes au chrono. Il se met en pause tant qu’au moins un attaquant vivant se trouve dans la zone et reprend lorsque le dernier en sort. À zéro, la défense gagne la manche. Sans réglage, la pause n’a pas de limite. Le réglage `Config.MaxPauseEnabled` de `gf_attack` (désactivé par défaut) limite la pause totale à `Config.MaxPauseTime` secondes par manche : au-delà, le chrono repart.
 
 > **Tester seul** : tape `/startround` en tant qu'admin, avec une file de lobby vide pour rester seul. Comme l'autre équipe est vide,
 > la manche se termine au chrono et le point revient à ton équipe (mode test). En attaque, sors de la zone pour laisser le chrono défiler.
@@ -306,7 +306,7 @@ server-data/
     gf_stats    statistiques persistantes (MariaDB via oxmysql)
     gf_pass     pass de combat : XP de kills et de parties, 30 paliers saisonniers, piste premium (ADR 0014)
     gf_journal  journal brut des matchs (table gf_match_events : morts, tueurs, résultats)
-    gf_audit    audit passif de la vie et des soins (anomalies journalisées, sans sanction)
+    gf_audit    audit passif de la vie, des soins et des déplacements (anomalies journalisées, sans sanction)
     gf_thumbs   photos des menus prises en jeu (armes, véhicules)
     gf_menu     menu pause NUI (Échap) : profil, règlement, Discord, quitter
     gf_admin    panneau d'administration (F10 ou menu Échap > ADMIN) : joueurs, parties, outils
