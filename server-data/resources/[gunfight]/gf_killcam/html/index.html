@@ -17,7 +17,13 @@
       <span id="detail" class="detail hidden"></span>
     </div>
 
-    <div class="commandes">
+    <!-- Attente de la victime (message « pending ») : calque noir, sans commandes. -->
+    <div id="attente" class="attente hidden" role="status">
+      <p class="attente-texte">Chargement de la killcam…</p>
+      <div class="attente-barre" aria-hidden="true"><span></span></div>
+    </div>
+
+    <div id="commandes" class="commandes">
       <div id="progression" class="progression" role="slider" aria-label="Position"
         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="remplissage" class="remplissage"></div>

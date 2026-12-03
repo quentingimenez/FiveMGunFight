@@ -90,6 +90,73 @@ Conséquences :
 - L'étape 5 (essais à deux joueurs) reste ouverte :
   [chantier C25](../chantiers-techniques.md#c25--killcam-refaite-proprement).
 
+## Qualité 720p et visionnage (2026-12-03)
+
+Décisions de l'utilisateur, qui amendent les étapes précédentes :
+
+1. **Qualité 720p à 2 Mbit/s**, au-delà du plafond de 480p : la capture passe
+   de 854×480 à 1280×720, à 2 Mbit/s (`Config.Video.Width`, `Height`,
+   `Bitrate`). Avant cette décision, la configuration était à 854×480 et
+   600 kbit/s.
+2. **Visionnage jusqu'à 30 s** : la victime peut regarder son clip 30 secondes
+   au plus (`Config.Video.MaxWatchMs`).
+3. **La réapparition attend le visionnage** : tant que la victime regarde, sa
+   réapparition attend. Elle a lieu dès la fermeture de la lecture (fin du
+   clip, Échap, Passer, erreur ou plafond).
+
+Ces décisions remplacent les chiffres d'envoi des étapes 1 à 4 (854×480 à
+1 Mbit/s, puis 600 kbit/s ; morceaux de 64 Ki caractères à 256 000 octets/s).
+Les autres points des étapes précédentes restent valables : pas de repli,
+mémoire vive seulement, lecteur WebCodecs, accès admin.
+
+Mise en œuvre :
+
+- **Clip** : 8 s à 2 Mbit/s, soit environ 2 Mo, ou environ 2,7 millions de
+  caractères en base64. Il voyage en 21 morceaux de 128 Ki caractères
+  (`PartChars`), à 786 432 octets/s (768 Kio/s) dans les deux sens (`UploadBps`,
+  `ForwardBps`) : environ 4,5 s, dans un délai de `WaitMs` de 12 s. Plafond : 48
+  morceaux, soit 6 Mi caractères (`MaxParts`, `MaxClipChars`).
+  Mesure dans un vrai Chromium, VP8 720p à 2 Mbit/s, scène très agitée : un clip de
+  8 s fait 3,09 Mo, soit 4,12 millions de caractères en 32 morceaux, 50 % au-dessus
+  du débit visé. À 524 288 o/s, l'envoi prenait 9,5 s, trop juste pour `WaitMs` de
+  10 s ; le cas agité part en environ 7 s à 786 432 o/s, dans les 12 s. Pour
+  comparaison, `gf_screen` envoie à 1 000 000 o/s en montée et relaie à
+  1 500 000 o/s (`Config.UploadBps`, `Config.ForwardBps` de `gf_screen`).
+- **Écran d'attente** : dès la mort, la victime reçoit `gf_killcam:pending`. Il
+  se ferme à la lecture, à l'abandon (`gf_killcam:videoAbort`), à la
+  réapparition réelle (pas un passage en spectateur), ou au plus tard `WaitMs`
+  + 3 s.
+- **Réapparition** : une réapparition réelle (`gf_core:spawned` sans
+  `spectator`) ferme l'écran d'attente et une lecture victime encore ouverte
+  (page fermée, focus rendu, `viewing(id, false)`). Un passage en spectateur
+  (attaque) ne ferme rien. La réapparition forcée par `gf_redzone`, environ 33 s
+  après la mort, borne donc la lecture : la victime ne rejoue jamais sous la
+  killcam. La killcam ne gèle pas le corps : c'est `gf_redzone` qui le fait, avant
+  de le masquer.
+- **Visionnage** : `gf_killcam:viewing(id, true)` toutes les secondes pendant la
+  lecture, `false` à la fermeture. Chaque `true` repousse la réapparition de
+  2,5 s, sans dépasser 30 s après le premier ; un `true` par 400 ms au plus, les
+  autres sont ignorés. Le `false` n'est pas limité.
+- **Mémoire** : `MaxStoreChars` passe de 64 Mi à 160 Mi caractères.
+
+Conséquences :
+
+- Le coût d'encodage à 720p et 2 Mbit/s n'est pas mesuré : la mesure Chromium
+  ci-dessus donne la taille des clips, pas la charge en jeu. Les chiffres de
+  l'étape 1 (854×480 à 1 Mbit/s : 507 → 495 images/s, puis 486 avec envoi
+  continu) ne le couvrent pas. L'essai reste à faire à un client, puis à deux
+  joueurs ([chantier C25](../chantiers-techniques.md#c25--killcam-refaite-proprement),
+  étape 5).
+- Le HUD et l'heure sont écrits pour 854×480 et mis à l'échelle par `h / 480` :
+  à 1280×720, le facteur vaut 1,5. La mise en page reste proportionnelle ; le
+  rendu reste à vérifier en jeu.
+- Le trafic par kill passe d'environ 0,6 Mo à environ 2 Mo (3,09 Mo dans le cas
+  agité mesuré), par sens, et le
+  serveur peut garder jusqu'à 160 Mi caractères en mémoire.
+- Une victime qui regarde encore à 33 s (borne de `gf_redzone` : 30 s après
+  `RespawnDelay`) réapparaît de force, et sa lecture se ferme avec elle : elle ne
+  rejoue jamais sous la killcam. Le cas normal se ferme à la fin du clip.
+
 ## Références
 
 - [`docs/killcam.md`](../killcam.md) : fonctionnement actuel de la killcam,

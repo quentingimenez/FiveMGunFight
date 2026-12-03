@@ -3,19 +3,25 @@
 La killcam fait revoir à la victime les dernières secondes **de l'écran de son
 tueur** : une vraie vidéo, avec le HUD redessiné et l'heure du serveur
 incrustés dans l'image. Elle remplace le rejeu par positions, supprimé
-(ADR [0012](adr/0012-killcam-video-pov.md), étapes 1 à 4 livrées). Les essais à
-deux joueurs restent à faire
-([chantier C25](chantiers-techniques.md#c25--killcam-refaite-proprement), étape 5).
+(ADR [0012](adr/0012-killcam-video-pov.md), étapes 1 à 4 livrées, puis qualité
+720p et visionnage décidés le 2026-12-03). Les essais à deux joueurs restent à
+faire ([chantier C25](chantiers-techniques.md#c25--killcam-refaite-proprement),
+étape 5).
 
 En bref :
 
 - chaque joueur des modes listés dans `Config.Modes` garde en continu, en
   mémoire, les 30 dernières secondes de son écran (un anneau), encodées en VP8,
-  854×480, 30 images/s, 600 kbit/s ;
+  1280×720, 30 images/s, 2 Mbit/s ;
 - au kill, le tueur n'encode rien : il lit dans son anneau les 8 dernières
-  secondes et les envoie au serveur, par morceaux de 64 Ki caractères ;
-- le serveur relaie chaque morceau à la victime dès qu'il le reçoit, et garde
-  le clip 10 minutes en mémoire pour les administrateurs ;
+  secondes et les envoie au serveur, par morceaux de 128 Ki caractères ;
+- le serveur annonce le clip à la victime dès le kill (écran d'attente), relaie
+  chaque morceau dès qu'il le reçoit, et garde le clip 10 minutes en mémoire
+  pour les administrateurs ;
+- la victime regarde le clip jusqu'à 30 secondes au plus ; sa réapparition
+  attend la fin de ce visionnage, sauf réapparition forcée par `gf_redzone`
+  (la lecture se ferme alors). Son corps est gelé par `gf_redzone` au moment où
+  il devient invisible ;
 - **pas de repli** : sans vidéo, il n'y a pas de killcam, et la victime
   réapparaît normalement.
 
@@ -41,23 +47,25 @@ changement de mode. Deux règles en découlent :
 
 Chaque image suit ce chemin, sans relire les pixels du jeu :
 
-1. `cadence.js` décide si une image est due : échéances fixes à 30 i/s, sans
-   dérive, quel que soit le nombre d'images/s du jeu ;
+1. `cadence.js` décide si une image est due : échéances fixes au rythme de
+   `Config.Video.Fps` (30 i/s), sans dérive, quel que soit le nombre d'images/s
+   du jeu ;
 2. `capture.js` rend l'image du jeu (`THREE.CfxTexture`) dans un canvas WebGL
-   854×480 jamais affiché, puis la copie dans un canvas 2D ;
+   1280×720 jamais affiché, puis la copie dans un canvas 2D ;
 3. `incrustation.js` ajoute le HUD (`hud_etat.js`, `hud_dessin.js`) et l'heure
    (`timecode.js`) ; les textes passent par `nettoyage.js` ;
-4. `VideoEncoder` (WebCodecs) encode en VP8 à 600 kbit/s, une image clé par
+4. `VideoEncoder` (WebCodecs) encode en VP8 à 2 Mbit/s, une image clé par
    seconde. Au-delà de 8 images en attente, l'image est sautée : on perd une
    image de vidéo plutôt que de ralentir le jeu.
 
-`ring.js` tient l'anneau de `Config.Video.RingMs` (30 s). Sans WebCodecs, il
-n'y a pas de vidéo, donc pas de killcam.
+`ring.js` tient l'anneau de `Config.Video.RingMs` (30 s). Le Lua envoie ces
+réglages à la page par le message `init`, au chargement et à chaque
+`killcamReady`. Sans WebCodecs, il n'y a pas de vidéo, donc pas de killcam.
 
-Le clip demandé dure `Config.ReplaySeconds` (8 s). Il se termine à la
-**dernière image de l'anneau**, c'est-à-dire à la mort du tueur, et non au
-moment où le serveur le demande. `webm.js` l'assemble en un WebM d'un seul
-segment, sans index `Cues`, puis le rend en base64.
+Le clip demandé dure `Config.ReplaySeconds` (8 s, borné à 3..12 par le
+serveur). Il se termine à la **dernière image de l'anneau** au moment où la
+page reçoit la demande, donc juste après le kill. `webm.js` l'assemble en un
+WebM d'un seul segment, sans index `Cues`, puis le rend en base64.
 
 ### HUD dans l'image
 
@@ -92,13 +100,16 @@ n'est pas la victime, le serveur :
 
 1. crée un **ticket** (identifiant de 48 caractères au plus) et demande le clip
    au tueur par `gf_killcam:clipRequest` ;
-2. réserve à la victime `Config.Video.WaitMs` (7 s) pour recevoir le clip
+2. annonce le clip à la victime, si elle est connectée, par
+   `gf_killcam:pending` (ticket et nom du tueur) : elle voit aussitôt l'écran
+   d'attente (section 3) ;
+3. réserve à la victime `Config.Video.WaitMs` (12 s) pour recevoir le clip
    entier, depuis le kill : sa réapparition est repoussée d'autant
    (`RemainingMs`).
 
 Le tueur répond par sa page NUI, avec un segment base64 ou un refus. Si le clip
-est là et tient en 32 morceaux au plus, le client le découpe en morceaux de
-`Config.Video.PartChars` (64 Ki caractères) et les envoie **un par un** :
+est là et tient en 48 morceaux au plus, le client le découpe en morceaux de
+`Config.Video.PartChars` (128 Ki caractères) et les envoie **un par un** :
 
 ```
 TriggerLatentServerEvent('gf_killcam:clipPart', UploadBps, ticket, index, total, morceau)
@@ -107,14 +118,19 @@ TriggerLatentServerEvent('gf_killcam:clipPart', UploadBps, ticket, index, total,
 Entre deux morceaux, le client attend la durée de transfert du précédent, plus
 50 ms de marge. Sinon, il envoie `gf_killcam:clipFailed`.
 
+Pour un clip de 8 s (environ 2 Mo, soit environ 2,7 millions de caractères en
+base64), cela fait 21 morceaux, et environ 4,5 s d'envoi à 786 432 o/s (768 Kio/s).
+Le cas le plus lourd mesuré, une scène très agitée encodée en VP8 720p à 2 Mbit/s,
+fait 3,09 Mo : 4,12 millions de caractères en 32 morceaux, soit environ 7 s d'envoi.
+
 Le serveur contrôle chaque morceau avant de le garder :
 
 - l'émetteur est le tueur du ticket ; `index` et `total` sont des entiers, et
-  `total` reste le même pour tout le ticket (1 à 32) ;
+  `total` reste le même pour tout le ticket (1 à 48) ;
 - le morceau est une chaîne base64 non vide (alphabet base64 seulement), de
-  64 Ki caractères au plus ;
+  128 Ki caractères au plus ;
 - le premier morceau commence par `GkXf` (en-tête EBML du WebM) ;
-- un index déjà reçu est ignoré ; le total cumulé ne dépasse pas 2 Mi caractères.
+- un index déjà reçu est ignoré ; le total cumulé ne dépasse pas 6 Mi caractères.
 
 Tout refus abandonne le ticket. Chaque morceau valide est relayé **aussitôt**
 à la victime par `gf_killcam:videoPart`, à `Config.Video.ForwardBps`. Le
@@ -123,16 +139,17 @@ tueur et de la victime, arme, mode, heure du kill (epoch en millisecondes, UTC,
 heure du serveur).
 
 Quand le dernier morceau est reçu, le clip est rangé en mémoire (section 4) et
-la réapparition de la victime est repoussée de la durée de transfert du dernier
-morceau à `ForwardBps`, plus la durée du clip, plus `EndMarginMs` (3 s), plus
-200 ms de garde. La victime garde ainsi le focus pendant la lecture.
+la victime peut le regarder : sa réapparition est repoussée de la durée de
+transfert du dernier morceau à `ForwardBps`, plus **5 s** pour que la lecture
+démarre. Le visionnage (section 3) garde ensuite la réapparition ouverte.
 
 Le ticket est **abandonné** si le tueur envoie `clipFailed`, si un morceau est
 refusé, si le clip n'est pas complet dans `WaitMs`, ou si le tueur se
 déconnecte pendant l'envoi. L'abandon supprime le ticket, efface l'attente de la
 victime (elle réapparaît normalement) et lui envoie `gf_killcam:videoAbort` si
-elle est connectée. Si c'est la victime qui se déconnecte, le ticket va jusqu'au
-bout : le clip reste gardé pour les admins, mais plus rien n'est relayé.
+elle est connectée : son écran d'attente se ferme. Si c'est la victime qui se
+déconnecte, le ticket va jusqu'au bout : le clip reste gardé pour les admins,
+mais plus rien n'est relayé.
 
 Pourquoi des morceaux : un bloc de 1,4 Mo envoyé à 2 Mio/s par événement latent
 a donné `latent event packet overflow` et l'éjection du joueur, au kill. Chaque
@@ -144,15 +161,38 @@ Le client rassemble les morceaux par identifiant de clip, dans n'importe quel
 ordre. Un seul clip est en cours à la fois : un nouvel identifiant remplace
 l'ancien, et un clip incomplet après 15 s est jeté.
 
+### Écran d'attente
+
+Dès la mort, la victime voit un **écran d'attente** (message `pending`, qui
+porte aussi le nom du tueur) : le transfert du clip prend environ 4,5 s (7 s dans le cas agité mesuré), et un
+calque noir « Chargement de la killcam… » recouvre la scène pendant ce temps.
+Le Lua n'ouvre ni **focus NUI** ni **calque `gf_ui`** pour cet écran : le joueur
+est mort, il n'a pas besoin de curseur.
+
+L'écran se ferme (`close`) dans trois cas :
+
+- `gf_killcam:videoAbort` arrive pour ce ticket ;
+- la victime réapparaît pour de bon (`gf_core:spawned` sans `spectator`) ; un
+  passage en spectateur, en attaque, ne ferme rien ;
+- au plus tard `Config.Video.WaitMs` + 3 s (15 s) après l'annonce, si aucun clip
+  n'est arrivé.
+
+Quand le clip est complet, la lecture (`play`) remplace l'écran d'attente : il
+n'y a pas de message `close` à ce moment. Une annonce reçue pendant une lecture
+ou une liste admin est ignorée.
+
+### Lecture
+
 Quand tout est reçu (morceaux et métadonnées), le client ouvre la page avec le
-clip, prend le focus NUI (calque `gf_ui`) et lance une minuterie de sécurité de
-la durée du clip plus `EndMarginMs` (victime seulement).
+clip, prend le focus NUI (calque `gf_ui`) et lance une minuterie de sécurité à
+`Config.Video.MaxWatchMs` (30 s, victime seulement).
 
 La page lit le WebM avec `demux.js` et décode les images avec WebCodecs
 (`lecteur.js`), qu'elle dessine sur un canvas. Il n'y a pas de balise
 `<video>` : `webm.js` n'écrit pas d'index `Cues`, et un WebM de ce type ne se
 navigue pas de façon fiable dans une balise. Le positionnement se fait donc dans
-le lecteur, image par image.
+le lecteur, image par image. Le pilotage de la page est dans `app.js`, la liste
+admin dans `liste_admin.js`.
 
 Commandes du lecteur, identiques pour la victime et l'administrateur :
 
@@ -170,12 +210,54 @@ la page se fermer ; l'administrateur reste sur la dernière image. Sur **Échap*
 ou le bouton **Passer**, la victime envoie `killcamSkip`. Dans les deux cas, le
 client ferme la page, retire le calque et rend le focus. Une erreur de lecture
 envoie `killcamError` et suit le même chemin. La minuterie de sécurité fait de
-même si la page ne rend pas la main.
+même si la page ne rend pas la main, à `MaxWatchMs`.
+
+### Visionnage
+
+La victime garde la killcam ouverte tant qu'elle la regarde. Son client envoie
+`gf_killcam:viewing(id, true)` au début de la lecture, puis toutes les
+secondes tant que la page est ouverte. Le serveur repousse alors la fin de
+l'attente de réapparition de **2,5 s** à chaque message, sans jamais dépasser
+**`MaxWatchMs` (30 s) depuis le premier message**.
+
+La lecture se termine par `gf_killcam:viewing(id, false)` : fin du clip, Échap,
+Passer, erreur, fermeture forcée à 30 s, arrêt de la ressource, liste admin,
+lecture d'un autre clip, ou réapparition réelle (plus bas). Le serveur lève alors
+l'attente à l'instant : la victime réapparaît tout de suite, sans attendre les
+2,5 s. Un administrateur ne reçoit aucun `viewing`.
+
+Le serveur n'accepte un `true` que d'une victime dont le clip complet est gardé,
+pour ce même identifiant, et au plus un par 400 ms ; les autres sont ignorés
+sans repousser l'échéance. Un `false` n'est pas limité : une fermeture ne doit
+jamais être ignorée.
+
+Une **réapparition réelle** (`gf_core:spawned` sans `spectator`) ferme aussi la
+lecture de la victime : la page se ferme, le focus NUI est rendu et
+`viewing(id, false)` part. C'est nécessaire, car `gf_redzone` force la
+réapparition environ 33 s après la mort, alors qu'un visionnage peut encore
+durer : la victime ne rejoue jamais sous la killcam. Un passage en spectateur
+(attaque, `spectator` à true) ne ferme rien : la victime regarde toujours son
+clip. Une liste admin ou une lecture admin n'est pas concernée.
+
+### Corps gelé par `gf_redzone`
+
+En redzone, la mort supprime la voiture tout de suite. Environ 1,5 s plus tard
+(`CORPS_DELAI_MS`), `gf_redzone` **gèle** le ped (`FreezeEntityPosition`), le
+masque (`SetEntityVisible`), puis coupe sa collision (`SetEntityCollision`), dans
+cet ordre. Le gel doit précéder la coupure : sans lui, le corps tombe au travers
+du sol. La killcam ne gèle ni ne dégèle le ped. À la réapparition, `gf_core`
+(`setSpectator`, dans
+[`gf_core/client.lua`](../server-data/resources/%5Bgunfight%5D/gf_core/client.lua))
+rend le ped visible, collisionnable et le dégèle.
+
+### `gf_redzone`
 
 `gf_redzone` relit `exports.gf_killcam:RemainingMs` toutes les 100 ms après
 `RespawnDelay`, jusqu'à zéro (30 s au plus), au lieu d'armer un seul délai : un
-clip reçu en retard prolonge l'attente, et la victime ne réapparaît pas sous la
-lecture.
+clip reçu en retard prolonge l'attente, et le visionnage la garde ouverte. Quand
+la boucle s'arrête, environ 33 s après la mort, la réapparition forcée ferme une
+lecture encore ouverte (section Visionnage) : la victime ne rejoue pas sous la
+killcam, même si son visionnage dure plus longtemps.
 
 ## 4. Mémoire serveur et accès administrateur
 
@@ -184,7 +266,7 @@ lecture.
 - Les clips ne sont gardés qu'en **mémoire vive** du serveur : jamais écrits sur
   disque, jamais en base.
 - Chaque clip reste **10 minutes** (`Config.Video.KeepMs`), puis il est effacé.
-  Au plus 100 clips (`MaxClips`) et 64 Mi caractères (`MaxStoreChars`) sont
+  Au plus 100 clips (`MaxClips`) et 160 Mi caractères (`MaxStoreChars`) sont
   gardés : au-delà, le plus ancien part en premier.
 - Un redémarrage du serveur efface tout.
 
@@ -204,8 +286,8 @@ lecture.
 
 - Un clic sur une ligne de la liste (ou Entrée, la ligne ayant le focus) envoie
   `gf_killcam:adminWatch` avec l'identifiant du clip. Le serveur vérifie
-  l'administrateur et l'identifiant, et n'envoie qu'un clip à la fois par
-  administrateur.
+  l'administrateur et l'identifiant, et ignore une nouvelle demande tant qu'un
+  clip est encore envoyé à cet administrateur.
 - Les morceaux arrivent par `gf_killcam:videoPart`, le premier avec
   `meta.admin = true`, espacés au débit `Config.Video.ForwardBps`.
 - À la fin, la dernière image reste affichée : pas de fermeture automatique.
@@ -227,21 +309,22 @@ Partagés client et serveur, dans `config.lua`.
 | Réglage | Valeur | Effet |
 |---|---|---|
 | `Enabled` | `true` | Capture, envoi et lecture. À `false`, aucune killcam (pas de repli) |
-| `Width` × `Height` | `854` × `480` | Résolution de capture |
+| `Width` × `Height` | `1280` × `720` | Résolution de capture (720p) |
 | `Fps` | `30` | Images par seconde encodées |
-| `Bitrate` | `600000` | Débit visé de l'encodeur, en bit/s (environ 600 Ko pour 8 s) |
+| `Bitrate` | `2000000` | Débit visé de l'encodeur, en bit/s (environ 2 Mo pour 8 s) |
 | `RingMs` | `30000` | Durée gardée en anneau chez chaque joueur |
 | `ClockMs` | `60000` | Intervalle entre deux demandes de l'heure du serveur |
-| `PartChars` | `65536` | Taille maximale d'un morceau, en caractères base64 (64 Ki) |
-| `MaxParts` | `32` | Nombre maximal de morceaux par clip |
-| `MaxClipChars` | `2 * 1024 * 1024` | Taille maximale d'un clip, en caractères base64 (2 Mi) |
-| `UploadBps` | `256000` | Débit d'envoi tueur vers serveur, en **octets** par seconde |
-| `ForwardBps` | `256000` | Débit de relais serveur vers victime ou admin, en octets par seconde |
-| `WaitMs` | `7000` | Délai maximal pour recevoir tout le clip du tueur, depuis le kill |
-| `EndMarginMs` | `3000` | Focus gardé après la fin annoncée du clip |
+| `PartChars` | `131072` | Taille maximale d'un morceau, en caractères base64 (128 Ki) |
+| `MaxParts` | `48` | Nombre maximal de morceaux par clip |
+| `MaxClipChars` | `6 * 1024 * 1024` | Taille maximale d'un clip, en caractères base64 (6 Mi) |
+| `UploadBps` | `786432` | Débit d'envoi tueur vers serveur, en **octets** par seconde (768 Kio/s) |
+| `ForwardBps` | `786432` | Débit de relais serveur vers victime ou admin, en octets par seconde (768 Kio/s) |
+| `WaitMs` | `12000` | Délai maximal pour recevoir tout le clip du tueur, depuis le kill (environ 4,5 s de transfert pour un clip typique, 7 s dans le cas agité mesuré) |
+| `MaxWatchMs` | `30000` | Visionnage de la victime : fermeture au plus tard 30 s après le premier `viewing` |
+| `EndMarginMs` | `3000` | **Plus lu** depuis la v2 : la victime est libérée à la fin du visionnage, non plus à la fin du clip. Réglage à retirer par une PR dédiée |
 | `KeepMs` | `600000` | Conservation en mémoire, pour les admins (10 minutes) |
 | `MaxClips` | `100` | Nombre de clips gardés ; au-delà, le plus ancien est effacé |
-| `MaxStoreChars` | `64 * 1024 * 1024` | Plafond mémoire total (caractères) ; le plus ancien est effacé d'abord |
+| `MaxStoreChars` | `160 * 1024 * 1024` | Plafond mémoire total (caractères) ; le plus ancien est effacé d'abord |
 
 Réglages supprimés avec le rejeu par positions : `BufferSeconds`, `SampleMs`,
 `BatchMs`, `MaxOthers`, `OthersRadius`, `Video.Bps` (remplacé par `UploadBps`
@@ -255,14 +338,17 @@ rate-limit. Ceux de la killcam :
 
 | Événement | Sens | Rôle |
 |---|---|---|
-| `gf:playerKilled` | écouté | ouvre le ticket et repousse la réapparition de la victime |
+| `gf:playerKilled` | écouté | ouvre le ticket, annonce le clip à la victime et repousse sa réapparition |
+| `gf_core:spawned` | écouté (local) | réapparition réelle (`spectator` à false) : ferme l'écran d'attente et une lecture victime ; un passage en spectateur ne ferme rien |
 | `gf_ui:hudMessage` | écouté | message de HUD, redessiné dans l'image |
-| `playerDropped` | écouté | abandon du ticket si le tueur part pendant l'envoi ; rien n'est relayé si la victime part |
+| `playerDropped` | écouté | abandon du ticket si le tueur part pendant l'envoi ; rien n'est relayé si la victime part, et son visionnage est oublié |
 | `gf_killcam:clipRequest` | serveur vers tueur | demande le clip (ticket, durée) |
 | `gf_killcam:clipPart` | tueur vers serveur, latent | un morceau du clip |
 | `gf_killcam:clipFailed` | tueur vers serveur | pas de clip : abandon |
+| `gf_killcam:pending` | serveur vers victime | annonce du clip : écran d'attente (ticket, nom du tueur) |
 | `gf_killcam:videoPart` | serveur vers victime ou admin, latent | un morceau relayé ; métadonnées au premier |
-| `gf_killcam:videoAbort` | serveur vers victime | le clip est abandonné |
+| `gf_killcam:videoAbort` | serveur vers victime | le clip est abandonné : l'écran d'attente se ferme |
+| `gf_killcam:viewing` | victime vers serveur | visionnage : `true` pendant la lecture, `false` à la fermeture |
 | `gf_killcam:heure` | client vers serveur, puis serveur vers client | heure du serveur (aller-retour) |
 | `gf_killcam:adminList` | client vers serveur, puis serveur vers admin | liste des clips gardés |
 | `gf_killcam:adminWatch` | client vers serveur | relecture d'un clip gardé |
@@ -287,16 +373,25 @@ garde plus de tampon de positions.
 - **Une triche affichée hors de l'image du jeu est invisible**, et un tricheur
   peut modifier sa propre capture : un clip est un indice, pas une preuve.
 - **Coût d'encodage** : l'encodeur tourne pendant toute la vie de chaque joueur
-  dans un mode listé, à 600 kbit/s (environ 75 Ko/s de sortie, gardée en anneau,
+  dans un mode listé, à 2 Mbit/s (environ 250 Ko/s de sortie, gardée en anneau,
   jamais envoyée au fil de l'eau). Mesuré à l'essai de l'étape 1 (un client,
-  sans adversaire, ADR 0012) : 30,00 images/s tenues, environ −2 % d'images/s
-  avec la capture, environ −4 % avec envoi continu. Pas encore mesuré à deux
-  joueurs.
-- **Coût réseau au kill** : environ 600 Ko de vidéo par kill et par sens, soit
-  environ 800 Ko en base64. Le clip voyage une fois du tueur au serveur, puis
-  une fois du serveur à la victime, en environ 13 morceaux : environ 4 s à
-  256 000 o/s, dans les 7 s de `WaitMs`. Un admin qui relit un clip le
-  télécharge à son tour.
+  sans adversaire, 854×480 à 1 Mbit/s, ADR 0012) : 30,00 images/s tenues,
+  environ −2 % d'images/s avec la capture, environ −4 % avec envoi continu. La mesure Chromium à 720p ne donne que la taille des clips (voir ci-dessous) ;
+  la charge d'encodage en jeu reste à mesurer, ainsi qu'à deux joueurs.
+- **Coût réseau au kill** : environ 2 Mo de vidéo par kill et par sens (8 s à
+  2 Mbit/s), soit environ 2,7 millions de caractères en base64. Le clip voyage une fois
+  du tueur au serveur, puis une fois du serveur à la victime, en environ 21
+  morceaux : environ 4,5 s à 786 432 o/s, dans les 12 s de `WaitMs`. Un admin qui
+  relit un clip le télécharge à son tour. Cas agité mesuré : un vrai Chromium, VP8
+  720p à 2 Mbit/s, scène très agitée, donne un clip de 8 s de 3,09 Mo, soit 4,12
+  millions de caractères en 32 morceaux, 50 % au-dessus du débit visé. À 524 288
+  o/s, l'envoi prenait 9,5 s, trop juste pour un délai de 10 s : d'où 768 Kio/s et
+  `WaitMs` à 12 s. Ce cas part en environ 7 s.
+- **Qualité 720p non vérifiée en jeu.** Le HUD et l'heure incrustés sont écrits
+  pour 854×480 et mis à l'échelle par `h / 480` (`hud_dessin.js`,
+  `timecode.js`). À 1280×720, le facteur vaut 1,5 : la mise en page reste
+  proportionnelle, mais le rendu reste à vérifier avant de compter sur la vidéo.
+  Le lecteur prend la taille du WebM.
 - **Risque de rendu** : des joueurs signalent une image noire avec le rendu
   Enhanced et DLSS (discussion citizenfx/rfc #156). Non vérifié sur ce
   serveur : à tester en jeu avant de compter sur la vidéo.
@@ -304,6 +399,13 @@ garde plus de tampon de positions.
   au moment du kill, n'est pas revérifié. Les essais à faire sont le chantier
   C25, étape 5 : deux joueurs s'entretuent en attaque et en redzone, sans
   plantage chez le tueur ni chez la victime.
+- **Borne de réapparition** : `gf_redzone` relit `RemainingMs` pendant 30 s au
+  plus après `RespawnDelay`, soit environ 33 s après le kill. Au-delà, la
+  réapparition forcée ferme la lecture (`gf_core:spawned` sans `spectator`) : la
+  victime ne rejoue pas sous la killcam. Un visionnage peut durer plus que cette
+  borne (clip reçu jusqu'à `WaitMs`, puis `MaxWatchMs` de 30 s) : il est alors
+  coupé à la réapparition, pas prolongé. Le cas normal se ferme à la fin du clip,
+  8 s après son début.
 - Seuls les modes listés dans `Config.Modes` sont couverts. Pas de killcam si le
   tueur est absent (suicide, déconnexion), si son anneau est vide, ou si
   `Config.Enabled` est à `false`.
@@ -315,8 +417,16 @@ garde plus de tampon de positions.
 - La victime réapparaît sans vidéo : le tueur n'a pas envoyé le clip à temps
   (`clipFailed`, `WaitMs`). Lire le journal client du tueur avec
   `scripts/journal_client.py`.
+- Écran d'attente qui reste affiché : il se ferme au plus tard à `WaitMs` + 3 s
+  (15 s avec `WaitMs` à 12 s).
+  Si la victime reste bloquée au-delà, c'est un défaut de la page NUI.
 - Clip reçu en retard ou jamais : vérifier `Config.Video.WaitMs` et
-  `UploadBps`. Un seul morceau refusé abandonne tout le clip.
+  `UploadBps`. Un seul morceau refusé abandonne tout le clip. Une scène très
+  agitée met environ 7 s à 768 Kio/s : un débit plus bas, ou un délai réduit, la
+  ferait manquer.
+- Victime qui réapparaît trop tôt ou trop tard : vérifier `Config.Video.MaxWatchMs`
+  et l'envoi de `gf_killcam:viewing` (`false` à la fermeture). Une réapparition
+  forcée par `gf_redzone`, vers 33 s, ferme la lecture : c'est voulu.
 - Liste admin vide : clip plus vieux que `KeepMs` (10 minutes), ou redémarrage
   du serveur.
 - Les événements sont documentés dans

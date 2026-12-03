@@ -143,8 +143,10 @@ exports('CasierAutorise', function()
     return distToZone(GetEntityCoords(ped)) > GFRedzoneRegles.MARGE_TIREUR_SERVEUR
 end)
 
--- Mort en redzone : la voiture disparaît tout de suite, le corps peu après
--- (invisible pour tous jusqu'à la réapparition, que gf_core rend visible).
+-- Mort en redzone : la voiture disparaît tout de suite, le corps peu après. Le corps
+-- est gelé avant d'être masqué et rendu sans collision : sans gel, la coupure de
+-- collision le laisse tomber au travers du sol. Invisible pour tous jusqu'à la
+-- réapparition, où gf_core (setSpectator) le rend visible, collisionnable et dégelé.
 local function nettoyerMort()
     mortTraitee = true
     myVehicle = nil
@@ -152,6 +154,7 @@ local function nettoyerMort()
     SetTimeout(CORPS_DELAI_MS, function()
         local moi = PlayerPedId()
         if map and IsEntityDead(moi) then
+            FreezeEntityPosition(moi, true)
             SetEntityVisible(moi, false, false)
             SetEntityCollision(moi, false, false)
         end

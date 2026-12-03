@@ -234,6 +234,15 @@ test('Tracks : un seul track video V_VP8 de 854x480', () => {
   assert.equal(lireUInt(enfant(videoEnfants, ID.pixelHeight)), HEIGHT);
 });
 
+test('Tracks : une capture 1280x720 annonce 1280x720 (la taille vient de la config)', () => {
+  const vue = analyser(construire(serie(4), { width: 1280, height: 720, fps: 30 }));
+  const entree = elements(vue.buf, vue.entrees[0].debut, vue.entrees[0].fin);
+  const video = enfant(entree, ID.video, 'Video');
+  const videoEnfants = elements(vue.buf, video.debut, video.fin);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelWidth)), 1280);
+  assert.equal(lireUInt(enfant(videoEnfants, ID.pixelHeight)), 720);
+});
+
 test('un cluster par keyframe, tous les blocs presents', () => {
   const chunks = serie(96);
   const vue = analyser(construire(chunks));

@@ -550,3 +550,106 @@ test('trefles : motif et multiplicateur ; munitions : reserve infinie', () => {
   assert.ok(textes(ops).includes('+50 trèfles · Élimination x2'));
   assert.ok(textes(ops).includes('1 Carabine 12 / ∞'));
 });
+
+/* --- 720p : 1280x720 vaut 1,5 fois 854x480, donc k = h / 480 vaut 1,5. --- */
+
+/* Tous les elements du HUD, avec des donnees courtes : aucun texte n est coupe. */
+const VUE_COMPLETE = {
+  hud: {
+    title: 'TITRE', subtitle: 'SOUS', timer: 42,
+    badge: { text: 'BADGE', color: '#abcdef' },
+    left: { label: 'ALPHA', sub: '2', value: '10', color: '#ff5a5f' },
+    right: { label: 'BRAVO', sub: '1', value: '4', color: '#4ea8ff' }
+  },
+  vitals: { health: 73, armour: 12 },
+  items: [{ id: 'bandage', key: '4', label: 'BANDAGE', count: 2 }],
+  weapons: [{ key: '2', name: 'rifle', label: 'FUSIL', clip: 12, clipMax: 30, active: true }],
+  killfeed: [{
+    killer: 'TUEUR', killerTeam: 'A', victim: 'VICTIME', victimTeam: 'B',
+    weaponLabel: 'Pistolet', involvesMe: true
+  }],
+  hits: [{ damage: 42, fatal: false }],
+  marqueur: { fatal: true },
+  medaille: { count: 2, victim: 'CIBLE', duration: 2600 },
+  annonce: { title: 'ANNONCE', subtitle: 'DETAIL', duration: 3000 },
+  notifs: [{ text: 'NOTIF', title: 'TITRE', level: 'info', duration: 5000, clovers: 0 }],
+  classement: {
+    title: 'CLASSEMENT', columns: ['JOUEUR', 'K'],
+    rows: [{ cells: ['ALICE', '10'], color: '#ffd84d' }]
+  }
+};
+
+function rendre(vue, largeur, hauteur) {
+  const { ctx, ops } = creerCtx();
+  Dessin.dessiner(ctx, vue, largeur, hauteur);
+  return ops;
+}
+
+function taillePolice(op) {
+  return parseFloat(/([0-9.]+)px/.exec(op.font)[1]);
+}
+
+/* Meme suite d operations a 854x480 et a 1280x720. Ordonnees, hauteurs et polices suivent k
+   exactement. Les abscisses sont ancrees sur la largeur (854 ou 1280) : ecart d un pixel et demi
+   au plus. Les largeurs de boites suivent aussi k, car le texte se mesure a la taille de police. */
+function verifierAgrandissement(petit, grand) {
+  assert.deepEqual(grand.map(o => o.op), petit.map(o => o.op), 'memes operations, meme ordre');
+  petit.forEach((a, i) => {
+    const b = grand[i];
+    if (a.op === 'fillRect' || a.op === 'strokeRect') {
+      assert.ok(Math.abs(b.args[0] - a.args[0] * 1.5) <= 1.5, i + ' x : ' + b.args[0]);
+      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) < 0.01, i + ' y : ' + b.args[1]);
+      assert.ok(Math.abs(b.args[2] - a.args[2] * 1.5) < 0.01, i + ' largeur : ' + b.args[2]);
+      assert.ok(Math.abs(b.args[3] - a.args[3] * 1.5) < 0.01, i + ' hauteur : ' + b.args[3]);
+    } else if (a.op === 'fillText') {
+      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) <= 1.5, i + ' x : ' + b.args[1]);
+      assert.ok(Math.abs(b.args[2] - a.args[2] * 1.5) < 0.01, i + ' y : ' + b.args[2]);
+      assert.ok(Math.abs(taillePolice(b) - taillePolice(a) * 1.5) < 0.01, i + ' police : ' + b.font);
+    } else if (a.op === 'moveTo' || a.op === 'lineTo') {
+      assert.ok(Math.abs(b.args[0] - a.args[0] * 1.5) <= 1.5, i + ' x : ' + b.args[0]);
+      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) < 0.01, i + ' y : ' + b.args[1]);
+    }
+  });
+}
+
+test('720p : vue complete, memes operations que 854x480 a 1,5 fois', () => {
+  const petit = rendre(VUE_COMPLETE, 854, 480);
+  const grand = rendre(VUE_COMPLETE, 1280, 720);
+  assert.ok(petit.length > 60, 'vue assez riche : ' + petit.length);
+  verifierAgrandissement(petit, grand);
+});
+
+test('720p : vue complete tenue dans le cadre 1280x720, save/restore equilibres', () => {
+  const ops = rendre(VUE_COMPLETE, 1280, 720);
+  assert.ok(textes(ops).length > 10);
+  verifierCadre(ops, 1280, 720);
+  verifierEquilibre(ops);
+});
+
+test('720p : bandeau entre x=345 et x=936 (230 et 624 a 1,5 fois), tout dans le cadre', () => {
+  const ops = rendre({ hud: ATTAQUE }, 1280, 720);
+  for (const o of ops.filter(x => x.op === 'fillRect')) {
+    assert.ok(o.args[0] >= 345 - 1.5, 'debut ' + o.args[0]);
+    assert.ok(o.args[0] + o.args[2] <= 936 + 1.5, 'fin ' + (o.args[0] + o.args[2]));
+  }
+  verifierCadre(ops, 1280, 720);
+});
+
+test('720p : kill feed colle au bord droit a 7,5 px (5 px a 854), dans le cadre', () => {
+  const petit = rendre({ killfeed: [{ killer: 'A', victim: 'B' }] }, 854, 480);
+  const grand = rendre({ killfeed: [{ killer: 'A', victim: 'B' }] }, 1280, 720);
+  const fondPetit = petit.find(o => o.op === 'fillRect');
+  const fondGrand = grand.find(o => o.op === 'fillRect');
+  const droitPetit = fondPetit.args[0] + fondPetit.args[2];
+  const droitGrand = fondGrand.args[0] + fondGrand.args[2];
+  assert.ok(Math.abs(droitPetit - (854 - 5)) < 1e-9, 'bord 854 : ' + droitPetit);
+  assert.ok(Math.abs(droitGrand - (1280 - 7.5)) < 1e-9, 'bord 1280 : ' + droitGrand);
+  verifierCadre(grand, 1280, 720);
+});
+
+test('720p : polices a 1,5 fois (11 px devient 16,5 px, 20 px devient 30 px)', () => {
+  const ops = rendre(VUE_COMPLETE, 1280, 720);
+  const tailles = new Set(ops.filter(o => o.op === 'fillText').map(taillePolice));
+  assert.ok(tailles.has(16.5), [...tailles].join(', '));
+  assert.ok(tailles.has(30), [...tailles].join(', '));
+});

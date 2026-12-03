@@ -158,6 +158,13 @@ essai**.
   un joueur en véhicule ne prenait aucun dégât). L'anti-écrasement ne coupe
   donc les collisions qu'avec un véhicule proche et en mouvement
   (`gf_core/ecrasement.lua`) ; à l'arrêt ou au loin, il reste solide.
+- **Couper la collision d'un ped sans le geler le fait traverser le sol.**
+  `SetEntityCollision(ped, false, false)` laisse la gravité agir : le corps
+  tombe sous la carte, et la caméra du joueur le suit (symptôme en redzone :
+  la victime voyait sous le sol entre sa mort et la killcam). Toujours
+  `FreezeEntityPosition(ped, true)` **avant** de couper la collision ; le
+  spawn de `gf_core` dégèle ensuite (`gf_redzone/client.lua`,
+  `tests/lua/redzone_mort_test.lua`).
 - **Calculer la géométrie dans un module pur** (sans natif), testé hors du jeu
   par `tests/lua/*.lua`, comme `gf_lobby/backdrop.lua` et
   `tests/lua/lobby_backdrop.lua`. Le jeu ne sert plus qu'à confirmer, et

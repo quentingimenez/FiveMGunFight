@@ -17,7 +17,9 @@
   } catch (e) { /* NUI indisponible : on garde le nom par defaut. */ }
 
   var doc = typeof global.document !== 'undefined' ? global.document : null;
-  var MARGE_GARDE_MS = 5000;        /* victime : garde-fou si la fin n arrive jamais */
+  /* Victime : garde-fou si la fin n arrive jamais. Le Lua ferme a 30 s de visionnage
+     (MaxWatchMs) ; 31 s ici, pour qu une pause ou un retour arriere ne ferme jamais avant. */
+  var GARDE_VICTIME_MS = 31000;
 
   function post(endpoint, charge) {
     try {
@@ -91,6 +93,8 @@
   var panneauListe = el('liste');
   var boutonFermerListe = el('fermerListe');
   var boutonsVitesse = doc ? doc.querySelectorAll('[data-vitesse]') : [];
+  var commandesEl = el('commandes');
+  var attenteEl = el('attente');
 
   /* --- Liste admin (liste_admin.js) : lignes, statut et attente du clip -- */
 
@@ -116,10 +120,15 @@
 
   function montrerVue(nom) {
     vue = nom;
+    var video = nom === 'lecture' || nom === 'attente';
     if (couche) {
-      couche.classList.toggle('hidden', nom !== 'lecture');
-      couche.setAttribute('aria-hidden', nom === 'lecture' ? 'false' : 'true');
+      couche.classList.toggle('hidden', !video);
+      couche.setAttribute('aria-hidden', video ? 'false' : 'true');
     }
+    /* L image du clip et les commandes ne servent qu a la lecture ; l attente a son bloc. */
+    if (ecran) ecran.classList.toggle('hidden', nom !== 'lecture');
+    if (commandesEl) commandesEl.classList.toggle('hidden', nom !== 'lecture');
+    if (attenteEl) attenteEl.classList.toggle('hidden', nom !== 'attente');
     if (panneauListe) {
       panneauListe.classList.toggle('hidden', nom !== 'liste');
       panneauListe.setAttribute('aria-hidden', nom === 'liste' ? 'false' : 'true');
@@ -330,8 +339,20 @@
     return instance;
   }
 
+  /* Message « pending » : la victime est morte, son clip arrive. Calque noir, nom du tueur,
+     sans commandes ni focus (le Lua ne le rend pas). Ignore pendant une lecture ou la liste
+     admin, qui ont deja le focus. Aucun message n est envoye depuis cet ecran. */
+  function afficherAttente(nomTueur) {
+    if (!couche || vue === 'lecture' || vue === 'liste') return;
+    annulerGarde();
+    detruireLecteur();
+    terminee = true;
+    renseignerBandeau(typeof nomTueur === 'string' && nomTueur !== '' ? nomTueur : '?', null, false);
+    montrerVue('attente');
+  }
+
   /* Message « play » : clip complet recu du serveur. meta.admin decide du mode. */
-  function jouer(segments, dureeMs, nomTueur, meta) {
+  function jouer(segments, nomTueur, meta) {
     var admin = !!(meta && meta.admin === true);
     annulerAttente();
     annulerGarde();
@@ -355,14 +376,12 @@
       return;
     }
 
-    var duree = Math.round(Number(dureeMs));
-    if (!isFinite(duree) || duree <= 0) duree = 8000;
     if (!admin) {
       /* Garde-fou victime : si la fin n arrive jamais, la page rend la main. */
       minuterieGarde = global.setTimeout(function () {
         minuterieGarde = null;
         terminerVictime('killcamEnded');
-      }, duree + MARGE_GARDE_MS);
+      }, GARDE_VICTIME_MS);
     }
 
     renseignerBandeau(nomTueur, meta, admin);
@@ -398,7 +417,8 @@
 
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('keydown', function (evenement) {
-      if (!evenement || vue === 'rien') return;
+      /* Attente victime : pas de focus NUI, la touche ne fait rien. */
+      if (!evenement || vue === 'rien' || vue === 'attente') return;
       var touche = evenement.key || evenement.code;
 
       if (vue === 'liste') {
@@ -509,8 +529,12 @@
           });
           break;
         }
+        case 'pending': {
+          afficherAttente(data.killerName);
+          break;
+        }
         case 'play': {
-          jouer(data.segments, data.durationMs, data.killerName, data.meta);
+          jouer(data.segments, data.killerName, data.meta);
           break;
         }
         case 'adminList': {

@@ -20,6 +20,14 @@ test('sans objet de config, les valeurs par defaut sont 854x480 a 30 i/s', () =>
   assert.equal(cfg.maxClipChars, 0);
 });
 
+test('la config 720p (1280x720, 2 Mbit/s) passe la normalisation sans changement', () => {
+  const cfg = support.normaliserConfig({ width: 1280, height: 720, bitrate: 2000000, fps: 30 });
+  assert.equal(cfg.width, 1280);
+  assert.equal(cfg.height, 720);
+  assert.equal(cfg.bitrate, 2000000);
+  assert.equal(cfg.fps, 30);
+});
+
 test('segmentMs a disparu des defauts et de la normalisation', () => {
   const cfg = support.normaliserConfig({ segmentMs: 1000 });
   assert.equal('segmentMs' in support.DEFAUTS, false);
