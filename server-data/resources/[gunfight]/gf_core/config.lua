@@ -397,3 +397,37 @@ Config.ShotValidation = {
     headComponents = { 20 },
     networkToleranceMs = 50,
 }
+
+-- ---------------------------------------------------------------------------
+-- Garde réseau (net_guard.lua, server_net_guard.lua, SEC-06)
+-- NetGuard : un événement de jeu qui vise le personnage d'un AUTRE joueur est
+--   annulé (armes, tâches, effets, tirs). Ses propres actions passent. Pour
+--   entityCreating : refus des entités hors liste. Retour arrière : mettre une
+--   ligne à false puis redémarrer le serveur.
+-- NetGuardAllowed : ce qui reste permis malgré le garde.
+--   peds : modèles de personnage qu'un client peut créer (aperçu du Casier).
+--   vehicles : modèles permis en plus du catalogue de gf_vehicles.
+--   objectScripts : ressources dont un script client peut créer un objet.
+--   vehiclesCacheMs : durée avant de relire le catalogue de gf_vehicles.
+-- NetGuardLogIntervalMs : au plus une ligne de journal par joueur et par
+--   événement pendant ce délai.
+-- ---------------------------------------------------------------------------
+Config.NetGuard = {
+    giveWeaponEvent = true,
+    removeWeaponEvent = true,
+    removeAllWeaponsEvent = true,
+    clearPedTasksEvent = true,
+    ptFxEvent = true,
+    fireEvent = true,
+    startProjectileEvent = true,
+    entityCreating = true,
+}
+
+Config.NetGuardAllowed = {
+    peds = { 'mp_m_freemode_01', 'mp_f_freemode_01' },
+    vehicles = {},
+    objectScripts = { 'gf_thumbs' },
+    vehiclesCacheMs = 5000,
+}
+
+Config.NetGuardLogIntervalMs = 60000

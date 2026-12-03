@@ -112,7 +112,7 @@ et que le fichier manque, il copie le modèle de l'image depuis
 | `docker-compose.dev.yml` | ajoute `build: .`, le bind mount `./server-data` et conserve l'utilisateur root pour que le montage Windows reste inscriptible |
 | `docker-compose.prod.yml` | utilise `${IMAGE_REF}` par digest, monte les quatre secrets, active l'amorçage des maps et renomme les volumes en `gunfight-prod-*` |
 | `docker/entrypoint.sh` | lit les secrets dans `/run/secrets` (repli sur les variables en développement), valide `LICENSE_KEY`, génère `server-data/secrets.cfg` sous `umask 077`, remet le fichier en `chmod 600`, retire les variables secrètes de l'environnement, amorce `maps.json` si demandé, puis lance FXServer |
-| `server-data/server.cfg` | endpoints réseau, `exec secrets.cfg`, `sv_scriptHookAllowed 0`, ordre de démarrage des ressources, permissions admin |
+| `server-data/server.cfg` | endpoints réseau, `exec secrets.cfg`, verrous réseau (`sv_scriptHookAllowed 0`, `sv_stateBagStrictMode true`, `sv_enableNetworkedSounds false`), ordre de démarrage des ressources, permissions admin |
 | `discord-bot/` | bot Discord (Node.js, discord.js) : bienvenue, tickets avec transcript en MP, giveaways ; service Compose `discord-bot` du profil `discord`, voir [`discord.md`](discord.md) |
 | `.env.example` | modèle de configuration, copié en `.env` au premier `start.bat` |
 

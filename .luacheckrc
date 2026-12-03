@@ -80,6 +80,8 @@ globals = {
   "GfTestbridgeGuard",
   "GfModes",
   "GardeEtat",
+  -- Garde réseau de gf_core (net_guard.lua).
+  "GardeReseau",
   -- Globale fournie par le runtime FiveM (W112 sur les champs mutés).
   "GlobalState",
   "Journal",

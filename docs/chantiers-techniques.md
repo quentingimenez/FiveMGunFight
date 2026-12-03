@@ -30,7 +30,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C2 | Journal brut des matchs | haute | ✅ | — | D2, S9, P3 |
 | C3 | Vie et soins contrôlés par le serveur | haute | 🟡 | C2 | S1 |
 | C4 | State bags lus comme vérité | haute | ✅ | — | S3 |
-| C5 | Verrous FXServer et véhicules créés par le serveur | haute | ⬜ | — | S5, S8 |
+| C5 | Verrous FXServer et véhicules créés par le serveur | haute | 🟡 | — | S5, S8 |
 | C6 | Équilibrage tiré des fichiers du jeu | moyenne | 🟡 | C2 | A3, V8 |
 | C7 | Manche d'Attaque en machine à états testée | moyenne | 🧪 | — | A1, V5 |
 | C8 | Charge et réseau mesurés | moyenne | ⬜ | C2 | P5, V7 |
@@ -78,7 +78,7 @@ de développement.
 | C2 | #59 | Ressource `gf_journal` (table `gf_match_events`), `scripts/recalculer_match.py`, `scripts/exporter_journal.sh` | — |
 | C3 | #62 | Ressource `gf_audit` : anomalies `soin-sans-objet` et `touche-mortelle-sans-mort`, sans sanction | Mesurer le taux de fausses alertes sur de vraies parties avant toute sanction |
 | C4 | #61 | Le serveur décide depuis ses tables (`Proteges`, `Equipes`, `Modes`) ; un garde rétablit les state bags réécrits par un client et journalise l'anomalie ; preuve en local avec un vrai client, voir ci-dessous | — |
-| C5 | — | Rien | Tout, avec une partie de test : le véhicule de mode devient créé par le serveur |
+| C5 | — | `sv_stateBagStrictMode true`, `sv_enableNetworkedSounds false` ; les événements de jeu qui visent le personnage d'un autre joueur sont annulés, et les entités hors liste refusées (`gf_core/net_guard.lua`, SEC-06) | Jouer les scénarios en jeu ; créer le véhicule de mode côté serveur, puis les verrous restants ci-dessous |
 | C6 | #64 | Tableau des tirs et du temps pour tuer : [`equilibrage-armes.md`](equilibrage-armes.md) (build 1.0.3889.0) | Compter les tirs pour tuer en jeu, à 10, 25 et 50 m, et comparer au tableau ; puis la part des kills de chaque arme (C2) avant tout réglage |
 | C7 | #58, #90, #97 | Module `AttackRules` (machine à états, 26 tests, 500 suites aléatoires) ; #90 vu en jeu : la manche se termine au passage en live quand un départ en sélection ou en placement a vidé une équipe ; #97 : un match commencé avec deux équipes peuplées se termine par forfait dès qu'une équipe n'a plus de joueur, à toute phase y compris la pause entre deux manches, manches de test en solo inchangées, 43 tests | Voir le forfait de #97 en jeu à deux clients |
 | C11 | #100 | Lecteur RPF7 de `scripts/ajouter_vehicule.py` durci : traversée de chemin, lectures hors bornes, cycles de répertoires, profondeur des `.rpf` imbriqués limitée à 8, bombe de décompression (512 Mo par fichier, 4 Go au total) ; 14 tests, dont un fuzz déterministe de 2 000 mutations (bibliothèque standard) ; 8 vrais packs extraits à l'identique de l'ancien code | Test de mutation, Hypothesis et atheris avec fuzz nocturne en CI (dépendance et CI à décider) |
@@ -223,11 +223,11 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 
 ## C5 — Verrous FXServer et véhicules créés par le serveur
 
-- **Constat** : `server.cfg` ne pose que `sv_scriptHookAllowed 0`. Le
-  véhicule de mode est créé par le client, en réseau
-  (`CreateVehicle(…, true, false)` dans `gf_core/client.lua`), puis son
-  identifiant réseau est envoyé au serveur (`gf_core:vehicle`) : cela interdit
-  `sv_entityLockdown strict`.
+- **Constat** : `server.cfg` ne posait que `sv_scriptHookAllowed 0`, et seuls
+  `weaponDamageEvent` et `explosionEvent` étaient contrôlés. Le véhicule de
+  mode est créé par le client, en réseau (`CreateVehicle(…, true, false)` dans
+  `gf_core/client.lua`), puis son identifiant réseau est envoyé au serveur
+  (`gf_core:vehicle`) : cela interdit `sv_entityLockdown strict`.
 - **Faire** : créer le véhicule de mode côté serveur
   (`CreateVehicleServerSetter`), le client ne faisant plus que monter dedans.
   Puis poser `sv_enforceGameBuild` (build exigé par les véhicules DLC et les
@@ -239,6 +239,26 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Preuve** : FXServer refuse lui-même un client aux fichiers modifiés et une
   entité créée par un client ; une manche d'Attaque et une partie de Redzone
   se jouent normalement, `/customveh` compris.
+- **Avancement (SEC-06)** : lu dans le code public de cfx au commit du build
+  installé (38435 : `StateBagPacketHandler.cpp`, `ServerGameState.cpp`), pas
+  encore vu en jeu. Posé et exigé par `tests/test_depot.py` :
+  - `setr sv_stateBagStrictMode true` : FXServer jette tout state bag écrit par
+    un client. Aucun script client du dépôt n'en écrit. L'anomalie `state-bag`
+    (C4) ne devrait donc plus apparaître : le garde reste en second rideau ;
+  - `set sv_enableNetworkedSounds false` : FXServer rejette le son réseau
+    (`NETWORK_PLAY_SOUND_EVENT`) d'un client ; aucun son réseau dans le dépôt ;
+  - `Config.NetGuard` (`gf_core/config.lua`) : une ligne par garde ; un
+    événement n'est annulé que s'il vise le personnage d'un autre joueur. Le
+    sien passe, y compris celui de la killcam (clones locaux, non réseau).
+- **Pas posé, et pourquoi** :
+  - `sv_entityLockdown` : la voiture des modes naît chez le client, et l'aperçu
+    du Casier (`ClonePed` de `gf_menu`) part en réseau par erreur d'argument ;
+  - `sv_filterRequestControl` : voir [`pieges-fivem.md`](pieges-fivem.md) § 2 ;
+  - `sv_pureLevel` : contrôle les fichiers du client, donc les mods ; décision
+    produit, à proposer sans l'activer ;
+  - `sv_enforceGameBuild` : demande un essai avec un vrai client.
+- **Limite** : un tricheur peut mentir sur le type de population ou le script
+  d'une entité. Seul le verrou du serveur ferme vraiment cette porte.
 
 ## C6 — Équilibrage tiré des fichiers du jeu
 
