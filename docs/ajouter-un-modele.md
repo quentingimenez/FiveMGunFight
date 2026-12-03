@@ -8,7 +8,8 @@ mises à jour de la production.
 
 | Élément | Où | Qui s'en charge |
 |---|---|---|
-| Modèles 3D (`.yft`, `.ytd`, pièces) | `gf_vehicles/stream/` | `scripts/ajouter_vehicule.py` |
+| Modèles 3D de véhicule (`.yft`, `.ytd`, pièces) | `gf_vehicles/stream/` | `scripts/ajouter_vehicule.py` |
+| Modèles 3D d'arme (`.ydr`, `.ytd`, `.yft`) | `gf_weapons/stream/` | `scripts/ajouter_arme.py` (refuse un `.ytd` de plus de 4 Mo) |
 | Réglages (`vehicles.meta`, `handling.meta`…) | `gf_vehicles/data/<modèle>/` | `scripts/ajouter_vehicule.py` |
 | Son du moteur (`.rel`, `.awc`) | `gf_vehicles/audioconfig/`, `gf_vehicles/sfx/` | `scripts/ajouter_vehicule.py` |
 | Liste du menu | `Config.Vehicles` dans `gf_vehicles/config.lua` | `scripts/ajouter_vehicule.py` |
@@ -103,6 +104,24 @@ véhicule de `Config.Vehicles` a son `.yft`/`.ytd`, son `vehicles.meta` avec le
 bon `<modelName>`, des réglages déclarés dans `files {}` et aucun lien dans ses
 noms. Au déploiement suivant, la photo est ajoutée au volume de production sans
 écraser celles prises sur le serveur.
+
+## Ajouter une arme
+
+```bash
+py scripts/ajouter_arme.py <dossier_du_pack> --essai   # relit le pack, n'écrit rien
+py scripts/ajouter_arme.py <dossier_du_pack>           # copie et déclare l'arme
+```
+
+Le script copie les modèles dans `gf_weapons/stream/`, les réglages dans
+`gf_weapons/data/<ARME>/` et ajoute l'arme à `Config.Weapons`. La photo se
+prend toute seule au lobby, comme pour un véhicule.
+
+**Textures** : une arme principale tient en **1024 px** par texture (4 Mo
+maximum pour le `.ytd`), une pièce en **512 px** (512 Ko), un skin en
+**1024 px** (2 Mo). Au-delà de 4 Mo, l'import réel est refusé : réduire la
+texture avec OpenIV (ou `gtav-asset-repair`) puis relancer ; l'option
+`--accepter-textures-lourdes` laisse passer un pack tel quel, à éviter.
+Jamais de 4096 px ni de texture A8 opaque.
 
 ## Gros pack de voitures (hors Git)
 
