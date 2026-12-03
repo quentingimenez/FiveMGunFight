@@ -278,6 +278,7 @@ scripts/native.py       signature d'un natif FiveM/GTA, hors ligne (docs/pieges-
 scripts/fivem_rcon.py   commande console en dev, ex. restart gf_lobby (TXADMIN=false)
 scripts/journal_client.py  erreurs du journal client FiveM, natifs nommés
 scripts/suivre_dependabot.py  PR Dependabot ouvertes et action à mener
+scripts/generer_fonte_penchee.py  fonte penchée des titres (docs/front-end/charte-graphique.md)
 scripts/capturer-jeu.ps1  capture de la fenêtre du jeu (une à la fois)
 tests/                  tests automatiques du dépôt (unittest)
 docs/                   architecture, lobby, qualité, exploitation, décisions

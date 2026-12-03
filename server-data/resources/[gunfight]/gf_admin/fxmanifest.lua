@@ -39,6 +39,7 @@ files {
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',
     'html/fonts/saira-condensed-800.woff2',
+    'html/fonts/gunfight-display-800-italic.woff2',
     'html/fonts/jetbrains-mono-500.woff2',
     'html/fonts/jetbrains-mono-700.woff2',
     'html/fonts/OFL-saira-condensed.txt',

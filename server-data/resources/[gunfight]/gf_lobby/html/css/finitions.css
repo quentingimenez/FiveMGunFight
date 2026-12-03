@@ -124,9 +124,6 @@ body[data-hub="leaderboard"] #main-nav .cust-tab[data-hub="leaderboard"] {
 body[data-hub] #main-nav .cust-tab[data-hub] .cust-tab-icon { color: var(--gf-accent); }
 #main-nav .cust-tab:not(.cust-tab-live) { opacity: 0.42; }
 #main-nav .cust-tab .cust-tab-lock { width: 12px; height: 12px; }
-/* L'italique déborde de sa boîte : sans marge, la dernière lettre était coupée
-   (« COMBA T ») par le masquage du libellé. */
-#main-nav .cust-tab-label { padding-right: 0.22em; overflow: visible; }
 
 /* À droite : pastilles de même hauteur (40 px), même filet, même fond. */
 #topbar-status { gap: 8px; }

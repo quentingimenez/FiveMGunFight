@@ -204,6 +204,12 @@ une fois par page :
   font-weight: 800; font-style: normal; font-display: swap;
 }
 @font-face {
+  font-family: "Saira Condensed";
+  src: url("../fonts/gunfight-display-800-italic.woff2") format("woff2");
+  font-weight: 800; font-style: italic; font-display: swap;
+}
+:root { font-synthesis-style: none; }
+@font-face {
   font-family: "JetBrains Mono";
   src: url("../fonts/jetbrains-mono-500.woff2") format("woff2");
   font-weight: 500; font-style: normal; font-display: swap;
@@ -215,20 +221,54 @@ une fois par page :
 }
 ```
 
-Cinq fichiers suffisent, 97 928 octets en woff2 (sous-ensemble latin, ~96 Ko).
+Six fichiers suffisent, 115 252 octets en woff2 (sous-ensemble latin, ~112 Ko).
 Le fichier de licence de chaque famille accompagne les polices dans le dossier
 (`OFL-saira-condensed.txt`, `OFL-jetbrains-mono.txt`) : la licence l'exige.
 Aucun `@import`, aucun `https://fonts.…` : la règle
 [N3](../regles-de-code.md) interdit toute dépendance externe dans une page NUI.
 
-**L'oblique est synthétique.** Saira Condensed n'a pas de fonte italique chez
-son éditeur (aucun fichier `*italic*` publié). Les titres demandent
-`font-style: italic` sur la graisse 800 et le moteur de rendu penche lui-même
-les glyphes : l'inclinaison est régulière, la graisse intacte, et aucune
-sixième fonte n'est nécessaire. Conséquence à connaître : à très grande taille
-(au-delà de 60 px), l'inclinaison synthétique perd un peu de finesse sur les
-terminaux. Si une fonte italique dessinée apparaît un jour, elle s'ajoute en
-`@font-face` et remplace la synthèse sans autre changement.
+**Les titres penchés ont leur propre fonte.** L'éditeur de Saira Condensed ne
+publie pas d'italique. Jusqu'au 3 décembre 2026, le navigateur penchait lui-même
+les lettres droites, mais gardait leur largeur : le haut de la dernière lettre
+dépassait de sa boîte, et toute boîte qui coupe (`overflow: hidden`, « … ») la
+masquait. 23 textes mesurés en jeu étaient coupés, de 2 à 6 px.
+
+`gunfight-display-800-italic.woff2` règle cela dans la fonte, donc pour tous les
+textes écrits avec elle, présents et futurs :
+
+- le dessin est celui de Saira Condensed 800, penché comme avant (14°) ;
+- la dernière lettre d'un texte, ou d'une ligne, prend la place de ce qui dépasse ;
+- l'écart entre les lettres et entre les mots ne change pas.
+
+Pour écrire un texte penché, rien de spécial : `font-style: italic` avec
+`--gf-font-display` ou `--gf-font-text`. **Ne jamais ajouter un `padding-right`
+pour « sauver » la dernière lettre.** Un texte penché en `--gf-font-label` est
+interdit : cette famille n'a pas de fonte penchée.
+`font-synthesis-style: none` empêche le navigateur de pencher une fonte droite :
+un oubli se voit (texte droit) au lieu de couper une lettre.
+
+`tests/js/fonte_penchee.test.js` vérifie la fonte, lettre par lettre, et refuse
+toute page qui embarque Saira Condensed ou penche du texte sans elle.
+
+La fonte se fabrique avec `scripts/generer_fonte_penchee.py` (à relancer si
+`saira-condensed-800.woff2` change), par exemple sans rien installer :
+
+```bash
+docker run --rm -v "$PWD:/d" -w /d python:3.13-slim sh -c   "pip install -q fonttools==4.69.1 brotli==1.2.1 && python scripts/generer_fonte_penchee.py"
+```
+
+Elle s'appelle « Gunfight Display » parce que sa licence réserve le nom « Saira »
+à la version d'origine.
+
+Limites connues :
+
+- les lettres **absentes de la fonte** (cyrillique, grec, Š, Č, Ž…) sont
+  dessinées par une police de Windows : un pseudo qui finit par l'une d'elles
+  peut encore perdre 1 à 4 px, comme avant ;
+- une ligne qui se termine par un **trait d'union** dans une boîte à la largeur
+  exacte du mot peut perdre 1 à 2 px de ce trait ;
+- un texte dessiné dans un `canvas` n'a pas la même largeur que dans la page
+  (aucun n'utilise cette fonte aujourd'hui).
 
 ### Si le fichier source de la police apparaît
 
