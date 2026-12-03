@@ -378,6 +378,9 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_inventory:equip
   - gf_inventory:equipVehicle
   - gf_inventory:requestLocker
+  - gf_pass:buyPremium
+  - gf_pass:claim
+  - gf_pass:pass
   - gf_stats:addFriend
   - gf_stats:crates
   - gf_stats:economy
@@ -394,6 +397,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:modeChanged
   - gf_core:spawned
   - gf_inventory:locker
+  - gf_pass:hub
   - gf_stats:hub
   - gf_ui:layersChanged
 - State bags écrits
@@ -477,6 +481,35 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dette
   - Aucun.
 
+## gf_pass
+
+- Exports fournis
+  - Aucun.
+- Exports consommés
+  - gf_db:Pret
+  - gf_inventory:GiveVehicleToLocker
+  - gf_inventory:GiveWeaponToLocker
+  - gf_stats:DepenserTrefles
+  - gf_stats:GagnerTrefles
+  - gf_stats:IdentifierOf
+- Événements émis
+  - Aucun.
+- Événements écoutés
+  - gf:matchEnded
+  - gf:modeKill
+- State bags écrits
+  - Aucun.
+- State bags lus
+  - Aucun.
+- Dépendances dures
+  - gf_db
+  - gf_stats
+  - oxmysql
+- Dépendances optionnelles
+  - Aucun.
+- Dette
+  - dependance-cachee:gf_inventory
+
 ## gf_redzone
 
 - Exports fournis
@@ -550,7 +583,10 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 ## gf_stats
 
 - Exports fournis
+  - DepenserTrefles
+  - GagnerTrefles
   - GetPlayerStats
+  - IdentifierOf
   - OffrirTrefles
 - Exports consommés
   - gf_core:GetStarterWeapons
@@ -692,11 +728,11 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 | gf:itemUsed | gf_attack | gf_audit |
 | gf:loadoutChosen | gf_ui | gf_attack |
 | gf:matchAborted | gf_attack | gf_journal |
-| gf:matchEnded | gf_attack, gf_redzone | gf_journal, gf_stats |
+| gf:matchEnded | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
 | gf:matchResults | gf_attack, gf_redzone | gf_journal |
 | gf:matchStarted | gf_attack, gf_redzone | gf_journal |
 | gf:modeJoined | gf_core | gf_attack, gf_journal, gf_lobby, gf_redzone |
-| gf:modeKill | gf_attack, gf_redzone | gf_journal, gf_stats |
+| gf:modeKill | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
 | gf:modeLeft | gf_core | gf_attack, gf_audit, gf_journal, gf_lobby, gf_redzone |
 | gf:phase | gf_attack, gf_redzone | gf_journal |
 | gf:playerKilled | gf_core | gf_attack, gf_audit, gf_journal, gf_killcam, gf_redzone |

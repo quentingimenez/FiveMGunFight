@@ -1,0 +1,32 @@
+{
+  "ressource": "gf_pass",
+  "exports": [],
+  "consomme": [
+    "gf_db:Pret",
+    "gf_inventory:GiveVehicleToLocker",
+    "gf_inventory:GiveWeaponToLocker",
+    "gf_stats:DepenserTrefles",
+    "gf_stats:GagnerTrefles",
+    "gf_stats:IdentifierOf"
+  ],
+  "emet": [],
+  "ecoute": [
+    "gf:matchEnded",
+    "gf:modeKill"
+  ],
+  "state_bags": {
+    "ecrit": [],
+    "lit": []
+  },
+  "dependances": {
+    "dures": [
+      "gf_db",
+      "gf_stats",
+      "oxmysql"
+    ],
+    "optionnelles": []
+  },
+  "dette": [
+    "dependance-cachee:gf_inventory"
+  ]
+}

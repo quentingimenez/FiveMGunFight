@@ -14,6 +14,8 @@
 --  et reçoit gf_stats:hub (type, données) : economy, crates, crateResult, error.
 --
 --  Commande console / admin : trefles <id joueur> <montant> (ajout de test).
+--  Exports pass de combat : DepenserTrefles (débit atomique) et GagnerTrefles
+--  (crédit), consommés par gf_pass pour les paliers du pass de combat.
 --  Tables : gf_trefles, gf_crate_openings (migration 0007).
 -- =============================================================================
 
@@ -309,3 +311,96 @@ RegisterCommand('trefles', function(src, args)
         repondre(('%d trèfles ajoutés à %s.'):format(montant, GetPlayerName(cible) or cible))
     end)
 end, false)
+
+-- ------------------------------------------------------------ exports pass de combat
+-- Débit et crédit demandés par une autre ressource (gf_pass) : mêmes règles
+-- que le jeu (débit atomique, cache invalidé, joueur prévenu, état renvoyé),
+-- refus sans toucher la base si le joueur ou le montant est invalide.
+
+--- Raison d'écriture : `defaut` si absente ou vide, sinon tronquée à 64.
+local function raisonCourte(raison, defaut)
+    if type(raison) ~= 'string' or raison == '' then return defaut end
+    return raison:sub(1, 64)
+end
+
+--- Journal de refus : pseudo et id serveur seulement, jamais l'identifiant
+--- (license) du joueur.
+local function journalRefus(refus, cause, cible)
+    local nom = (cible ~= nil and GetPlayerName(cible)) or cible
+    print(('[gf_stats] %s : %s (%s #%s)'):format(refus, cause, tostring(nom), tostring(cible)))
+end
+
+--- Débite `montant` trèfles du joueur serveur `cible`, pour la `raison`
+--- donnée. suite(true, nouveauSolde) si le débit passe, suite(false, nil)
+--- sinon (joueur absent, montant invalide, solde insuffisant, panne SQL).
+--- Sert au pass de combat (gf_pass) : débloquer un palier paye en trèfles.
+exports('DepenserTrefles', function(cible, montant, raison, suite)
+    suite = type(suite) == 'function' and suite or function() end
+    cible = tonumber(cible)
+    local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
+    if not id then
+        journalRefus('dépense refusée', 'joueur absent', cible)
+        return suite(false, nil)
+    end
+    montant = GFEconomie.montantOffert(montant)
+    if not montant then
+        journalRefus('dépense refusée', 'montant invalide', cible)
+        return suite(false, nil)
+    end
+    raison = raisonCourte(raison, 'dépense')
+    requete('update', [[
+        UPDATE gf_trefles SET balance = balance - ?, spent = spent + ?
+        WHERE identifier = ? AND balance >= ?
+    ]], { montant, montant, id, montant }, function(lignes)
+        if lignes == nil then return suite(false, nil) end
+        if (tonumber(lignes) or 0) < 1 then
+            journalRefus('dépense refusée', 'solde insuffisant', cible)
+            suite(false, nil)
+            return envoyerEtat(cible)
+        end
+        soldes[id] = nil
+        pcall(function()
+            exports.gf_core:Notify(cible, ('-%d trèfles · %s'):format(montant, raison), {
+                title = 'Trèfles', level = 'success', reason = raison,
+            })
+        end)
+        envoyerEtat(cible)
+        lireSolde(id, function(solde)
+            suite(true, solde)
+        end)
+    end)
+end)
+
+--- Crédite `montant` trèfles au joueur serveur `cible`, pour la `raison`
+--- donnée. suite(true) si le crédit passe, suite(false) sinon (joueur
+--- absent, montant invalide, panne SQL). Sert au pass de combat (gf_pass) :
+--- récompense d'un palier ou d'un contrat du pass.
+exports('GagnerTrefles', function(cible, montant, raison, suite)
+    suite = type(suite) == 'function' and suite or function() end
+    cible = tonumber(cible)
+    local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
+    if not id then
+        journalRefus('gain refusé', 'joueur absent', cible)
+        return suite(false)
+    end
+    montant = GFEconomie.montantOffert(montant)
+    if not montant then
+        journalRefus('gain refusé', 'montant invalide', cible)
+        return suite(false)
+    end
+    raison = raisonCourte(raison, 'gain')
+    requete('execute', [[
+        INSERT INTO gf_trefles (identifier, balance, earned) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE balance = balance + VALUES(balance), earned = earned + VALUES(earned)
+    ]], { id, montant, montant }, function(resultat)
+        if resultat == nil then return suite(false) end
+        soldes[id] = nil
+        pcall(function()
+            exports.gf_core:Notify(cible, ('+%d trèfles · %s'):format(montant, raison), {
+                title = 'Trèfles', level = 'success', clovers = montant, reason = raison,
+            })
+        end)
+        envoyerEtat(cible)
+        suite(true)
+    end)
+end)

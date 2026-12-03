@@ -54,6 +54,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C26 | Image du bot Discord publiée et suivie | basse | 🧪 | — | E3 |
 | C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
 | C28 | Règle de dégâts d'un mode non évaluable | moyenne | ⬜ | — | S4, A1 |
+| C29 | Suite du pass de combat : quêtes et menu pause | basse | ⬜ | — | — |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -629,3 +630,22 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Preuve** : test unitaire où un mode retiré portant `allowDamageExport`
   refuse les dégâts ; en jeu, un `restart gf_redzone` pendant un match ne
   rend aucun joueur tuable hors zone.
+
+## C29 — Suite du pass de combat : quêtes et menu pause
+
+- **Constat** : le pass de combat v1 (ADR
+  [0014](adr/0014-pass-de-combat-v1.md)) ne crédite de l'XP que pour les
+  éliminations, les parties et les victoires (`gf:modeKill`,
+  `gf:matchEnded`), et sa fenêtre n'existe que dans le hub du lobby
+  (`gf_lobby`, vue `pass`). L'onglet du panneau F10 (`gf_menu`) reste
+  « BIENTÔT DISPONIBLE », et aucune quête du jour n'existe.
+- **Faire** : des quêtes quotidiennes (une table `gf_pass_quests`, un
+  tirage par joueur et par jour, de l'XP en récompense) ; l'onglet pass du
+  panneau F10 qui ouvre la même vue que le hub ; décider en ADR si les
+  récompenses de quête passent par les trèfles.
+- **Matière brute** : le protocole `gf_pass:pass`/`gf_pass:hub` de la v1 ;
+  la table d'entrée morte de `gf_menu` ; le calendrier de saison
+  (`GFPass.saison`).
+- **Outils** : harnais Lua (C18), scénarios console (C19).
+- **Preuve** : une quête terminée crédite son XP en jeu ; la fenêtre F10
+  affiche la même progression que le hub, vue par deux clients.

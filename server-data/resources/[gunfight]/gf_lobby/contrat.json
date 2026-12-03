@@ -21,6 +21,9 @@
     "gf_inventory:equip",
     "gf_inventory:equipVehicle",
     "gf_inventory:requestLocker",
+    "gf_pass:buyPremium",
+    "gf_pass:claim",
+    "gf_pass:pass",
     "gf_stats:addFriend",
     "gf_stats:crates",
     "gf_stats:economy",
@@ -38,6 +41,7 @@
     "gf_core:modeChanged",
     "gf_core:spawned",
     "gf_inventory:locker",
+    "gf_pass:hub",
     "gf_stats:hub",
     "gf_ui:layersChanged"
   ],

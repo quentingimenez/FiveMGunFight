@@ -110,8 +110,9 @@ local function adminData(src)
     return list
 end
 
--- origin : 'admin' (commande, catalogue admin) ou 'crate' (caisse de trèfles).
-local ORIGINES = { admin = true, crate = true }
+-- origin : 'admin' (commande, catalogue admin), 'crate' (caisse de trèfles) ou
+-- 'pass' (récompense du pass de combat, gf_pass). Toute autre valeur devient 'admin'.
+local ORIGINES = { admin = true, crate = true, pass = true }
 
 local function grantWeapon(target, weaponId, origin)
     origin = ORIGINES[origin] and origin or 'admin'

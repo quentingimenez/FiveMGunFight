@@ -13,7 +13,8 @@
 --  Testé par tests/lua/garage_test.lua.
 -- =============================================================================
 
-local ORIGINES = { admin = true, crate = true }
+-- origine : 'admin', 'crate' (caisse de trèfles) ou 'pass' (récompense du pass de combat).
+local ORIGINES = { admin = true, crate = true, pass = true }
 
 local function identifiant(src)
     for _, id in ipairs(GetPlayerIdentifiers(src) or {}) do

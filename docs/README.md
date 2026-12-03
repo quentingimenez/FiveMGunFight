@@ -70,6 +70,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0006-killcam-video.md`](adr/0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur (remplacé par 0012) |
 | [`adr/0012-killcam-video-pov.md`](adr/0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image, envoi par morceaux, lecteur et liste admin |
 | [`adr/0013-classement-touche-tab.md`](adr/0013-classement-touche-tab.md) | classement sur TAB au lieu de Z/W |
+| [`adr/0014-pass-de-combat-v1.md`](adr/0014-pass-de-combat-v1.md) | pass de combat v1 : 30 paliers saisonniers, XP de kills et de parties, piste premium à 5 000 trèfles |
 
 ## Règles en une ligne
 

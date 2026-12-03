@@ -148,4 +148,10 @@ verifier(customsEtat[1] and customsEtat[1].primary.r == 9, 'équiper publie la c
 G.charger(1)
 verifier(etats[1] == 'gt' and customsEtat[1].primary.r == 9, 'connexion : voiture et custom rechargées')
 
+-- Récompense du pass de combat : l'origine 'pass' est enregistrée telle quelle (B2).
+-- Testé en fin de fichier : 'autre' doit rester non possédée plus haut.
+ok, statut = donner(1, 'autre', 'pass')
+verifier(ok == true and statut == 'granted', 'véhicule remis par le pass : granted')
+verifier(lignes['license:abc|autre'] == 'pass', 'origine pass conservée (pas remplacée par admin)')
+
 print('Garage : voiture d’origine, possession, équipement et custom vérifiés')

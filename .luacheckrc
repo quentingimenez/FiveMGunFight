@@ -62,6 +62,8 @@ globals = {
   "GFStats",
   -- Règles des trèfles (gf_stats/economie.lua) : gains, multiplicateur, caisses.
   "GFEconomie",
+  -- Règles du pass de combat (gf_pass/regles.lua) : saison, paliers, pistes.
+  "GFPass",
   -- Règle de dégâts de la redzone, partagée serveur / client (gf_redzone/regles.lua).
   "GFRedzoneRegles",
   -- Anti-écrasement en redzone et en attaque (gf_core/ecrasement.lua).
