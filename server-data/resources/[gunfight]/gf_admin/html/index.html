@@ -9,6 +9,9 @@
   <script src="don.js" defer></script>
   <script src="trefles.js" defer></script>
   <script src="vehicules.js" defer></script>
+  <script src="sanctions.js" defer></script>
+  <script src="onglets.js" defer></script>
+  <script src="sanctions_ui.js" defer></script>
 </head>
 <body>
   <div id="app" class="hidden">
@@ -36,6 +39,8 @@
         <button id="tab-players" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-players" data-tab="players" tabindex="0">JOUEURS</button>
         <button id="tab-matches" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-matches" data-tab="matches" tabindex="-1">PARTIES</button>
         <button id="tab-tools" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tools" data-tab="tools" tabindex="-1">OUTILS</button>
+        <button id="tab-sanctions" class="tab hidden" type="button" role="tab" aria-selected="false" aria-controls="panel-sanctions" data-tab="sanctions" tabindex="-1">SANCTIONS</button>
+        <button id="tab-journal" class="tab hidden" type="button" role="tab" aria-selected="false" aria-controls="panel-journal" data-tab="journal" tabindex="-1">JOURNAL</button>
       </nav>
 
       <main class="admin-main">
@@ -79,6 +84,41 @@
 
                 <div class="detail-section">
                   <p class="section-label">ACTIONS</p>
+                  <div id="sheet-sanctions" class="sheet-block hidden">
+                    <p id="sheet-role" class="sheet-role hidden"></p>
+                    <div id="form-ban" class="sheet-form hidden">
+                      <p class="field-label">BANNIR (DURÉE ET RAISON)</p>
+                      <div class="button-row">
+                        <input id="ban-nombre" class="input trefle-input" type="number" min="1" max="99999" step="1" placeholder="Nombre">
+                        <select id="ban-unite" class="input select-quality" aria-label="Unité de durée">
+                          <option value="m">minutes</option>
+                          <option value="h">heures</option>
+                          <option value="j">jours</option>
+                          <option value="perm">définitif</option>
+                        </select>
+                      </div>
+                      <input id="ban-raison" class="input" type="text" maxlength="80" placeholder="Raison (facultatif)" autocomplete="off">
+                      <button id="btn-ban" class="btn btn-danger" type="button">BANNIR</button>
+                      <p id="ban-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                    <div id="form-mp" class="sheet-form hidden">
+                      <p class="field-label">MESSAGE PRIVÉ</p>
+                      <input id="mp-texte" class="input" type="text" maxlength="160" placeholder="Message au joueur" autocomplete="off">
+                      <button id="btn-mp" class="btn" type="button">ENVOYER</button>
+                      <p id="mp-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                    <div id="form-role" class="sheet-form hidden">
+                      <p class="field-label">RÔLE (FONDATEUR)</p>
+                      <select id="role-choix" class="input select-quality" aria-label="Rôle">
+                        <option value="aucun">Aucun</option>
+                        <option value="helper">Helper</option>
+                        <option value="moderateur">Modérateur</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                      <button id="btn-role" class="btn btn-primary" type="button">APPLIQUER</button>
+                      <p id="role-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                  </div>
                   <div id="player-actions" class="button-row" role="group" aria-label="Actions sur le joueur">
                     <button id="btn-goto" class="btn" type="button">TP SUR LUI</button>
                     <button id="btn-bring" class="btn" type="button">RAMENER</button>
@@ -253,6 +293,55 @@
                 <button id="btn-killcams" class="btn" type="button" data-run="killcams">KILLCAMS</button>
                 <p class="action-desc">Ouvre la liste des killcams récentes, gardées 10 minutes en mémoire.</p>
               </div>
+            </div>
+          </div>
+        </section>
+        <section id="panel-sanctions" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-sanctions">
+          <div class="panel action-group">
+            <h2 class="group-title">BANNIR UN JOUEUR ABSENT</h2>
+            <div id="form-ban-hors" class="action">
+              <input id="ban-hors-nom" class="input" type="text" maxlength="64" placeholder="Nom exact du joueur" autocomplete="off">
+              <div class="button-row">
+                <input id="ban-hors-nombre" class="input trefle-input" type="number" min="1" max="99999" step="1" placeholder="Nombre">
+                <select id="ban-hors-unite" class="input select-quality" aria-label="Unité de durée">
+                  <option value="m">minutes</option>
+                  <option value="h">heures</option>
+                  <option value="j">jours</option>
+                  <option value="perm">définitif</option>
+                </select>
+              </div>
+              <input id="ban-hors-raison" class="input" type="text" maxlength="80" placeholder="Raison (facultatif)" autocomplete="off">
+              <button id="btn-ban-hors" class="btn btn-danger" type="button">BANNIR</button>
+              <p id="ban-hors-status" class="give-status hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="panel action-group">
+            <h2 class="group-title">BANS</h2>
+            <div class="action">
+              <div id="bans-list" class="sanction-list" role="list" aria-label="Liste des bans"></div>
+              <p id="bans-empty" class="empty-state hidden">Aucun ban.</p>
+              <div class="button-row">
+                <button id="btn-bans-prev" class="btn" type="button">PRÉCÉDENT</button>
+                <span id="bans-page" class="online-chip">PAGE 1</span>
+                <button id="btn-bans-next" class="btn" type="button">SUIVANT</button>
+              </div>
+              <p id="bans-status" class="give-status hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+        <section id="panel-journal" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-journal">
+          <div class="panel action-group">
+            <h2 class="group-title">JOURNAL D'ADMINISTRATION</h2>
+            <div class="action">
+              <div id="journal-list" class="sanction-list" role="list" aria-label="Journal"></div>
+              <p id="journal-empty" class="empty-state hidden">Journal vide.</p>
+              <div class="button-row">
+                <button id="btn-journal-prev" class="btn" type="button">PRÉCÉDENT</button>
+                <span id="journal-page" class="online-chip">PAGE 1</span>
+                <button id="btn-journal-next" class="btn" type="button">SUIVANT</button>
+                <button id="btn-journal-effacer" class="btn btn-danger hidden" type="button">EFFACER LE JOURNAL</button>
+              </div>
+              <p id="journal-status" class="give-status hidden" role="status" aria-live="polite"></p>
             </div>
           </div>
         </section>

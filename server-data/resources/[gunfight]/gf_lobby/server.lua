@@ -9,7 +9,6 @@ local Fichier = GfLobbyFichier
 local Escouade = GfLobbyEscouade
 local Lancement = GfLobbyLancement
 local RESOURCE = Etat.RESOURCE
-local ADMIN_ACE = Etat.ADMIN_ACE
 local Players = Etat.Players
 local Invites = Etat.Invites
 local Votes = Etat.Votes
@@ -467,7 +466,7 @@ end)
 
 RegisterCommand('resetchar', function(src, args)
     src = tonumber(src) or 0
-    if src ~= 0 and not IsPlayerAceAllowed(src, ADMIN_ACE) then
+    if src ~= 0 and not exports.gf_core:Peut(src, 'resetchar') then
         notify(src, 'Accès administrateur requis.', 'error')
         return
     end
@@ -487,6 +486,11 @@ RegisterCommand('resetchar', function(src, args)
         else
             notify(src, 'Joueur introuvable.', 'error')
         end
+        return
+    end
+    -- Hiérarchie : on ne remet pas à zéro un rôle égal ou supérieur, ni soi-même.
+    if src ~= 0 and not exports.gf_core:Peut(src, 'resetchar', target) then
+        notify(src, 'Tu ne peux pas agir sur ce joueur.', 'error')
         return
     end
 

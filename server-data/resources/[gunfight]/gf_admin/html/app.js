@@ -624,12 +624,10 @@
 
     refs.tabs.addEventListener('keydown', function (event) {
       if (!event || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) { return; }
-      var names = ['players', 'matches', 'tools'];
-      var index = names.indexOf(state.activeTab);
-      if (index < 0) { index = 0; }
-      index = (index + (event.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length;
-      switchTab(names[index]);
-      var next = byId('tab-' + names[index]);
+      var names = window.AdminOnglets.visibles(refs.tabs.querySelectorAll('.tab'));
+      var cible = window.AdminOnglets.suivant(names, state.activeTab, event.key === 'ArrowRight' ? 1 : -1);
+      switchTab(cible);
+      var next = byId('tab-' + cible);
       if (next) {
         try { next.focus(); } catch (error) { /* ignore */ }
       }

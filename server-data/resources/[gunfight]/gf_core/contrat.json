@@ -1,9 +1,13 @@
 {
   "ressource": "gf_core",
   "exports": [
+    "Bannir",
+    "BannirHorsLigne",
     "BuildWeaponList",
     "CheckModePlaces",
     "CountPlayersInMode",
+    "Debannir",
+    "DefinirRole",
     "DeleteModeVehicle",
     "DeleteVehicle",
     "Freeze",
@@ -19,12 +23,15 @@
     "GetWeaponThumbList",
     "GiveModeVehicle",
     "GiveWeapons",
-    "IsAdmin",
     "IsProtected",
+    "ListerBans",
     "Notify",
     "OwnsWeapon",
+    "Peut",
     "RegisterMode",
     "ResolveSelection",
+    "Role",
+    "Roles",
     "SetMode",
     "SetProtected",
     "SetTeam",
@@ -33,6 +40,7 @@
   ],
   "consomme": [
     "gf_admin:LogAction",
+    "gf_db:Pret",
     "gf_vehicles:ApplyCustom"
   ],
   "emet": [
@@ -68,10 +76,12 @@
   },
   "dependances": {
     "dures": [
-      "gf_ui"
+      "gf_ui",
+      "oxmysql"
     ],
     "optionnelles": [
       "gf_admin",
+      "gf_db",
       "gf_inventory",
       "gf_vehicles"
     ]

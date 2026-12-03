@@ -275,7 +275,7 @@ killcam, même si son visionnage dure plus longtemps.
 - Un administrateur tape `/killcams`, ou clique sur **KILLCAMS** dans l'onglet
   OUTILS du panneau F10 : le panneau se ferme alors pour laisser voir la liste.
   Le client envoie `gf_killcam:adminList`.
-- Le serveur vérifie `exports.gf_core:IsAdmin(src)` (sous `pcall`) et répond
+- Le serveur vérifie `exports.gf_core:Peut(src, 'killcams')` (sous `pcall`) et répond
   au plus une fois par seconde et par joueur. Un non-administrateur ne reçoit
   ni liste, ni message.
 - La liste va du plus récent au plus ancien : heure du kill, noms et

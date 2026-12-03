@@ -218,7 +218,7 @@ local menu = F.sandbox({
     source = ALICE,
     exports = {
         gf_stats = { GetPlayerStats = function(_, src, rappel) GetPlayerStats(src, referenceFiveM(rappel)) end },
-        gf_core = { GetMode = function() return 'lobby' end, IsAdmin = function() return false end },
+        gf_core = { GetMode = function() return 'lobby' end, Peut = function() return false end },
     },
     globals = {
         print = function() end,

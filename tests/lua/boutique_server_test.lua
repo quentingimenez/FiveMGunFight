@@ -139,14 +139,15 @@ end
 local TOUS = {} -- serveurs créés par le test, pour le contrôle final des requêtes
 
 -- Serveur de test : gf_stats réel. Joueurs par défaut : 1 Alice, 2 Bob, 4 Admin
--- (admin), 9 absent. Options : joueurs, admins, sansIdentifiant, obtenus
+-- (admin), 9 absent. Options : joueurs, fondateurs, sansIdentifiant, obtenus
 -- ([src] = ids d'armes), vehicules ([src] = { { model } }), octroiArme,
 -- octroiVehicule (remplacent les octrois réussis).
 local function serveur(options)
     options = options or {}
     local db = baseSimulee()
     local joueurs = options.joueurs or { [1] = 'Alice', [2] = 'Bob', [4] = 'Admin' }
-    local admins = options.admins or { [4] = true }
+    local fondateurs = options.fondateurs or { [4] = true }
+    local journal = {}
     local obtenus = options.obtenus or {}
     local vehicules = options.vehicules or {}
     local sansIdentifiant = options.sansIdentifiant or {}
@@ -172,8 +173,11 @@ local function serveur(options)
                 end,
             },
             gf_core = {
-                IsAdmin = function(_, src) return admins[src] == true end,
+                Peut = function(_, src, droit) return droit == 'don.coins' and fondateurs[src] == true end,
                 Notify = function(_, src, texte) notifications[#notifications + 1] = { src = src, texte = texte } end,
+            },
+            gf_admin = {
+                LogAction = function(_, ...) journal[#journal + 1] = table.pack(...) end,
             },
         },
         globals = {
@@ -185,6 +189,7 @@ local function serveur(options)
                 end,
             },
             GetPlayerName = function(src) return joueurs[src] end,
+            GetResourceState = function() return options.gfAdmin or 'started' end,
             RegisterCommand = function(nom, fn) commandes[nom] = fn end,
             print = function(...) sorties[#sorties + 1] = table.concat({ ... }, ' ') end,
         },
@@ -196,7 +201,7 @@ local function serveur(options)
 
     local s = {
         sb = sb, opts = opts, db = db, appels = appels, notifications = notifications,
-        sorties = sorties, commandes = commandes, joueurs = joueurs,
+        sorties = sorties, commandes = commandes, joueurs = joueurs, journal = journal,
     }
     TOUS[#TOUS + 1] = s
     return s
@@ -500,7 +505,8 @@ do
         T.equal(s.db.soldes[ALICE], 250, 'crédit par la console')
         T.equal(s.sorties[#s.sorties], '[gf_stats] 250 coins ajoutés à Alice.', 'compte rendu console')
         coins(2, { '1', '250' })
-        T.equal(s.db.soldes[ALICE], 250, 'crédit par un joueur non admin')
+        T.equal(s.db.soldes[ALICE], 250, 'crédit par un joueur non fondateur')
+        T.equal(#s.journal, 1, 'un refus ne laisse aucune ligne de journal')
         T.equal(s.notifications[#s.notifications].texte, 'Réservé aux administrateurs.', 'refus non admin')
         coins(4, { 'x', '10' })
         T.equal(s.notifications[#s.notifications].texte,
@@ -508,9 +514,23 @@ do
         coins(4, { '1', '0' })
         T.equal(s.db.soldes[ALICE], 250, 'montant nul crédité')
         coins(4, { '1', '100' })
-        T.equal(s.db.soldes[ALICE], 350, 'crédit par un admin')
-        T.equal(s.notifications[#s.notifications].texte, '100 coins ajoutés à Alice.', 'compte rendu admin')
+        T.equal(s.db.soldes[ALICE], 350, 'crédit par le fondateur')
+        T.equal(s.notifications[#s.notifications].texte, '100 coins ajoutés à Alice.', 'compte rendu fondateur')
+        T.equal(#s.journal, 2, 'chaque don réussi est journalisé, et seulement lui')
+        for i, attendu in ipairs({ { 0, 250 }, { 4, 100 } }) do
+            T.equal(s.journal[i][1], attendu[1], 'journal : auteur du don')
+            T.equal(s.journal[i][2], 'coins', 'journal : action')
+            T.equal(s.journal[i][3], 1, 'journal : cible')
+            T.equal(s.journal[i][4], 'montant=' .. attendu[2], 'journal : montant')
+        end
     end
+end
+
+do -- gf_admin arrêté : le don passe, sans appel au journal
+    local s = serveur({ gfAdmin = 'stopped' })
+    s.commandes.coins(4, { '1', '100' })
+    T.equal(s.db.soldes[ALICE], 100, 'don sans gf_admin')
+    T.equal(#s.journal, 0, 'gf_admin arrêté : aucun appel au journal')
 end
 
 -- ------------------------------------------------------------- déconnexion

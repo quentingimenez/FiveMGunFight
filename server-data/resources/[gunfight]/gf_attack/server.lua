@@ -706,7 +706,7 @@ exports('StartTestRound', startTestRound)
 
 -- /startround : force le lancement pour l'admin ET toute la file du lobby, sans seuil
 RegisterCommand('startround', function(src)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'partie') then
         core:Notify(src, ADMIN_REQUIS)
         return
     end
@@ -723,7 +723,7 @@ end, false)
 
 -- /endmatch : arrête le match et remet les scores à zéro
 RegisterCommand('endmatch', function(src)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'partie') then
         core:Notify(src, ADMIN_REQUIS)
         return
     end
@@ -736,7 +736,7 @@ end, false)
 
 -- /nextzone : passe à la zone suivante (en attente uniquement)
 RegisterCommand('nextzone', function(src)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'partie') then
         core:Notify(src, ADMIN_REQUIS)
         return
     end
@@ -751,7 +751,7 @@ end, false)
 
 -- /setteam [id] [A|B]
 RegisterCommand('setteam', function(src, args)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'setteam', tonumber(args[1])) then
         core:Notify(src, ADMIN_REQUIS)
         return
     end

@@ -143,7 +143,7 @@ load()
 -- Enregistrer : le véhicule affiché devient le véhicule de base, avec cette custom
 RegisterNetEvent('gf_vehicles:saveCustom', function(model, props)
     local src = source
-    if not core:IsAdmin(src) then return end
+    if not core:Peut(src, 'vehicule.custom') then return end
     if type(model) ~= 'string' or not KNOWN[model] then return end
     local clean = sanitize(props)
     if not clean then return end

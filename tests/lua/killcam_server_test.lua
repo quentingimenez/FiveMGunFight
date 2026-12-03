@@ -53,8 +53,8 @@ local function serveur()
         },
         exports = {
             gf_core = {
-                -- Appelée par exports.gf_core:IsAdmin(src) : self en premier.
-                IsAdmin = function(_, id) return admins[id] == true end,
+                -- Appelée par exports.gf_core:Peut(src, 'killcams') : self en premier.
+                Peut = function(_, id, action) return action == 'killcams' and admins[id] == true end,
             },
         },
     })
@@ -497,10 +497,10 @@ end
 
 do
     local sb = serveur()
-    sb.env.exports.gf_core.IsAdmin = function() error('export indisponible') end
+    sb.env.exports.gf_core.Peut = function() error('export indisponible') end
     depuis(sb, 4, 'gf_killcam:adminList')
     T.equal(#evenements(sb, 'gf_killcam:adminList'), 0,
-        'liste : export IsAdmin en erreur, aucune réponse et aucune erreur')
+        'liste : export Peut en erreur, aucune réponse et aucune erreur')
 end
 
 -- Conservation : le clip reste listé à KeepMs moins 1 ms, puis disparaît.

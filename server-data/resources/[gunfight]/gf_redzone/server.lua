@@ -463,7 +463,7 @@ end)
 -- ---------------------------------------------------------------- Commandes admin
 -- /endgame : termine la partie en cours (classement puis map suivante)
 RegisterCommand('endgame', function(src)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'partie') then
         core:Notify(src, ADMIN_REQUIS)
         return
     end
@@ -477,7 +477,7 @@ end, false)
 
 -- /nextmap : passe directement à la map suivante
 RegisterCommand('nextmap', function(src)
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'partie') then
         core:Notify(src, ADMIN_REQUIS)
         return
     end

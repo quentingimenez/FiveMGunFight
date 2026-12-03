@@ -4,6 +4,7 @@
     "Get"
   ],
   "consomme": [
+    "gf_admin:LogAction",
     "gf_vehicles:ApplyCustom"
   ],
   "emet": [],
@@ -24,10 +25,12 @@
       "gf_core"
     ],
     "optionnelles": [
+      "gf_admin",
       "gf_vehicles"
     ]
   },
   "dette": [
+    "cycle:gf_admin",
     "cycle:gf_vehicles"
   ]
 }

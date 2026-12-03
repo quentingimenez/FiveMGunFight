@@ -45,6 +45,8 @@
   "dette": [
     "cycle:gf_core",
     "cycle:gf_inventory",
+    "cycle:gf_stats",
+    "cycle:gf_thumbs",
     "cycle:gf_vehicles"
   ]
 }

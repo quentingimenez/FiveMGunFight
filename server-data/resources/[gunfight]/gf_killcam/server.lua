@@ -69,10 +69,10 @@ local function joueurConnecte(src)
     return id ~= nil and id >= 1 and GetPlayerName(src) ~= nil
 end
 
--- Vrai si le joueur est admin. Sous pcall : une ressource gf_core indisponible
+-- Vrai si le joueur a le droit de voir la liste. Sous pcall : une ressource gf_core indisponible
 -- ne doit jamais interrompre le handler.
 local function estAdmin(src)
-    local ok, admin = pcall(function() return exports.gf_core:IsAdmin(src) end)
+    local ok, admin = pcall(function() return exports.gf_core:Peut(src, 'killcams') end)
     return ok and admin == true
 end
 

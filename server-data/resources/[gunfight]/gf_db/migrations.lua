@@ -18,4 +18,5 @@ Migrations = {
     { version = 11, nom = 'gf_pass', fichier = 'migrations/0011_gf_pass.sql' },
     { version = 12, nom = 'gf_coins', fichier = 'migrations/0012_gf_coins.sql' },
     { version = 13, nom = 'gf_characters', fichier = 'migrations/0013_gf_characters.sql' },
+    { version = 14, nom = 'gf_roles_bans', fichier = 'migrations/0014_gf_roles_bans.sql' },
 }

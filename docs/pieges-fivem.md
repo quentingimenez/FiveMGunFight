@@ -79,7 +79,7 @@ essai**.
   qui exigeait `admin == true` refusait le panneau F10 et masquait l'entrée
   ADMIN du menu Échap).
   Tester sa valeur de vérité ou le normaliser en booléen — par exemple
-  `core:IsAdmin` renvoie désormais un vrai booléen (`allowed == true or
+  `core:Peut` (ex-`core:IsAdmin`) renvoie désormais un vrai booléen (`allowed == true or
   allowed == 1`) depuis cette correction, y compris via l'export.
 - **`sender` des événements de jeu serveur est une chaîne** :
   `weaponDamageEvent`, `explosionEvent`, `ptFxEvent`… reçoivent l'identifiant

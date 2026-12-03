@@ -338,13 +338,16 @@ RegisterCommand('coins', function(src, args)
     local function repondre(texte)
         if src == 0 then print('[gf_stats] ' .. texte) else exports.gf_core:Notify(src, texte) end
     end
-    if src ~= 0 and not exports.gf_core:IsAdmin(src) then return repondre('Réservé aux administrateurs.') end
+    if src ~= 0 and not exports.gf_core:Peut(src, 'don.coins') then return repondre('Réservé aux administrateurs.') end
     local cible, montant = tonumber(args[1]), GFEconomie.montantOffert(args[2])
     if not cible or not GetPlayerName(cible) or not montant then
         return repondre('Usage : coins <id joueur> <montant> (1 à 1 000 000).')
     end
     offrir(cible, montant, function(ok)
         if not ok then return repondre('Base indisponible.') end
+        if GetResourceState('gf_admin') == 'started' then
+            pcall(function() exports.gf_admin:LogAction(src, 'coins', cible, 'montant=' .. montant) end)
+        end
         repondre(('%d coins ajoutés à %s.'):format(montant, GetPlayerName(cible) or cible))
     end)
 end, false)

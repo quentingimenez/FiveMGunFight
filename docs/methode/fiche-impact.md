@@ -48,7 +48,7 @@ pour ceux-là, et pour confirmer, on cherche dans
 
 | Question | Recherche |
 |---|---|
-| Qui appelle cet export ? | `rg -n "exports\.gf_core[:.]IsAdmin\|exports\['gf_core'\]" server-data/resources` |
+| Qui appelle cet export ? | `rg -n "exports\.gf_core[:.]Peut\|exports\['gf_core'\]" server-data/resources` |
 | Qui écoute cet événement ? | `rg -n "'gf:matchEnded'" server-data/resources` (émetteurs : `TriggerEvent`, `TriggerClientEvent`, `TriggerServerEvent` ; écouteurs : `AddEventHandler`, `RegisterNetEvent`) |
 | Qui lit ou écrit ce state bag ? | `rg -n "gf_mode" server-data/resources` (`.state.gf_mode`, `state:set('gf_mode'`, `AddStateBagChangeHandler`) |
 | Quelles pages NUI peuvent être ouvertes en même temps ? | `rg -n "SetNuiFocus\|menuOverlay" server-data/resources` |

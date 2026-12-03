@@ -97,6 +97,17 @@ globals = {
   "Validation",
   "WeaponAccessories",
   "ShotValidation",
+  -- Droits et bannissements (gf_core : droits.lua, bans_pur.lua, roles.lua, bans.lua).
+  "Droits",
+  "BansPur",
+  "GfRoles",
+  "GfBans",
+  -- Journal d'administration et sa file mémoire (gf_admin : audit.lua, file_journal.lua).
+  "GfAudit",
+  "FileJournal",
+  "TexteAdmin",
+  "GfSanctions",
+  "GfDroitsAdmin",
 }
 
 -- Le code vendorisé de [cfx-default] provient des ressources Cfx par défaut.

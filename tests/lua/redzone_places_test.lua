@@ -190,7 +190,7 @@ local function nouveauServeur()
 
     s.core = bac('gf_core', { gf_attack = { CanJoin = function() return s.attaqueOuverte end } })
     for _, f in ipairs({ 'config', 'validation', 'rate_limit', 'shot_validation', 'state_guard',
-        'modes', 'server_modes', 'server' }) do
+        'droits', 'bans_pur', 'roles', 'modes', 'server_modes', 'server' }) do
         s.core:load(BASE .. 'gf_core/' .. f .. '.lua')
     end
 

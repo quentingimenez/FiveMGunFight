@@ -46,7 +46,7 @@ MAPS_JSON = RESSOURCES / "[gunfight]" / "gf_maps" / "data" / "maps.json"
 # lignes (règle A6). Cliquet : chaque valeur ne peut que baisser, et une entrée
 # devient caduque dès que le fichier repasse sous la limite ou disparaît.
 TAILLES_TOLEREES = {
-    "server-data/resources/[gunfight]/gf_admin/html/app.js": 832,
+    "server-data/resources/[gunfight]/gf_admin/html/app.js": 830,
     "server-data/resources/[gunfight]/gf_attack/rules.lua": 693,
     "server-data/resources/[gunfight]/gf_attack/server.lua": 775,
     "server-data/resources/[gunfight]/gf_core/server.lua": 913,

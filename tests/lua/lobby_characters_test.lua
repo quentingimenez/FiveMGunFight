@@ -53,6 +53,7 @@ local function newServer(options)
                 GetMode = function(_, src) return s.modes[src] end,
                 SetMode = function() return true end,
                 CountPlayersInMode = function() return 0 end,
+                Peut = function() return s.admin end,
             },
             gf_db = { Pret = function() return s.dbReady end },
         },
