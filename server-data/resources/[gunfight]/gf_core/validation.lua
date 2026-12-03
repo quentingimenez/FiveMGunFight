@@ -142,6 +142,114 @@ function Validation.tueurCreditable(entree, maintenant, fenetre_ms, meme_mode, v
     return tireur, entree.weapon
 end
 
+-- Une « vie » suit un joueur entre deux apparitions :
+--   depuis     : heure de l'apparition
+--   spectateur : vrai = jamais surveillé
+--   mort       : vrai dès que sa mort est traitée
+--   ped        : personnage déjà vu vivant depuis l'apparition (nil sinon)
+--   zeros      : lectures de vie à 0 de suite
+--   annonceDue : heure limite de l'annonce attendue après une mort constatée
+
+--- Vie ouverte à chaque apparition.
+function Validation.nouvelleVie(ancienne, maintenant, spectateur)
+    return {
+        depuis = maintenant, spectateur = spectateur and true or false, mort = false, zeros = 0,
+        annonceDue = ancienne and ancienne.annonceDue,
+    }
+end
+
+--- Ferme la vie. `delaiAnnonce` (ms) : seulement si le serveur a constaté la
+--- mort avant l'annonce du client.
+function Validation.cloreVie(vie, maintenant, delaiAnnonce)
+    vie = vie or Validation.nouvelleVie(nil, maintenant)
+    vie.mort = true
+    vie.annonceDue = delaiAnnonce and maintenant + delaiAnnonce or nil
+    return vie
+end
+
+--- Vrai si l'annonce du client concerne une mort déjà traitée.
+function Validation.annonceEnDouble(vie, maintenant)
+    if not vie then return false end
+    local limite = vie.annonceDue
+    vie.annonceDue = nil
+    return vie.mort or (limite ~= nil and maintenant < limite)
+end
+
+--- Met la vie à jour avec une lecture (`raison` de mortConfirmee, nil = lecture
+--- ratée). Vrai quand la mort est certaine : personnage vu vivant, puis à 0
+--- `regles.reads` fois de suite, hors de la grâce `regles.graceMs`.
+function Validation.constaterMort(vie, ped, raison, maintenant, regles)
+    if raison == 'vivant' then
+        vie.ped, vie.zeros = ped, 0
+    elseif raison == 'mort' and vie.ped == ped then
+        vie.zeros = vie.zeros + 1
+    else
+        vie.zeros = 0
+    end
+    return vie.zeros >= math.max(1, regles.reads) and maintenant - vie.depuis >= regles.graceMs
+end
+
+--- Un passage de surveillance : appelle traiter(src, mode, maintenant) pour
+--- chaque mort constatée. `lire(src)` rend le résultat de mortConfirmee. Une
+--- erreur (lecture ou traitement) ne cache que ce joueur, et les erreurs de
+--- traitement sont rendues. Une annonce en attente a déjà ses propres relectures.
+function Validation.surveillerMorts(modes, vies, enAttente, lire, maintenant, regles, traiter)
+    local morts, erreurs = {}, {}
+    for src, mode in pairs(modes) do
+        local vie = vies[src]
+        if mode ~= 'lobby' and vie and not vie.mort and not vie.spectateur and not enAttente[src] then
+            local _, _, raison, ped = pcall(lire, src)
+            if Validation.constaterMort(vie, ped, raison, maintenant, regles) then
+                morts[#morts + 1] = { src = src, mode = mode, vie = vie }
+            end
+        end
+    end
+    for _, m in ipairs(morts) do
+        -- Traiter une mort peut faire réapparaître les suivants (fin de manche).
+        if vies[m.src] == m.vie and modes[m.src] == m.mode then
+            local ok, erreur = pcall(traiter, m.src, m.mode, maintenant)
+            if not ok then erreurs[#erreurs + 1] = ('%s : %s'):format(m.src, tostring(erreur)) end
+        end
+    end
+    return erreurs
+end
+
+--- Que faire d'une annonce de mort après une lecture de la vie ?
+---   'mort'     : le serveur la voit morte ;
+---   'refus'    : vie illisible (personnage absent) ;
+---   'attendre' : encore vivante, la vie peut être en retard. L'attente est
+---                plus longue si un tireur est à créditer (attente.tueur) ;
+---   'non-vue'  : encore vivante à la fin de l'attente. L'annonce est refusée
+---                (ni soin, ni réapparition) ; la surveillance constate la
+---                mort si la vie passe à 0 plus tard.
+function Validation.suiteAnnonce(attente, morte, raison, maintenant, regles)
+    if morte then return 'mort' end
+    if raison ~= 'vivant' then return 'refus' end
+    if attente.essai < regles.tries then return 'attendre' end
+    if attente.tueur and maintenant - attente.debut < regles.damagedWaitMs then return 'attendre' end
+    return 'non-vue'
+end
+
+--- Hash des seules armes acceptées quand l'arme d'un kill vient du client :
+--- catalogue du serveur, poings, et morts du jeu (explosion, véhicule).
+function Validation.armesConnues(config, joaat)
+    local connues = {}
+    for _, arme in pairs(config.Weapons) do connues[joaat(arme.name)] = true end
+    for _, liste in ipairs({ config.ShotValidation.alwaysAllowed, config.ShotValidation.forbidden }) do
+        for _, nom in ipairs(liste) do connues[joaat(nom)] = true end
+    end
+    return connues
+end
+
+--- Arme du kill : celle du dégât vu par le serveur. Sans elle, celle du client,
+--- seulement si c'est le hash (signé ou non) d'une arme de `connues`.
+function Validation.armeDuKill(armeServeur, armeClient, connues)
+    if armeServeur then return armeServeur end
+    local hash = type(armeClient) == 'number' and math.tointeger(armeClient) or nil
+    if hash and hash < 0 then hash = hash + 0x100000000 end
+    return connues[hash] and hash or nil
+end
+
 --- Vérifie côté serveur que la victime est réellement morte.
 ---
 --- `deps` = {
@@ -152,7 +260,8 @@ end
 --- La native `dead` est testée en premier : selon la version de FXServer, la
 --- santé du ped peut encore être positive au moment où l'événement de mort
 --- arrive. Si elle est absente ou échoue, la santé reste le critère de repli.
---- Retourne (ok, raison) ; `raison` vaut 'mort' quand ok vaut true.
+--- Retourne (ok, raison, ped) ; `raison` vaut 'mort' quand ok vaut true, et
+--- `ped` n'est rendu que pour 'mort' et 'vivant'.
 function Validation.mortConfirmee(victime, deps)
     local joueur = math.tointeger(victime)
     if not joueur or joueur <= 0 then return false, 'joueur' end
@@ -165,12 +274,12 @@ function Validation.mortConfirmee(victime, deps)
 
     if type(deps.dead) == 'function' then
         local ok, mort = pcall(deps.dead, ped)
-        if ok and mort == true then return true, 'mort' end
+        if ok and mort == true then return true, 'mort', ped end
     end
 
     local sante = deps.health(ped)
     if not estNombreFini(sante) then return false, 'sante' end
-    if sante > 0 then return false, 'vivant' end
+    if sante > 0 then return false, 'vivant', ped end
 
-    return true, 'mort'
+    return true, 'mort', ped
 end

@@ -293,5 +293,144 @@ verifier('mort : native dead en erreur, santé positive refusée', function()
     egal('vivant', raison, 'raison')
 end)
 
+verifier('mort : le personnage lu est rendu', function()
+    for _, sante in ipairs({ 0, 150 }) do
+        local _, _, ped = Validation.mortConfirmee(1, {
+            ped = function() return 5 end,
+            health = function() return sante end,
+        })
+        egal(5, ped, 'personnage, vie ' .. sante)
+    end
+    local _, _, ped = Validation.mortConfirmee(1, {
+        ped = function() return 5 end,
+        health = function() return 150 end,
+        dead = function() return true end,
+    })
+    egal(5, ped, 'personnage, native dead')
+end)
+
+-- ---------------------------------------------------------------- vies
+local REGLES_VIE = { reads = 2, graceMs = 8000 }
+
+verifier('vie : deux lectures à 0 hors de la grâce', function()
+    local vie = Validation.nouvelleVie(nil, 0)
+    egal(false, Validation.constaterMort(vie, 5, 'vivant', 8000, REGLES_VIE), 'vivant')
+    egal(false, Validation.constaterMort(vie, 5, 'mort', 8500, REGLES_VIE), 'première lecture')
+    egal(true, Validation.constaterMort(vie, 5, 'mort', 9000, REGLES_VIE), 'seconde lecture')
+end)
+
+verifier('vie : la grâce finit exactement à graceMs', function()
+    local vie = Validation.nouvelleVie(nil, 1000)
+    Validation.constaterMort(vie, 5, 'vivant', 1500, REGLES_VIE)
+    Validation.constaterMort(vie, 5, 'mort', 2000, REGLES_VIE)
+    egal(false, Validation.constaterMort(vie, 5, 'mort', 8999, REGLES_VIE), 'dans la grâce')
+    egal(true, Validation.constaterMort(vie, 5, 'mort', 9000, REGLES_VIE), 'fin de la grâce')
+end)
+
+verifier('vie : lectures ratées sans personnage vu vivant', function()
+    local vie = Validation.nouvelleVie(nil, 0)
+    for _ = 1, 5 do
+        egal(false, Validation.constaterMort(vie, nil, nil, 9000, REGLES_VIE), 'lecture ratée')
+        egal(false, Validation.constaterMort(vie, nil, 'sante', 9000, REGLES_VIE), 'vie illisible')
+    end
+end)
+
+verifier('vie : reads à 0 ne tue jamais un vivant', function()
+    local vie = Validation.nouvelleVie(nil, 0)
+    egal(false, Validation.constaterMort(vie, 5, 'vivant', 9000, { reads = 0, graceMs = 0 }), 'vivant')
+    egal(true, Validation.constaterMort(vie, 5, 'mort', 9000, { reads = 0, graceMs = 0 }), 'mort')
+end)
+
+verifier('vie : annonce attendue une seule fois, et pas après la limite', function()
+    local vie = Validation.nouvelleVie(Validation.cloreVie(nil, 1000, 500), 1200)
+    egal(true, Validation.annonceEnDouble(vie, 1499), 'avant la limite')
+    egal(false, Validation.annonceEnDouble(vie, 1499), 'une seule fois')
+    vie = Validation.nouvelleVie(Validation.cloreVie(nil, 1000, 500), 1200)
+    egal(false, Validation.annonceEnDouble(vie, 1500), 'à la limite')
+end)
+
+verifier('vie : sans vie connue, une annonce compte', function()
+    egal(false, Validation.annonceEnDouble(nil, 0), 'aucune vie')
+    egal(false, Validation.annonceEnDouble(Validation.nouvelleVie(nil, 0), 0), 'vie ouverte')
+    egal(true, Validation.annonceEnDouble(Validation.cloreVie(nil, 0), 0), 'vie fermée')
+    egal(true, Validation.annonceEnDouble(Validation.cloreVie(nil, 0, false), 0), 'vie fermée, annoncée')
+end)
+
+verifier('vie : une mort annoncée efface une annonce encore attendue', function()
+    local vie = Validation.nouvelleVie(Validation.cloreVie(nil, 0, 10000), 100)
+    vie = Validation.nouvelleVie(Validation.cloreVie(vie, 200, false), 300)
+    egal(false, Validation.annonceEnDouble(vie, 400), 'annonce suivante')
+end)
+
+verifier('annonce : suite donnée selon la vie, les essais et le tireur', function()
+    local regles = { tries = 8, damagedWaitMs = 15000 }
+    local sansTireur = { debut = 0, essai = 7 }
+    egal('mort', Validation.suiteAnnonce(sansTireur, true, 'mort', 0, regles), 'vue morte')
+    egal('refus', Validation.suiteAnnonce(sansTireur, false, 'ped', 0, regles), 'personnage absent')
+    egal('attendre', Validation.suiteAnnonce(sansTireur, false, 'vivant', 0, regles), 'essai 7')
+    sansTireur.essai = 8
+    egal('non-vue', Validation.suiteAnnonce(sansTireur, false, 'vivant', 0, regles), 'essai 8')
+    local avecTireur = { debut = 1000, essai = 8, tueur = 3 }
+    egal('attendre', Validation.suiteAnnonce(avecTireur, false, 'vivant', 15999, regles), 'tireur à créditer')
+    egal('non-vue', Validation.suiteAnnonce(avecTireur, false, 'vivant', 16000, regles), 'fin de l\'attente')
+end)
+
+verifier('surveillance : joueur sans vie ou annonce en attente ignoré', function()
+    local vie = Validation.nouvelleVie(nil, 0)
+    vie.ped, vie.zeros = 2, 1
+    local lus = {}
+    local erreurs = Validation.surveillerMorts({ [1] = 'redzone', [2] = 'redzone' }, { [2] = vie }, { [2] = {} },
+        function(src)
+            lus[#lus + 1] = src
+            return true, 'mort', src
+        end, 9000, REGLES_VIE, function() error('aucune mort attendue') end)
+    egal(0, #lus, 'aucune lecture')
+    egal(0, #erreurs, 'aucune mort')
+end)
+
+verifier('surveillance : erreurs isolées, vie changée en cours de passage ignorée', function()
+    local modes = { [1] = 'redzone', [2] = 'redzone', [3] = 'redzone' }
+    local vies, traites = {}, {}
+    for src = 1, 3 do
+        vies[src] = Validation.nouvelleVie(nil, 0)
+        vies[src].ped, vies[src].zeros = src, 1
+    end
+    local erreurs = Validation.surveillerMorts(modes, vies, {}, function(src) return true, 'mort', src end, 9000,
+        REGLES_VIE, function(src, mode, maintenant)
+            traites[#traites + 1] = src
+            egal('redzone', mode, 'mode')
+            egal(9000, maintenant, 'heure')
+            -- Le premier traité fait réapparaître un joueur et change l'autre de mode.
+            if #traites == 1 then
+                local autres = {}
+                for autre = 1, 3 do
+                    if autre ~= src then autres[#autres + 1] = autre end
+                end
+                vies[autres[1]] = Validation.nouvelleVie(nil, 9000)
+                modes[autres[2]] = 'attack'
+            end
+            error('panne')
+        end)
+    egal(1, #traites, 'un seul joueur traité')
+    egal(1, #erreurs, 'erreur rendue')
+    vrai(erreurs[1]:find('panne', 1, true), 'texte de l\'erreur')
+end)
+
+verifier('arme : le serveur gagne, celle du client doit être connue', function()
+    local connues = Validation.armesConnues({
+        Weapons = { a = { name = 'A' } },
+        ShotValidation = { alwaysAllowed = { 'B' }, forbidden = { 'C' } },
+    }, function(nom) return ({ A = 0xF0000000, B = 2, C = 3 })[nom] end)
+    egal(9, Validation.armeDuKill(9, 2, connues), 'serveur')
+    egal(2, Validation.armeDuKill(nil, 2, connues), 'toujours autorisée')
+    egal(3, Validation.armeDuKill(nil, 3.0, connues), 'mort du jeu')
+    egal(0xF0000000, Validation.armeDuKill(nil, 0xF0000000, connues), 'catalogue')
+    egal(0xF0000000, Validation.armeDuKill(nil, 0xF0000000 - 0x100000000, connues), 'hash signé')
+    for _, valeur in ipairs({ 4, 'A', '2', true, {}, 0 / 0, math.huge, 2.5, 2 - 0x200000000 }) do
+        egal(nil, Validation.armeDuKill(nil, valeur, connues), 'valeur ' .. tostring(valeur))
+    end
+    egal(nil, Validation.armeDuKill(nil, nil, connues), 'aucune arme')
+end)
+
 print(('\n%d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))
 if echecs > 0 then os.exit(1) end
