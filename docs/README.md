@@ -69,6 +69,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0005-charte-graphique-nui.md`](adr/0005-charte-graphique-nui.md) | charte graphique des interfaces NUI |
 | [`adr/0006-killcam-video.md`](adr/0006-killcam-video.md) | killcam vidéo : capture de l'écran du tueur (remplacé par 0012) |
 | [`adr/0012-killcam-video-pov.md`](adr/0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image, envoi par morceaux, lecteur et liste admin |
+| [`adr/0013-classement-touche-tab.md`](adr/0013-classement-touche-tab.md) | classement sur TAB au lieu de Z/W |
 
 ## Règles en une ligne
 

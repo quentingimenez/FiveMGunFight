@@ -216,7 +216,7 @@ la documentation et les exemples.
 4. Tire uniquement **dans** la zone ; hors zone, le tir est bloqué et le joueur
    subit des dégâts.
 5. Meurs : réapparition à pied après 3 s. Vérifie KILLS / MORTS / K/D et le
-   classement avec **Z**.
+   classement avec **TAB**.
 6. En admin, dans la console F8 : `endgame` termine la partie (podium puis map
    suivante), `nextmap` relance sur la map suivante.
 

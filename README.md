@@ -145,7 +145,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 | `redzone` | tous | rejoindre la Redzone |
 | `pos` | tous | affiche ta position (pour créer de nouvelles zones) |
 | `lobbyui` | tous | réaffiche l'interface du lobby si elle a disparu |
-| touche **Z** (maintenue) | tous | classement |
+| touche **TAB** (maintenue) | tous | classement |
 | touches **1** et **2** | tous | sortir l'arme choisie en 1re / 2e position (la roue des armes de GTA est désactivée) |
 | touche **Échap** | tous | ouvre le menu pause GUNFIGHT (profil, règlement, Discord, quitter) à la place du menu natif |
 | touche **F10** | admin | ouvre le panneau d'administration (aussi depuis le menu Échap) |
@@ -705,7 +705,8 @@ Décisions consignées : [ADR 0001 — protection de branche](docs/adr/0001-prot
 [ADR 0003 — méthode de développement](docs/adr/0003-methode-de-developpement.md)
 et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md),
 puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-graphique-nui.md)
-et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md).
+et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md),
+puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md).
 
 État réel à ne pas surinterpréter :
 
