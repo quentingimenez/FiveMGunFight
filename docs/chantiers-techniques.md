@@ -59,6 +59,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C31 | Motifs de débit de `gf_stats/trefles.lua` (verrou sans délai de garde, remboursement sans contrôle) | haute | ⬜ | — | — |
 | C32 | Scène du lobby refaite à chaque état, côté page et créateur | basse | ⬜ | — | P5 |
 | C33 | Armes trop lourdes en mémoire | haute | 🟡 | — | P1, V8 |
+| C34 | Modèles d'armes en double | moyenne | 🟡 | — | P1, V6 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -790,3 +791,46 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   arme modifiée vue en jeu (en main, en visée, chargeur, casier).
 - **Voir aussi** : `scripts/installer_carspack.py` juge encore les fichiers lourds
   d'après leur taille sur le disque (C27).
+
+## C34 — Modèles d'armes en double
+
+- **Constat** (après #204, qui retire 62 armes) : 314 fichiers en trop dans
+  `gf_weapons` (358,3 Mo) avant la livraison ci-dessous, 292 après (339,4 Mo).
+  Surtout des chargeurs copiés pour chaque coloris (177 fichiers, 275,9 Mo).
+  Mesure : `py scripts/doublons_modeles.py`.
+- **Livré** : 22 fichiers `_hi.ydr` identiques au modèle normal retirés
+  (18,9 Mo), dont l'arme n'a plus aucune haute qualité (les `+hi.ytd` étaient
+  déjà retirés par #201). Contrôle qui refuse tout nouveau doublon et toute haute
+  qualité inutile.
+- **Faire**, un essai à la fois, chacun dans sa PR :
+  1. **Haute qualité restante** : 4 `_hi.ydr` identiques dont le `+hi.ytd`
+     diffère (6,2 Mo). Pas les véhicules ([pièges § 10](pieges-fivem.md)).
+  2. **Textures de chargeurs partagées** : plusieurs `txdName` vers une seule
+     `.ytd` (162 Mo au plus). Le dépôt le fait déjà pour 23 fichiers, dont
+     `silencerpaj.ytd` partagé par trois accessoires.
+  3. **Modèles de chargeurs partagés** : plusieurs composants avec le même
+     `<Model>` (93,3 Mo au plus). À évaluer seulement après les textures.
+- **Essai en jeu** (humain, T6), avant et après, sur une copie locale :
+  1. noter `strmem` et la taille de `server-cache-priv` avant le changement ;
+  2. changer **une** famille : dans `WEAPON_DEAGLEDRUMBLUE`, mettre
+     `<txdName>w_pi_deagledrum_mag1</txdName>` pour le modèle
+     `w_pi_deagledrumblue_mag1`, puis supprimer
+     `w_pi_deagledrumblue_mag1.ytd` (3,5 Mo) ;
+  3. recréer le serveur, quitter FiveM complètement, se reconnecter ;
+  4. avec cette arme **seule** (sans avoir sorti l'arme `DEAGLEDRUM`) : vue à la
+     première personne, vue épaule, rechargement, arme au sol, inspection de
+     près. Le chargeur doit être texturé, ni blanc, ni noir, ni damier ;
+  5. sortir et ranger dix fois les deux armes, puis revenir au lobby et
+     repartir : même résultat, aucun message rouge en F8 ;
+  6. un second joueur regarde l'arme dans les mains du premier, à 1 m, 10 m et
+     50 m ;
+  7. seulement si tout passe : étendre à la famille (10 coloris, 35,5 Mo), puis
+     aux 10 autres copies identiques d'autres pistolets (35,5 Mo), en refaisant 3 à 6
+     sur trois armes tirées au hasard.
+  Pour la haute qualité : même essai sur `w_ar_blackflagar`, dont le `+hi.ytd`
+  identique au normal a été retiré par #201 alors que son `_hi.ydr` diffère (cas
+  non prouvé, [pièges § 10](pieges-fivem.md)).
+- **Matière brute** : `scripts/doublons_modeles.txt`.
+- **Outils** : `scripts/doublons_modeles.py`, `scripts/journal_client.py`.
+- **Preuve** : captures avant et après identiques, aucun avertissement dans le
+  journal client, baisse mesurée de `strmem`.
