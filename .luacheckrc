@@ -87,6 +87,8 @@ globals = {
   "GardeEtat",
   -- Garde réseau de gf_core (net_guard.lua).
   "GardeReseau",
+  -- Rejeu d'une apparition ratée (gf_core/apparition.lua).
+  "Apparition",
   -- Globale fournie par le runtime FiveM (W112 sur les champs mutés).
   "GlobalState",
   "Journal",

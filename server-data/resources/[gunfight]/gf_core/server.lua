@@ -14,6 +14,7 @@ local RateLimit = _G.RateLimit
 local ShotValidation = _G.ShotValidation
 local GardeEtat = _G.GardeEtat
 local GfModeRegistre = _G.GfModeRegistre
+local GfApparition = _G.GfApparition
 
 local Modes = {}        -- [src] = 'lobby' | mode enregistré
 GfModeRegistre.suivre(Modes)
@@ -27,7 +28,6 @@ local Equipes = {}      -- [src] = identifiant d'équipe ('A'|'B') ou nil
 -- le rétablissement de la valeur serveur (toujours immédiat).
 local Anomalies = {}
 local Spawning = {}     -- [src] = true tant qu'un spawn vient d'être envoyé (anti doublon)
-local SpawnOpts = {}    -- [src] = dernier spawn envoyé (rejouable si le client l'a raté)
 local lastDeath = {}    -- [src] = GetGameTimer() de la dernière mort (anti doublon)
 local DeathPending = {} -- [src] = true pendant que la mort attend la santé à 0 côté serveur
 local Multi = {}        -- [src] = { count, last } pour les multi-kills
@@ -159,6 +159,7 @@ local function setProtected(src, on)
 end
 
 local function freeze(src, on)
+    GfApparition.actualiser(src, { freeze = on and true or false })
     TriggerClientEvent('gf_core:freeze', src, on and true or false)
 end
 
@@ -192,9 +193,10 @@ local function spawn(src, opts)
     -- doit pas renvoyer un second gf_core:spawn (le client n'a pas encore
     -- pu conserver le premier).
     Spawning[src] = true
-    SpawnOpts[src] = opts
+    GfApparition.ordonner(src, opts)
     SetTimeout(3000, function()
-        if Spawning[src] then Spawning[src] = nil end
+        Spawning[src] = nil
+        GfApparition.observer(src)
     end)
     TriggerEvent('gf:spawned', src, opts.armour)
     TriggerClientEvent('gf_core:spawn', src, opts)
@@ -439,6 +441,7 @@ local function giveWeapons(src, ids, armour)
         if entree.name then noms[#noms + 1] = entree.name end
     end
     Armes[src] = ShotValidation.ensembleArmes(noms)
+    GfApparition.actualiser(src, { weapons = liste, armour = armour or Config.SelectionArmour })
     TriggerClientEvent('gf_core:giveWeapons', src, liste, armour or Config.SelectionArmour)
     TriggerEvent('gf:armourGranted', src)
 end
@@ -449,6 +452,7 @@ local function updateWeapons(src, ids)
     local noms = {}
     for _, entree in ipairs(liste) do noms[#noms + 1] = entree.name end
     Armes[src] = ShotValidation.ensembleArmes(noms)
+    GfApparition.actualiser(src, { weapons = liste })
     TriggerClientEvent('gf_core:updateWeapons', src, liste)
 end
 
@@ -507,12 +511,12 @@ RegisterNetEvent('gf_core:ready', function()
         spawnLobby(src)
         return
     elseif current then
-        -- Reconnexion en plein mode : rejouer le dernier spawn reçu par le
-        -- serveur, pour ne pas laisser le joueur sans personnage.
-        if not Spawning[src] and SpawnOpts[src] then
-            print(('[gf_core] ready %s : re-spawn mode %s'):format(src, current))
-            spawn(src, SpawnOpts[src])
-        end
+        -- Apparition ratée en plein mode : rejouée une fois, avec la protection
+        -- actuelle, si le serveur n'a jamais vu ce personnage (apparition.lua).
+        if Spawning[src] then return end
+        local ordre, raison = GfApparition.rejeu(src, Proteges[src])
+        if raison then journaliserRefus(src, 'gf_core:ready', raison) end
+        if ordre then spawn(src, ordre) end
         return
     end
 
@@ -533,7 +537,7 @@ AddEventHandler('playerDropped', function()
     Equipes[src] = nil
     GardeEtat.oublier(Anomalies, src)
     Spawning[src] = nil
-    SpawnOpts[src] = nil
+    GfApparition.oublier(src)
     lastDeath[src] = nil
     DeathPending[src] = nil
     lastDamager[src] = nil

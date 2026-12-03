@@ -254,7 +254,7 @@ local function newHarness(admin)
         'gf_core/config.lua', 'gf_core/validation.lua', 'gf_core/rate_limit.lua',
         'gf_core/shot_validation.lua', 'gf_core/state_guard.lua',
         'gf_core/modes.lua',
-        'gf_core/server_modes.lua',
+        'gf_core/server_modes.lua', 'gf_core/apparition.lua', 'gf_core/server_apparition.lua',
         'gf_core/droits.lua', 'gf_core/bans_pur.lua', 'gf_core/roles.lua',
         'gf_core/server.lua',
     })
