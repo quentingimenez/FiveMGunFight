@@ -265,6 +265,37 @@ pour réessayer après la correction d'un fichier ayant fait planter une capture
 Rien à changer pour la production : le volume `thumbs` contient toutes les
 familles.
 
+## Fichiers en double
+
+Deux fichiers identiques sous deux noms sont téléchargés et gardés en mémoire
+deux fois. `scripts/doublons_modeles.py` les compte :
+
+```powershell
+py scripts/doublons_modeles.py                # mesure, par groupe et par famille
+py scripts/doublons_modeles.py --controle     # ce que la CI vérifie
+```
+
+La CI compare à `scripts/doublons_modeles.txt` (doublons déjà connus) et refuse :
+
+| Message | Que faire |
+|---|---|
+| `… est identique à …` | partager le modèle (`<Model>` du composant) ou la texture (`txdName` de `weaponarchetypes.meta`), puis essayer en jeu (chantier [C34](chantiers-techniques.md)). Sinon, accepter le doublon avec `--ecrire-reference` : il se voit dans le diff de la PR |
+| `… n'est plus un doublon` | un doublon a disparu : `--ecrire-reference` |
+| `… haute qualité identique au modèle normal` | supprimer ce `_hi.ydr` ou `+hi.ytd` ; `ajouter_arme.py` ne le copie déjà plus. La référence ne peut pas l'accepter |
+| `… modèle normal absent` | remettre le fichier normal : c'est lui que le jeu charge par son nom |
+
+La référence `scripts/doublons_modeles.txt` a une section `[ressource]` par ressource,
+puis un groupe de noms par ligne, séparés par des espaces. Elle ne contient aucun des
+signes suivants : virgule, deux-points, signe égal, barre verticale, chevron, point
+d'interrogation. Un JSON à virgules faisait signaler l'analyse des secrets (gitleaks)
+sur un nom de fichier qui contient le mot clé « key » (par exemple bigdrakey) : la
+référence reste donc en texte brut.
+
+Dans une copie sans `stream/` (sparse-checkout), le contrôle lit les empreintes
+dans l'index Git. Si le dossier manque et que l'index ne le donne pas (Git
+illisible, ou dossier supprimé sans sparse-checkout), il affiche « NON VÉRIFIÉE »
+et le test est marqué sauté. La CI fait un clone complet : elle a tous les fichiers.
+
 ## Dépannage
 
 | Symptôme | Cause / solution |

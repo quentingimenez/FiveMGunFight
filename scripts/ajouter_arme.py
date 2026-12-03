@@ -8,7 +8,9 @@ Ce que fait le script :
   1. trouve l'arme dans weapons.meta (<Name>WEAPON_…</Name>) ;
   2. copie les modèles (.ydr/.ytd/.yft) dans gf_weapons/stream/ ; un .ytd de
      plus de 4 Mo est refusé (textures lourdes) : le réduire à 1024 px, ou
-     relancer avec --accepter-textures-lourdes ;
+     relancer avec --accepter-textures-lourdes ; la haute qualité (_hi.ydr,
+     +hi.ytd) identique au modèle normal n'est pas copiée, et les fichiers déjà
+     présents sous un autre nom sont signalés (scripts/doublons_modeles.py) ;
   3. copie les réglages (.meta, accessoires compris) dans gf_weapons/data/<ARME>/ ;
   4. reprend les noms affichés du pack (AddTextEntry des .lua, lus comme du texte,
      jamais exécutés) dans data/<ARME>/names.json ;
@@ -39,6 +41,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import doublons_modeles  # noqa: E402
 import poids_modeles  # noqa: E402
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -145,6 +148,18 @@ def main() -> int:
     noms = noms_du_pack(fichiers)
     nom = args.nom or joli(noms.get(arme, "")) or ident
     notes: list[str] = []
+    # Haute qualité identique au modèle normal : jamais copiée (le contrôle la refuse).
+    inutiles = set(doublons_modeles.hd_inutiles({f.name.lower(): doublons_modeles.empreinte(f) for f in stream}))
+    stream = [f for f in stream if f.name.lower() not in inutiles]
+    notes += [f"{nom} non copié : identique au modèle normal" for nom in sorted(inutiles)]
+    # Fichiers déjà livrés sous un autre nom : le contrôle les refusera.
+    poids = {f.stat().st_size for f in stream}
+    presents = {doublons_modeles.empreinte(f): f.name for f in sorted((RESSOURCE / "stream").glob("*"))
+                if f.suffix.lower() in MODELES and f.stat().st_size in poids}
+    for f in stream:
+        jumeau = presents.get(doublons_modeles.empreinte(f), f.name.lower())
+        if jumeau != f.name.lower():
+            notes.append(f"{f.name.lower()} identique à {jumeau} : voir « Fichiers en double » du guide")
     photo = next((f for f in fichiers if f.suffix.lower() == ".png" and f.stem.upper() == arme), None)
     photo_cible = PHOTOS / f"{arme}.png"
     if photo:

@@ -272,3 +272,30 @@ essai**.
 - **Le calcul est exact** : une fois décompressé, un modèle fait exactement la
   somme des deux parts (867 fichiers vérifiés, dont tous ceux qui ont le bit 4 des
   pages, décompressés avec zlib).
+
+## 10. Textures et haute qualité des armes
+
+Ce qui suit est vérifié dans les fichiers du dépôt, dans les photos prises en jeu
+par `gf_thumbs` et dans le code public de FiveM (`citizenfx/fivem`, commit
+`8cbec36a`). Les inférences sont marquées. Le moteur de GTA lui-même n'est pas public.
+
+- **La texture d'un modèle est celle de `txdName`**, dans
+  `weaponarchetypes.meta`, pas celle du fichier du même nom. `w_ar_akpaj.ydr`
+  prend `akpaj.ytd` : la photo de l'arme est bien texturée, et il n'y a pas de
+  `w_ar_akpaj.ytd`.
+- **Le nom du fichier est le nom du modèle** : FiveM l'enregistre sans son
+  extension (`LoadStreamingFile.cpp`, `FindSlot(nameWithoutExt)`).
+- **`_hi.ydr` et `+hi.ytd` ne sont cités dans aucun `.meta`** (`git grep` sur
+  tout le dépôt). Le jeu les charge donc par leur nom : inférence, le moteur n'est
+  pas public. Sans eux, une arme utilise son modèle normal : avant #204 et la
+  correction C34, 233 armes du dépôt n'avaient aucun de ces fichiers, et 232 ont une photo prise
+  en jeu (`WEAPON_SUNCHASEREASTER` n'en a pas).
+- **Un `_hi.yft` de véhicule identique au modèle normal n'est pas inutile.** Sa
+  présence force le niveau de détail le plus haut ; sans lui, la fonction rend le
+  niveau moyen (`CrashFixes.DecalCallbacks.cpp`, commentaire lignes 36 à 44).
+  Beaucoup de créateurs copient le fichier exprès. FiveM corrige le plantage sans
+  ce fichier pour les véhicules seulement.
+- **Non prouvé** : avec un `_hi.ydr` différent et un `+hi.ytd` identique (ou
+  l'inverse), on ne sait pas où le modèle haute qualité prend ses textures.
+  Les 14 `+hi.ytd` de ce cas ont été retirés par #201 ; les 4 paires inverses
+  qui restent après #204 sont laissées en place jusqu'à l'essai en jeu (chantier [C34](chantiers-techniques.md)).
