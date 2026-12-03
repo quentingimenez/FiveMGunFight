@@ -248,6 +248,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_admin:LogAction
   - gf_db:Pret
+  - gf_lobby:RestoreLobbyWorld
   - gf_redzone:CanChangeWeapons
   - gf_vehicles:GetVehicles
   - gf_vehicles:SanitizeCustom
@@ -255,7 +256,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Événements émis
   - gf_vehicles:openMenu
 - Événements écoutés
-  - Aucun.
+  - gf:modeJoined
+  - gf:modeLeft
 - State bags écrits
   - gf_vehicle
   - gf_vehicle_custom
@@ -269,6 +271,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dépendances optionnelles
   - gf_admin
   - gf_db
+  - gf_lobby
   - gf_redzone
   - gf_vehicles
 - Dette
@@ -363,6 +366,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - ForceLaunchQueue
   - GetCfxProfile
   - GetLobbyAppearance
+  - RestoreLobbyWorld
 - Exports consommés
   - gf_admin:LogAction
   - gf_attack:CanJoin
@@ -737,9 +741,9 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 | gf:matchEnded | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
 | gf:matchResults | gf_attack, gf_redzone | gf_journal |
 | gf:matchStarted | gf_attack, gf_redzone | gf_journal |
-| gf:modeJoined | gf_core | gf_attack, gf_journal, gf_lobby, gf_redzone |
+| gf:modeJoined | gf_core | gf_attack, gf_inventory, gf_journal, gf_lobby, gf_redzone |
 | gf:modeKill | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
-| gf:modeLeft | gf_core | gf_attack, gf_audit, gf_journal, gf_lobby, gf_redzone |
+| gf:modeLeft | gf_core | gf_attack, gf_audit, gf_inventory, gf_journal, gf_lobby, gf_redzone |
 | gf:phase | gf_attack, gf_redzone | gf_journal |
 | gf:playerKilled | gf_core | gf_attack, gf_audit, gf_journal, gf_killcam, gf_redzone |
 | gf:roundEnded | gf_attack | gf_journal |

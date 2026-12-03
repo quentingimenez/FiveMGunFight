@@ -11,6 +11,7 @@
   "consomme": [
     "gf_admin:LogAction",
     "gf_db:Pret",
+    "gf_lobby:RestoreLobbyWorld",
     "gf_redzone:CanChangeWeapons",
     "gf_vehicles:GetVehicles",
     "gf_vehicles:SanitizeCustom",
@@ -19,7 +20,10 @@
   "emet": [
     "gf_vehicles:openMenu"
   ],
-  "ecoute": [],
+  "ecoute": [
+    "gf:modeJoined",
+    "gf:modeLeft"
+  ],
   "state_bags": {
     "ecrit": [
       "gf_vehicle",
@@ -39,6 +43,7 @@
     "optionnelles": [
       "gf_admin",
       "gf_db",
+      "gf_lobby",
       "gf_redzone",
       "gf_vehicles"
     ]

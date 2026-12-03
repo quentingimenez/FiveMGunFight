@@ -518,6 +518,7 @@ Règles :
 | Contexte | Bucket |
 |---|---|
 | Lobby (escouade `id`) | `1000 + id` |
+| Custom d'une voiture (joueur `src`) | `1 000 000 + src` |
 | Attaque de zone | 1 |
 | Redzone | 2 |
 
@@ -525,6 +526,11 @@ Le bucket est appliqué par le serveur à l'entrée dans le lobby, à chaque
 changement d'escouade et lors d'une réinscription. Le client ne le définit
 jamais. Chaque escouade est donc isolée : la scène 3D ne montre que ses membres,
 et les invitations sont le seul moyen de la rejoindre.
+
+Le menu CUSTOM d'une voiture (`gf_inventory`) sort le joueur du monde de son
+escouade. À la fermeture, `exports.gf_lobby:RestoreLobbyWorld(src)` l'y remet,
+d'après son escouade du moment ; l'export rend `false` et ne change rien si le
+joueur n'est pas au lobby.
 
 ### 6.3 Placement et apparence
 

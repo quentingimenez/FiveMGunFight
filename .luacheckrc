@@ -43,6 +43,8 @@ globals = {
   "ThumbsIndex",
   -- Règle des coloris de gf_inventory (coloris.lua).
   "GFInventaireColoris",
+  -- Sessions du menu CUSTOM de voiture (gf_inventory/custom.lua).
+  "GFInventaireCustom",
   -- Garage de gf_inventory (garage.lua), lu par server.lua pour le casier.
   "GFGarage",
   "GFLobbyAppearance",
