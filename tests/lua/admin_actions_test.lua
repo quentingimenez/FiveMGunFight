@@ -382,6 +382,10 @@ check(tpGoto ~= nil and type(tpGoto.data) == 'table'
     'goto : coordonnées exactes de la cible')
 check(notice(1, 'Téléporté près de Charlie.') ~= nil, 'goto : reply exact')
 verifierAudit(1, 'goto', 3, nil, 'goto succès')
+local prevuGoto = entry('local', 'gf:teleported')
+check(prevuGoto ~= nil and prevuGoto.data[1] == 1 and #prevuGoto.data == 1,
+    'goto : déplacement annoncé à l’audit pour l’administrateur')
+check(prevuGoto ~= nil and prevuGoto.ordre < tpGoto.ordre, 'goto : audit prévenu avant le client')
 
 reinitialiser()
 appeler('bring', 1, { '3' })
@@ -393,6 +397,10 @@ check(tpBring ~= nil and type(tpBring.data) == 'table'
 check(notice(3, 'Un administrateur t’a téléporté.') ~= nil, 'bring : notification de la cible')
 check(notice(1, 'Charlie téléporté près de toi.') ~= nil, 'bring : reply exact')
 verifierAudit(1, 'bring', 3, nil, 'bring succès')
+local prevuBring = entry('local', 'gf:teleported')
+check(prevuBring ~= nil and prevuBring.data[1] == 3 and #prevuBring.data == 1,
+    'bring : déplacement annoncé à l’audit pour la cible')
+check(prevuBring ~= nil and prevuBring.ordre < tpBring.ordre, 'bring : audit prévenu avant le client')
 
 reinitialiser()
 appeler('goto', 1, { '1' })
@@ -610,6 +618,11 @@ end
 check(not versCible,
     'spectate démarrage avec changement de monde : aucun événement vers la cible')
 verifierAudit(1, 'spectate', 3, nil, 'spectate démarrage avec changement de monde')
+local vueDebut = entries('local', 'gf:spectating')
+check(#vueDebut == 1 and vueDebut[1].data[1] == 1 and vueDebut[1].data[2] == true,
+    'spectate démarrage : l’audit sait que l’admin 1 regarde')
+check(#vueDebut == 1 and startMonde ~= nil and vueDebut[1].ordre < startMonde.ordre,
+    'spectate démarrage : audit prévenu avant le client')
 
 -- Rejouer la même commande sur la même cible : arrêt avec restauration du monde.
 reinitialiser()
@@ -624,6 +637,11 @@ check(entry('client', 'gf_admin:spectateStart') == nil,
     'spectate rejoué : aucun nouveau spectateStart')
 check(notice(1, 'Vue arrêtée.') ~= nil, 'spectate rejoué : reply exact')
 check(#audits == 0, 'spectate rejoué : aucun nouvel audit')
+local vueFin = entries('local', 'gf:spectating')
+check(#vueFin == 1 and vueFin[1].data[1] == 1 and vueFin[1].data[2] == false,
+    'spectate rejoué : l’audit sait que l’admin 1 ne regarde plus')
+check(#vueFin == 1 and stopRejouer ~= nil and vueFin[1].ordre < stopRejouer.ordre,
+    'spectate rejoué : audit prévenu avant le client')
 
 -- Démarrage sans changement de monde : aucun Set au démarrage.
 reinitialiser()

@@ -231,7 +231,8 @@ retirée.
 1. En admin, `startround` dans la console F8 force une manche avec les joueurs
    déjà dans le mode.
    En solo, la manche se termine au chrono : pour la laisser défiler, sors de
-   la zone (le chrono se met en pause tant qu'un attaquant vivant est dedans).
+   la zone (le chrono se met en pause tant qu'un attaquant vivant est dedans ;
+   la pause n'a pas de limite, sauf si `Config.MaxPauseEnabled` est activé).
 2. Déroulé : **10 s** de choix des armes (2 armes), **15 s** de placement,
    **180 s** de combat. Les camps s'inversent entre les manches ; la première
    équipe à **2 manches** gagne.

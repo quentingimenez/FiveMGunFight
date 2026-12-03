@@ -17,6 +17,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_vehicles:GetVehicles
 - Événements émis
   - gf:healGranted
+  - gf:spectating
+  - gf:teleported
   - gf_ui:announce
   - gf_ui:notify
 - Événements écoutés
@@ -67,6 +69,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf:modeKill
   - gf:phase
   - gf:roundEnded
+  - gf:spectating
   - gf_ui:announce
   - gf_ui:hud
   - gf_ui:items
@@ -104,7 +107,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - Aucun.
 - Exports consommés
-  - gf_core:GetMode
+  - gf_core:GetPlayersInMode
 - Événements émis
   - gf:anomalie
 - Événements écoutés
@@ -112,9 +115,12 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf:healGranted
   - gf:hit
   - gf:itemUsed
+  - gf:modeJoined
   - gf:modeLeft
   - gf:playerKilled
   - gf:spawned
+  - gf:spectating
+  - gf:teleported
 - State bags écrits
   - Aucun.
 - State bags lus
@@ -766,10 +772,12 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 | gf:matchEnded | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
 | gf:matchResults | gf_attack, gf_redzone | gf_journal |
 | gf:matchStarted | gf_attack, gf_redzone | gf_journal |
-| gf:modeJoined | gf_core | gf_attack, gf_inventory, gf_journal, gf_lobby, gf_redzone |
+| gf:modeJoined | gf_core | gf_attack, gf_audit, gf_inventory, gf_journal, gf_lobby, gf_redzone |
 | gf:modeKill | gf_attack, gf_redzone | gf_journal, gf_pass, gf_stats |
 | gf:modeLeft | gf_core | gf_attack, gf_audit, gf_inventory, gf_journal, gf_lobby, gf_redzone |
 | gf:phase | gf_attack, gf_redzone | gf_journal |
 | gf:playerKilled | gf_core | gf_attack, gf_audit, gf_journal, gf_killcam, gf_redzone |
 | gf:roundEnded | gf_attack | gf_journal |
 | gf:spawned | gf_core | gf_audit |
+| gf:spectating | gf_admin, gf_attack | gf_audit |
+| gf:teleported | gf_admin | gf_audit |

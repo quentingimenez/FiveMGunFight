@@ -28,6 +28,8 @@ Config.WinRounds = 2           -- manches à gagner pour remporter le match
 Config.SelectTime = 10         -- secondes pour choisir ses armes (gelé dans la voiture)
 Config.PlacementTime = 15      -- secondes de placement (zone fermée aux attaquants)
 Config.RoundTime = 180         -- chrono de combat en secondes, en pause si un attaquant vivant est dans la zone
+Config.MaxPauseEnabled = false -- plafond de pause par manche (SEC-10) : désactivé ; valeur à décider par l'utilisateur
+Config.MaxPauseTime = 120      -- si MaxPauseEnabled : pause totale du chrono par manche, en secondes (0 = sans limite) ; au-delà il repart
 Config.EndDelay = 6            -- pause entre deux manches : « Manche gagnée / perdue » (secondes)
 Config.MatchEndDelay = 15      -- pause après la fin d'un match (secondes)
 Config.SwapSidesEveryRound = true

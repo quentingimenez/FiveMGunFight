@@ -244,7 +244,7 @@ local function newHarness(admin)
     local attackEnv = newEnv('gf_attack')
     h.attackEnv = attackEnv
     loadFiles(attackEnv, {
-        'gf_attack/config.lua', 'gf_attack/rules.lua', 'gf_attack/server.lua',
+        'gf_attack/config.lua', 'gf_attack/chrono.lua', 'gf_attack/rules.lua', 'gf_attack/server.lua',
     })
     loadFiles(newEnv('gf_redzone'), {
         'gf_redzone/config.lua', 'gf_redzone/regles.lua', 'gf_redzone/tableau.lua',

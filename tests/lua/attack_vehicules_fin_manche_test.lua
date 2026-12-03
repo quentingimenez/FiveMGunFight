@@ -57,7 +57,7 @@ env = setmetatable({
     return function() end
 end })
 
-for _, f in ipairs({ 'gf_attack/config.lua', 'gf_attack/rules.lua', 'gf_attack/server.lua' }) do
+for _, f in ipairs({ 'gf_attack/config.lua', 'gf_attack/chrono.lua', 'gf_attack/rules.lua', 'gf_attack/server.lua' }) do
     assert(loadfile(base .. f, 't', env))()
 end
 

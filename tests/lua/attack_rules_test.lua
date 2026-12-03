@@ -26,6 +26,7 @@ end
 
 local RACINE = racineDuDepot()
 local MODULE = RACINE .. '/server-data/resources/[gunfight]/gf_attack/'
+dofile(MODULE .. 'chrono.lua')
 dofile(MODULE .. 'rules.lua')
 
 local reussis, echecs = 0, 0
@@ -480,6 +481,124 @@ verifier('chrono en pause : gel puis reprise au premier tic sans attaquant', fun
     local fin = trouverEffet(effets, 'finManche')
     vrai(fin ~= nil, 'manche terminée après reprise')
     egal('Temps écoulé : la défense a tenu la zone', fin.raison, 'raison')
+end)
+
+-- SEC-10 : la pause du chrono a un plafond total par manche (MaxPauseMs, 0 : aucun).
+local function matchAvecPlafond(graine, plafondMs)
+    local config = {}
+    for cle, valeur in pairs(CONFIG) do config[cle] = valeur end
+    config.MaxPauseMs = plafondMs
+    local etat = AttackRules.nouveau(config, nouveauHasard(graine))
+    AttackRules.arrivee(etat, 1)
+    AttackRules.arrivee(etat, 2)
+    AttackRules.changerEquipe(etat, 1, 'A', 0)
+    AttackRules.changerEquipe(etat, 2, 'B', 0)
+    return etat
+end
+
+verifier('plafond de pause : un attaquant toujours dans la zone ne bloque plus la manche', function()
+    local ctx = nouveauContexte(144, 0, 'plafond de pause')
+    local etat = matchAvecPlafond(44, 5000)
+    local t0 = avancerJusquALive(etat, 0)
+    local fin
+    for seconde = 1, 60 do
+        local effets = appliquer(ctx, etat, AttackRules.tic, t0 + seconde * 1000, true)
+        -- Le HUD annonce la pause tant qu'elle dure, plus après.
+        if etat.phase == 'live' then
+            egal(seconde < 5, etat.chronoEnPause, ('chronoEnPause à %d s'):format(seconde))
+        end
+        local e = trouverEffet(effets, 'finManche')
+        if e then fin = { seconde = seconde, effet = e } break end
+    end
+    vrai(fin ~= nil, 'la manche se termine')
+    egal((5000 + CONFIG.RoundTimeMs) / 1000, fin.seconde, 'durée = pause maximale + chrono')
+    egal('B', fin.effet.gagnant, 'la défense gagne au chrono')
+end)
+
+verifier('plafond de pause : la pause est comptée en plusieurs fois', function()
+    local ctx = nouveauContexte(145, 0, 'pause fractionnée')
+    local etat = matchAvecPlafond(45, 5000)
+    local t = avancerJusquALive(etat, 0)
+    local echeance = etat.echeance
+    appliquer(ctx, etat, AttackRules.tic, t + 3000, true)
+    appliquer(ctx, etat, AttackRules.tic, t + 4000, false)
+    egal(echeance + 3000, etat.echeance, 'première pause : 3 s')
+    appliquer(ctx, etat, AttackRules.tic, t + 5000, true)
+    egal(echeance + 4000, etat.echeance, 'deuxième pause : 1 s')
+    egal(true, etat.chronoEnPause, 'il reste 1 s de pause')
+    -- Un tic en retard ne dépasse pas le plafond.
+    appliquer(ctx, etat, AttackRules.tic, t + 9000, true)
+    egal(echeance + 5000, etat.echeance, 'pause limitée à 5 s au total')
+    egal(false, etat.chronoEnPause, 'chrono relancé')
+    appliquer(ctx, etat, AttackRules.tic, t + 10000, true)
+    egal(echeance + 5000, etat.echeance, 'plus aucune pause')
+    egal('live', etat.phase, 'la manche continue jusque la fin du chrono')
+end)
+
+verifier('plafond de pause : remis à zéro à chaque manche', function()
+    local ctx = nouveauContexte(146, 0, 'pause manche suivante')
+    local etat = matchAvecPlafond(46, 5000)
+    egal(0, etat.pauseCumuleeMs, 'aucune pause au départ')
+    local t = avancerJusquALive(etat, 0)
+    appliquer(ctx, etat, AttackRules.tic, t + 6000, true)
+    egal(false, etat.chronoEnPause, 'plafond atteint en manche 1')
+    appliquer(ctx, etat, AttackRules.mort, 1, 2, t + 6100)
+    egal('ended', etat.phase, 'manche 1 finie')
+    t = avancerJusquALive(etat, t + 8000)
+    local echeance = etat.echeance
+    appliquer(ctx, etat, AttackRules.tic, t + 2000, true)
+    egal(true, etat.chronoEnPause, 'pause disponible en manche 2')
+    egal(echeance + 2000, etat.echeance, 'pause comptée en manche 2')
+
+    -- Match arrêté par un admin, puis relancé : même remise à zéro.
+    appliquer(ctx, etat, AttackRules.tic, t + 9000, true)
+    appliquer(ctx, etat, AttackRules.finMatch)
+    egal(0, etat.pauseCumuleeMs, 'pause oubliée à la fin du match')
+    t = avancerJusquALive(etat, t + 10000)
+    appliquer(ctx, etat, AttackRules.tic, t + 2000, true)
+    egal(true, etat.chronoEnPause, 'pause disponible après un match arrêté')
+    AttackRules.reinitialiser(etat)
+    egal(0, etat.pauseCumuleeMs, 'pause oubliée à la réinitialisation')
+    egal(false, etat.chronoEnPause, 'chrono plus en pause à la réinitialisation')
+end)
+
+verifier('plafond de pause : 0 ou absent, la pause reste sans limite', function()
+    for _, plafond in ipairs({ 0, false }) do
+        local ctx = nouveauContexte(147, 0, 'pause sans limite')
+        local etat = matchAvecPlafond(47, plafond or nil)
+        local t = avancerJusquALive(etat, 0)
+        for seconde = 1, 3600 do
+            appliquer(ctx, etat, AttackRules.tic, t + seconde * 1000, true)
+        end
+        egal('live', etat.phase, 'manche toujours en cours après une heure')
+        egal(true, etat.chronoEnPause, 'chrono toujours en pause')
+    end
+end)
+
+verifier('plafond de pause : propriétés sur 200 manches au hasard', function()
+    for graine = 1, 200 do
+        local hasard = nouveauHasard(graine * 7919)
+        local plafond = hasard(20) * 1000
+        local ctx = nouveauContexte(148, graine, 'plafond au hasard')
+        local etat = matchAvecPlafond(graine, plafond)
+        local debut = avancerJusquALive(etat, 0)
+        local t = debut
+        while etat.phase == 'live' do
+            t = t + hasard(3000)
+            local zone = hasard(4) > 1
+            appliquer(ctx, etat, AttackRules.tic, t, zone)
+            vrai(etat.pauseCumuleeMs >= 0 and etat.pauseCumuleeMs <= plafond,
+                ('graine %d : pause %d hors de [0, %d]'):format(graine, etat.pauseCumuleeMs, plafond))
+            if etat.phase == 'live' then
+                egal(debut + CONFIG.RoundTimeMs + etat.pauseCumuleeMs, etat.echeance,
+                    ('graine %d : échéance = chrono + pause'):format(graine))
+                egal(zone and etat.pauseCumuleeMs < plafond, etat.chronoEnPause,
+                    ('graine %d : chronoEnPause'):format(graine))
+            end
+            vrai(t <= debut + CONFIG.RoundTimeMs + plafond + 3000,
+                ('graine %d : manche sans fin'):format(graine))
+        end
+    end
 end)
 
 verifier('match gagné à 2 manches puis retour en waiting', function()
@@ -1449,6 +1568,42 @@ verifier('manche solo : passage en live sans finManche', function()
     egal('live', etat.phase, 'live conservé en solo')
     egal(false, aEffet(effets, 'finManche'), 'aucun finManche au passage en live')
     egal(0, etat.score.A + etat.score.B, 'score inchangé au passage en live')
+end)
+
+-- ===========================================================================
+--  Contour de la zone (chrono.lua).
+-- ===========================================================================
+
+verifier('contour : zone en L, l’angle rentrant est dehors', function()
+    local L = {
+        { x = 0, y = 0 }, { x = 100, y = 0 }, { x = 100, y = 40 },
+        { x = 40, y = 40 }, { x = 40, y = 100 }, { x = 0, y = 100 },
+    }
+    for _, p in ipairs({ { 20, 20 }, { 90, 20 }, { 20, 90 } }) do
+        egal(true, AttackChrono.dansContour(L, p[1], p[2]), ('dedans %d %d'):format(p[1], p[2]))
+    end
+    for _, p in ipairs({ { 70, 70 }, { -10, 20 }, { 120, 20 }, { 20, -10 }, { 20, 120 } }) do
+        egal(false, AttackChrono.dansContour(L, p[1], p[2]), ('dehors %d %d'):format(p[1], p[2]))
+    end
+    egal(false, AttackChrono.dansContour({}, 0, 0), 'zone sans point')
+end)
+
+verifier('contour : 500 points au hasard autour d’un cercle à 16 côtés', function()
+    local hasard = nouveauHasard(149)
+    local points = {}
+    for i = 0, 15 do
+        local a = i / 16 * 2 * math.pi
+        points[#points + 1] = { x = 300 + math.cos(a) * 50, y = -700 + math.sin(a) * 50 }
+    end
+    for _ = 1, 500 do
+        local a = hasard(36000) / 18000 * math.pi
+        local r = hasard(100)
+        -- Entre 49 et 50 m, le point peut être d'un côté ou de l'autre d'une arête.
+        if r ~= 50 then
+            egal(r < 50, AttackChrono.dansContour(points, 300 + math.cos(a) * r, -700 + math.sin(a) * r),
+                ('distance %d, angle %.4f'):format(r, a))
+        end
+    end
 end)
 
 -- ===========================================================================

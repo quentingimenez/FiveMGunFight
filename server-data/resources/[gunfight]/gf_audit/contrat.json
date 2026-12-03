@@ -2,7 +2,7 @@
   "ressource": "gf_audit",
   "exports": [],
   "consomme": [
-    "gf_core:GetMode"
+    "gf_core:GetPlayersInMode"
   ],
   "emet": [
     "gf:anomalie"
@@ -12,9 +12,12 @@
     "gf:healGranted",
     "gf:hit",
     "gf:itemUsed",
+    "gf:modeJoined",
     "gf:modeLeft",
     "gf:playerKilled",
-    "gf:spawned"
+    "gf:spawned",
+    "gf:spectating",
+    "gf:teleported"
   ],
   "state_bags": {
     "ecrit": [],
