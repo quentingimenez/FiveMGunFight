@@ -1,559 +1,283 @@
-/* Dessin du HUD de la killcam sur un contexte 2D. Module pur, sans DOM :
-   il ne connait que les methodes de dessin listees par la specification.
-   Toutes les coordonnees emises restent dans [0, largeur] x [0, hauteur]. */
+/* HUD de la video : copie du HUD du jeu (gf_ui/html) sur un contexte 2D.
+   Tout est dessine en pixels CSS d un ecran 1920x1080, puis mis a l echelle
+   de la video. Module pur, sans DOM ; aucune entree hostile ne doit lever. */
 (function (racine, fabrique) {
   'use strict';
-  var api = fabrique(typeof require === 'function'
-    ? require('./nettoyage.js') : racine.GFKillcamNettoyage);
+  var node = typeof require === 'function';
+  var api = fabrique(node ? require('./nettoyage.js') : racine.GFKillcamNettoyage,
+    node ? require('./hud_formes.js') : racine.GFKillcamHudFormes,
+    node ? require('./hud_panneaux.js') : racine.GFKillcamHudPanneaux);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   } else {
     racine.GFKillcamHudDessin = api;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (N) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (N, F, P) {
   'use strict';
 
-  var texte = N.texte;
-  var nombre = N.nombre;
-  var borner = N.borner;
-  var couleur = N.couleur;
-  var estObjet = N.estObjet;
-  var booleen = N.booleen;
+  var C = F.C;
+  var REPERE = 1080;             /* hauteur de reference des tailles CSS */
+  var CROIX = 'M4.5 0h3v4.5H12v3H7.5V12h-3V7.5H0v-3h4.5z';
+  var BOUCLIER = 'M6 0l6 2.2v4.6c0 3.4-2.5 6.1-6 7.2C2.5 12.9 0 10.2 0 6.8V2.2z';
+  var OBJETS = {
+    bandage: ['M8.5 1.5h7v7h7v7h-7v7h-7v-7h-7v-7h7z', 24, 24],
+    kevlar: [BOUCLIER, 12, 14]
+  };
+  var ARME = 'M2 9h17l2-2h7v3h-3l-1 2h-4l-2 6h-4l1-4H9l-1 3H5l1-3H2z';
+  var CONTOUR_NOIR = [[-1, -1, '#000'], [1, -1, '#000'], [-1, 1, '#000'], [1, 1, '#000'],
+    [0, 2, 'rgba(0,0,0,0.9)']];
 
-  function mesurer(d, contenu) { return N.mesurer(d.ctx, contenu); }
-  function couper(d, contenu, largeurMax) { return N.couper(d.ctx, contenu, largeurMax); }
-
-  var FOND = 'rgba(8,13,10,0.85)';
-  var TEXTE = '#e9eeea';
-  var TEXTE_DISCRET = '#aebbb2';
-  var JAUNE = '#ffd84d';
-  var ROUGE = '#ff4d5e';
-  var VERT = '#3dff57';
-  var BLEU = '#4ea8ff';
-
-  function couleurEquipe(equipe) {
-    if (equipe === 'A') return '#ff5a5f';
-    if (equipe === 'B') return '#4ea8ff';
-    return TEXTE;
-  }
-
-  function preparerTexte(d, valeur, largeurMax, caracteresMax, taille) {
-    var contenu = texte(valeur, caracteresMax || 256);
-    if (contenu === '') return null;
-    d.ctx.font = 'bold ' + taille + 'px "Segoe UI", sans-serif';
-    var largeur = mesurer(d, contenu);
-    if (largeur > largeurMax) {
-      contenu = couper(d, contenu, largeurMax);
-      largeur = mesurer(d, contenu);
-    }
-    return { texte: contenu, largeur: largeur, police: d.ctx.font };
-  }
-
-  function tracer(d, prepare, x, y, style) {
-    if (!prepare) return;
-    d.ctx.fillStyle = style || TEXTE;
-    d.ctx.textAlign = 'left';
-    d.ctx.textBaseline = 'alphabetic';
-    d.ctx.font = prepare.police;
-    d.ctx.fillText(prepare.texte, borner(x, 0, d.w), borner(y, 0, d.h));
-  }
-
-  function rectanglePlein(d, x, y, largeur, hauteur, style) {
-    var x1 = borner(nombre(x, 0), 0, d.w);
-    var y1 = borner(nombre(y, 0), 0, d.h);
-    var x2 = borner(nombre(x, 0) + nombre(largeur, 0), 0, d.w);
-    var y2 = borner(nombre(y, 0) + nombre(hauteur, 0), 0, d.h);
-    if (x2 <= x1 || y2 <= y1) return;
-    d.ctx.fillStyle = style;
-    d.ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
-  }
-
-  function contour(d, x, y, largeur, hauteur, style, epaisseur) {
-    var x1 = borner(nombre(x, 0), 0, d.w);
-    var y1 = borner(nombre(y, 0), 0, d.h);
-    var x2 = borner(nombre(x, 0) + nombre(largeur, 0), 0, d.w);
-    var y2 = borner(nombre(y, 0) + nombre(hauteur, 0), 0, d.h);
-    if (x2 <= x1 || y2 <= y1) return;
-    d.ctx.strokeStyle = style;
-    d.ctx.lineWidth = Math.max(0.5, nombre(epaisseur, 1));
-    d.ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-  }
-
-  function ligne(d, x1, y1, x2, y2, style, epaisseur) {
-    d.ctx.strokeStyle = style;
-    d.ctx.lineWidth = Math.max(0.5, nombre(epaisseur, 1));
-    d.ctx.beginPath();
-    d.ctx.moveTo(borner(nombre(x1, 0), 0, d.w), borner(nombre(y1, 0), 0, d.h));
-    d.ctx.lineTo(borner(nombre(x2, 0), 0, d.w), borner(nombre(y2, 0), 0, d.h));
-    d.ctx.stroke();
-  }
-
-  function fond(d, x, y, largeur, hauteur) {
-    rectanglePlein(d, x, y, largeur, hauteur, FOND);
-  }
-
-  function formatTimer(valeur) {
+  function chrono(valeur) {
     if (typeof valeur !== 'number' || !isFinite(valeur)) return null;
     var total = Math.max(0, Math.floor(valeur));
-    var minutes = Math.floor(total / 60);
-    var secondes = total % 60;
-    return minutes + ':' + (secondes < 10 ? '0' : '') + secondes;
+    var s = total % 60;
+    return Math.floor(total / 60) + ':' + (s < 10 ? '0' : '') + s;
   }
 
-  /* Libelles en deux lignes : « Équipe Rouge · Attaque », « Attaque de zone ·
-     Manche 3 ». Sans separateur, une seule ligne. */
-  function deuxLignes(valeur) {
-    var contenu = texte(valeur, 160);
-    var i = contenu.indexOf(' \u00b7 ');
-    return i < 0 ? [contenu, ''] : [contenu.slice(0, i), contenu.slice(i + 3)];
+  /* --- Bandeau de score --------------------------------------------------- */
+
+  function cote(d, side, x, y, gauche) {
+    var points = gauche
+      ? [[x + 14, y], [x + 300, y], [x + 300, y + 78], [x, y + 78]]
+      : [[x, y], [x + 286, y], [x + 300, y + 78], [x, y + 78]];
+    var teinte = N.couleur(side.color, C.texte3);
+    F.boite(d, x, y, 300, 78, 'rgba(8,13,10,0.9)',
+      { h: 1, b: 1, g: gauche ? 1 : 0, d: gauche ? 0 : 1 }, C.ligne, points);
+    var xv = gauche ? x + 218 : x;
+    F.rect(d, xv, y + 1, 82, 76, teinte);
+    var valeur = F.preparer(d, N.texte(side.value, 64), { p: 'titre', t: 52, max: 80 });
+    F.ecrire(d, valeur, xv + (82 - valeur.l) / 2, y + 13, 52, C.encre);
+
+    var centre = gauche ? x + 1 + 22 + 183 / 2 : x + 82 + 12 + 183 / 2;
+    var label = F.preparer(d, F.majuscules(N.texte(side.label, 64)), { p: 'titre', t: 20, max: 183 });
+    var sous = F.preparer(d, N.texte(side.sub, 64), { p: 'texte', t: 16, max: 183 });
+    var h = 22 + 3 + (sous.v ? 19.2 : 0);
+    var haut = y + (78 - h) / 2;
+    F.ecrire(d, label, centre - label.l / 2, haut, 22, C.texte);
+    F.ecrire(d, sous, centre - sous.l / 2, haut + 25, 19.2, C.texte2);
   }
 
-  function dessinerCote(d, cote, x, y, largeur, hauteur, largeurValeur, valeurADroite) {
-    var k = d.k;
-    fond(d, x, y, largeur, hauteur);
-    var teinte = couleur(cote.color, '#8d9a91');
-    var xValeur = valeurADroite ? x + largeur - largeurValeur : x;
-    rectanglePlein(d, xValeur, y, largeurValeur, hauteur, teinte);
+  function bandeau(d, hud) {
+    var y = 18;
+    var titre = F.preparer(d, F.majuscules(N.texte(hud.title, 64)), { p: 'label', t: 12, e: 0.12, max: 320 });
+    var valeur = chrono(hud.timer);
+    var temps = valeur === null ? null : F.preparer(d, valeur, { p: 'titre', t: 48 });
+    var l = Math.max(196, Math.max(titre.l, temps ? temps.l : 0) + 58);
+    var gauche = N.estObjet(hud.left) ? hud.left : null;
+    var droite = N.estObjet(hud.right) ? hud.right : null;
+    var total = l + (gauche ? 300 : 0) + (droite ? 300 : 0);
+    var x = (d.W - total) / 2;
+    var xc = x + (gauche ? 300 : 0);
 
-    var marge = 4 * k;
-    var largeurTexte = Math.max(1, largeur - largeurValeur - 2 * marge);
-    var xTexte = valeurADroite ? x + marge : x + largeurValeur + marge;
-    var label = deuxLignes(cote.label);
-    var y1 = label[1] ? y + 13 * k : y + 20 * k;
-
-    tracer(d, preparerTexte(d, label[0], largeurTexte, 64, 11 * k), xTexte, y1, TEXTE);
-    tracer(d, preparerTexte(d, label[1], largeurTexte, 64, 11 * k), xTexte, y1 + 14 * k, TEXTE);
-    tracer(d, preparerTexte(d, cote.sub, largeurTexte, 64, 11 * k), xTexte,
-      label[1] ? y1 + 28 * k : y1 + 16 * k, TEXTE_DISCRET);
-    var valeur = preparerTexte(d, cote.value, Math.max(1, largeurValeur - 6 * k), 64, 20 * k);
-    if (valeur) {
-      tracer(d, valeur, xValeur + (largeurValeur - valeur.largeur) / 2, y + 31 * k, '#040705');
+    if (gauche) cote(d, gauche, x, y, true);
+    F.boite(d, xc, y, l, 78, 'rgba(4,7,5,0.94)', { h: 1, b: 3, g: 1, d: 1 },
+      { h: C.ligneForte, g: C.ligneForte, d: C.ligneForte, b: C.accent });
+    F.ecrire(d, titre, xc + (l - titre.l) / 2, y + 9, 18, C.texte2);
+    if (temps) {
+      F.ecrire(d, temps, xc + (l - temps.l) / 2, y + 27, 48, hud.timer <= 10 ? C.danger : C.texte);
     }
-  }
+    if (droite) cote(d, droite, xc + l, y, false);
 
-  /* Sous-titre : coupe en lignes aux puces quand il ne tient pas. */
-  function lignesSousTitre(d, contenu, largeurMax) {
-    var parties = texte(contenu, 160).split(/\s+\u2022\s+/);
-    var lignes = [];
-    var courante = '';
-    d.ctx.font = 'bold ' + (11 * d.k) + 'px "Segoe UI", sans-serif';
-    for (var i = 0; i < parties.length; i += 1) {
-      var essai = courante ? courante + ' \u2022 ' + parties[i] : parties[i];
-      if (courante && mesurer(d, essai) > largeurMax) {
-        lignes.push(courante);
-        courante = parties[i];
-      } else {
-        courante = essai;
-      }
+    /* Ligne de contexte : sous-titre, puis badge du role. */
+    var sousTexte = N.texte(hud.subtitle, 160);
+    var sous = sousTexte ? F.preparer(d, sousTexte, { p: 'texte', t: 16, max: 900 }) : null;
+    var b = N.estObjet(hud.badge) ? hud.badge : {};
+    var badgeTexte = F.majuscules(N.texte(b.text, 64));
+    var badge = badgeTexte ? F.preparer(d, badgeTexte, { p: 'label', t: 12, e: 0.12, max: 400 }) : null;
+    var ls = sous ? sous.l + 28 : 0;
+    var lb = badge ? badge.l + 28 : 0;
+    var px = (d.W - ls - lb - (sous && badge ? 8 : 0)) / 2;
+    var py = y + 84;
+    if (sous) {
+      F.rect(d, px, py, ls, 26.4, 'rgba(4,7,5,0.8)');
+      F.ecrire(d, sous, px + 14, py + 2, 22.4, C.texte);
+      px += ls + 8;
     }
-    if (courante) lignes.push(courante);
-    return lignes.slice(0, 2);
-  }
-
-  /* Bandeau : x 232 a 622 en 854x480. Le coin haut gauche reste a l heure, le
-     cote droit (x >= 624) au kill feed. */
-  function dessinerHud(d, hud) {
-    var k = d.k;
-    var y = 8 * k;
-    var hauteur = 48 * k;
-    var largeurCote = 136 * k;
-    var largeurCentre = 118 * k;
-    var largeurValeur = 40 * k;
-    var xCentre = d.w / 2 - largeurCentre / 2;
-    var largeurBandeau = largeurCentre + 2 * largeurCote;
-    var gauche = estObjet(hud.left) ? hud.left : null;
-    var droite = estObjet(hud.right) ? hud.right : null;
-
-    function centrer(prepare, base, style) {
-      if (prepare) tracer(d, prepare, d.w / 2 - prepare.largeur / 2, base, style);
-    }
-
-    fond(d, xCentre, y, largeurCentre, hauteur);
-    var titre = deuxLignes(hud.title);
-    centrer(preparerTexte(d, titre[0], largeurCentre - 6 * k, 64, 11 * k),
-      y + (titre[1] ? 12 : 16) * k, TEXTE_DISCRET);
-    centrer(preparerTexte(d, titre[1], largeurCentre - 6 * k, 64, 11 * k), y + 24 * k, TEXTE);
-    var timer = formatTimer(hud.timer);
-    if (timer !== null) {
-      centrer(preparerTexte(d, timer, largeurCentre - 6 * k, 20, 20 * k), y + 43 * k,
-        hud.timer <= 10 ? ROUGE : TEXTE);
-    }
-
-    if (gauche) dessinerCote(d, gauche, xCentre - largeurCote, y, largeurCote, hauteur, largeurValeur, true);
-    if (droite) dessinerCote(d, droite, xCentre + largeurCentre, y, largeurCote, hauteur, largeurValeur, false);
-
-    var base = y + hauteur + 14 * k;
-    var lignes = lignesSousTitre(d, hud.subtitle, largeurBandeau - 10 * k);
-    for (var i = 0; i < lignes.length; i += 1) {
-      var sous = preparerTexte(d, lignes[i], largeurBandeau - 10 * k, 160, 11 * k);
-      if (!sous) continue;
-      fond(d, d.w / 2 - sous.largeur / 2 - 5 * k, base - 11 * k, sous.largeur + 10 * k, 15 * k);
-      centrer(sous, base, '#c9d3cc');
-      base += 15 * k;
-    }
-
-    var badge = estObjet(hud.badge) ? hud.badge : {};
-    var prepBadge = preparerTexte(d, badge.text, Math.min(240 * k, largeurBandeau), 64, 11 * k);
-    if (prepBadge) {
-      fond(d, d.w / 2 - prepBadge.largeur / 2 - 5 * k, base - 11 * k, prepBadge.largeur + 10 * k, 15 * k);
-      centrer(prepBadge, base, couleur(badge.color, TEXTE));
+    if (badge) {
+      F.polygone(d, [[px + 6, py], [px + lb, py], [px + lb - 6, py + 26], [px, py + 26]],
+        N.couleur(b.color, C.texte));
+      F.ecrire(d, badge, px + 14, py, 26, C.encre);
     }
   }
 
-  /* La page ne montre qu une icone d arme : si la place manque, l arme tombe
-     d abord, puis les deux noms sont coupes a parts egales. La victime reste
-     toujours lisible. */
-  function segmentsKillfeed(d, entree, largeurMax) {
-    var tueur = texte(entree.killer, 64);
-    var victime = texte(entree.victim, 64);
-    var arme = texte(entree.weaponLabel, 64);
-    var couleurVictime = couleurEquipe(entree.victimTeam);
-    if (!tueur) {
-      var place = Math.max(1, largeurMax - mesurer(d, 'MORT : '));
-      if (mesurer(d, victime) > place) victime = couper(d, victime, place);
-      return [{ t: 'MORT : ', c: TEXTE }, { t: victime, c: couleurVictime }];
+  /* --- Vie, kevlar, objets de soin ---------------------------------------- */
+
+  function barre(d, x, y, h, valeur, teinte) {
+    var ctx = d.ctx;
+    var l = 310;
+    ctx.save();
+    ctx.translate(x + l / 2, y + h / 2);
+    ctx.transform(1, 0, Math.tan(-20 * Math.PI / 180), 1, 0, 0);
+    for (var i = 0; i < 10; i += 1) {
+      var debut = i * l / 10;
+      var large = l / 10 - 3;
+      var plein = Math.max(0, Math.min(large, valeur / 100 * l - debut));
+      F.rect(d, debut - l / 2, -h / 2, large, h, 'rgba(233,238,234,0.12)');
+      F.rect(d, debut - l / 2, -h / 2, plein, h, teinte);
     }
-    var fleche = ' > ';
-    if (arme && mesurer(d, tueur + ' [' + arme + ']' + fleche + victime) <= largeurMax) {
-      tueur += ' [' + arme + ']';
-    } else if (mesurer(d, tueur + fleche + victime) > largeurMax) {
-      var reste = Math.max(2, largeurMax - mesurer(d, fleche));
-      var lt = mesurer(d, tueur);
-      var lv = mesurer(d, victime);
-      var pourTueur = Math.max(reste / 2, reste - lv);
-      var pourVictime = Math.max(reste / 2, reste - lt);
-      if (lt > pourTueur) tueur = couper(d, tueur, pourTueur);
-      if (lv > pourVictime) victime = couper(d, victime, pourVictime);
-    }
-    return [
-      { t: tueur, c: couleurEquipe(entree.killerTeam) },
-      { t: fleche, c: TEXTE },
-      { t: victime, c: couleurVictime }
-    ];
+    ctx.restore();
   }
 
-  function dessinerKillfeed(d, liste) {
-    var k = d.k;
-    var hauteurLigne = 15 * k;
-    var y = 10 * k;
-    /* Le bandeau s'arrete a x=612 en 854x480 : le killfeed commence a x=624
-       au plus a gauche et ne depasse jamais 225 de large. */
-    var largeurMax = Math.max(1, Math.min(225 * k, d.w - 10 * k));
-    var margeDroite = 5 * k;
-
-    for (var i = 0; i < liste.length; i += 1) {
-      var entree = liste[i];
-      if (!estObjet(entree)) continue;
-      d.ctx.font = 'bold ' + (11 * k) + 'px "Segoe UI", sans-serif';
-      var segments = segmentsKillfeed(d, entree, largeurMax);
-      var total = 0;
-      for (var s = 0; s < segments.length; s += 1) total += mesurer(d, segments[s].t);
-
-      var x = d.w - margeDroite - total;
-      fond(d, x, y - 2 * k, total, hauteurLigne);
-      if (booleen(entree.involvesMe)) {
-        contour(d, x, y - 2 * k, total, hauteurLigne, VERT,
-          Math.max(1, 1.5 * k));
-      }
-
-      var curseur = x;
-      for (var j = 0; j < segments.length; j += 1) {
-        var segment = segments[j];
-        if (!segment.t) continue;
-        d.ctx.font = 'bold ' + (11 * k) + 'px "Segoe UI", sans-serif';
-        d.ctx.fillStyle = segment.c;
-        d.ctx.textAlign = 'left';
-        d.ctx.textBaseline = 'alphabetic';
-        d.ctx.fillText(segment.t, borner(curseur, 0, d.w), borner(y + 11 * k, 0, d.h));
-        curseur += mesurer(d, segment.t);
-      }
-      y += hauteurLigne + 2 * k;
-      if (y > d.h) break;
-    }
+  function jauge(d, o) {
+    var ctx = d.ctx;
+    var v = Math.round(N.borner(N.nombre(o.valeur, 0), 0, 100));
+    var bas = o.vie && v <= 25;
+    var teinte = o.vie ? (bas ? C.danger : C.accent) : C.kevlar;
+    var y = o.y + (o.h - 32) / 2;
+    ctx.save();
+    if (v === 0) ctx.globalAlpha = 0.45;
+    F.rect(d, o.x, y, 32, 32, teinte);
+    F.icone(d, o.vie ? CROIX : BOUCLIER, 12, o.vie ? 12 : 14, o.x + 8.5, y + 8.5, 15, 15, C.encre);
+    var t = o.vie ? 40 : 32;
+    var prep = F.preparer(d, String(v), { p: 'titre', t: t });
+    F.ecrire(d, prep, o.x + 106 - prep.l, o.y + (o.h - t * 0.9) / 2, t * 0.9, bas ? C.danger : C.texte);
+    ctx.restore();
+    var hb = o.vie ? 14 : 10;
+    var yc = o.y + (o.h - 16 - hb) / 2;
+    F.ecrire(d, F.preparer(d, o.vie ? 'VIE' : 'KEVLAR', { p: 'label', t: 11, e: 0.16 }),
+      o.x + 120, yc, 11, C.texte2);
+    barre(d, o.x + 118, yc + 16, hb, v, teinte);
   }
 
-  function dessinerNotifs(d, liste) {
-    var k = d.k;
-    var y = 0.34 * d.h;
-    var largeurMax = Math.max(1, Math.min(d.w * 0.5, d.w - 20 * k));
-
-    for (var i = 0; i < liste.length; i += 1) {
-      var notif = liste[i];
-      if (!estObjet(notif)) continue;
-      var titre = texte(notif.title, 64);
-      var clovers = nombre(notif.clovers, 0);
-      var principal = clovers > 0
-        ? '+' + Math.trunc(clovers) + ' trèfles' +
-          (texte(notif.reason, 80) ? ' · ' + texte(notif.reason, 80) : '') +
-          (nombre(notif.mult, 0) > 1 ? ' x' + nombre(notif.mult, 0) : '')
-        : texte(notif.text, 160);
-      if (!titre && !principal) continue;
-
-      var prepTitre = preparerTexte(d, titre, largeurMax, 64, 11 * k);
-      var prepPrincipal = preparerTexte(d, principal, largeurMax, 160, 11 * k);
-      var largeur = Math.max(prepTitre ? prepTitre.largeur : 0,
-        prepPrincipal ? prepPrincipal.largeur : 0) + 12 * k;
-      var hauteur = prepTitre ? 30 * k : 16 * k;
-
-      fond(d, 10 * k, y, largeur, hauteur);
-      if (prepTitre) tracer(d, prepTitre, 14 * k, y + 12 * k, TEXTE_DISCRET);
-      var style = notif.level === 'success' ? VERT
-        : notif.level === 'error' ? '#ff5a5f' : TEXTE;
-      tracer(d, prepPrincipal, 14 * k, y + (prepTitre ? 26 * k : 12 * k), style);
-      y += hauteur + 2 * k;
-      if (y > d.h) break;
-    }
+  function objet(d, item, x, y) {
+    var ctx = d.ctx;
+    var n = Math.max(0, Math.trunc(N.nombre(item.count, 0)));
+    var vide = n === 0;
+    var id = N.texte(item.id, 64);
+    var teinte = id === 'kevlar' ? C.kevlar : C.accent;
+    F.boite(d, x, y, 84, 104, 'rgba(8,13,10,0.84)', { h: 1, b: 3, g: 1, d: 1 },
+      { h: C.ligne, g: C.ligne, d: C.ligne, b: vide ? C.ligneForte : teinte });
+    var touche = F.preparer(d, N.texte(item.key, 8), { p: 'label', t: 12, max: 60 });
+    var lt = Math.max(20, touche.l + 8);
+    F.rect(d, x + 6, y + 6, lt, 20, C.texte);
+    F.ecrire(d, touche, x + 6 + (lt - touche.l) / 2, y + 6, 20, C.encre);
+    ctx.save();
+    if (vide) ctx.globalAlpha = 0.4;
+    var trace = Object.prototype.hasOwnProperty.call(OBJETS, id) ? OBJETS[id] : null;
+    if (trace) F.icone(d, trace[0], trace[1], trace[2], x + 27, y + 15.5, 30, 30, teinte);
+    var label = F.preparer(d, F.majuscules(N.texte(item.label, 64)), { p: 'label', t: 10, e: 0.12, max: 80 });
+    F.ecrire(d, label, x + (84 - label.l) / 2, y + 79, 15, C.texte2);
+    ctx.restore();
+    var compte = F.preparer(d, '×' + n, { p: 'titre', t: 24, max: 80 });
+    F.ecrire(d, compte, x + (84 - compte.l) / 2, y + 52, 24, vide ? C.dangerTexte : C.texte, CONTOUR_NOIR);
   }
 
-  function dessinerMarqueur(d, marqueur) {
-    var k = d.k;
-    var x = d.w / 2;
-    var y = d.h / 2;
-    var bras = Math.max(2, 9 * k);
-    var teinte = booleen(marqueur.fatal) ? ROUGE : TEXTE;
-    var epaisseur = Math.max(1, 2 * k);
-    ligne(d, x - bras, y - bras, x + bras, y + bras, teinte, epaisseur);
-    ligne(d, x - bras, y + bras, x + bras, y - bras, teinte, epaisseur);
+  function vitals(d, v, items) {
+    var liste = Array.isArray(items) ? items.filter(N.estObjet).slice(0, 6) : [];
+    var l = 460 + liste.length * 90;
+    var x = (d.W - l) / 2;
+    var y = d.H - 48 - 104;
+    F.boite(d, x, y, 460, 104, 'rgba(8,13,10,0.84)', { h: 1, b: 1, g: 1, d: 1 }, C.ligne,
+      [[x + 12, y], [x + 460, y], [x + 460, y + 92], [x + 448, y + 104], [x, y + 104], [x, y + 12]]);
+    jauge(d, { x: x + 13, y: y + 13, h: 36, valeur: v.health, vie: true });
+    jauge(d, { x: x + 13, y: y + 57, h: 32, valeur: v.armour, vie: false });
+    liste.forEach(function (item, i) { objet(d, item, x + 466 + i * 90, y); });
   }
 
-  /* Chiffres de degats a droite du centre ; 0 n est pas affiche (comme la page). */
-  function dessinerHits(d, liste) {
-    if (!Array.isArray(liste) || liste.length === 0) return;
-    var k = d.k;
-    var centreX = d.w / 2;
-    var centreY = d.h / 2;
+  /* --- Armes -------------------------------------------------------------- */
 
-    var x = centreX + 20 * k;
-    var y = centreY + 12 * k;
-    for (var i = 0; i < liste.length; i += 1) {
-      var hit = liste[i];
-      if (!estObjet(hit)) continue;
-      var degats = nombre(hit.damage, 0);
-      if (!(degats > 0)) continue;
-      var prep = preparerTexte(d, String(Math.round(degats)),
-        Math.max(1, d.w - x - 6 * k), 20, 12 * k);
-      if (!prep) continue;
-      fond(d, x - 3 * k, y - 11 * k, prep.largeur + 6 * k, 14 * k);
-      tracer(d, prep, x, y, booleen(hit.fatal) ? ROUGE : TEXTE);
-      y += 15 * k;
-      if (y > d.h) break;
+  function cercle(d, x, y, taille, filet, fond, halo) {
+    var ctx = d.ctx;
+    var cx = x + taille / 2;
+    var cy = y + taille / 2;
+    if (halo) {
+      /* Halo exterieur seulement : le disque lui-meme est exclu. */
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 60, y - 60, taille + 120, taille + 120);
+      ctx.arc(cx, cy, taille / 2, 0, 2 * Math.PI);
+      ctx.clip('evenodd');
+      ctx.shadowColor = 'rgba(61,255,87,0.35)';
+      ctx.shadowBlur = 24 * d.k;
+      ctx.beginPath();
+      ctx.arc(cx, cy, taille / 2, 0, 2 * Math.PI);
+      ctx.fillStyle = C.encre;
+      ctx.fill();
+      ctx.restore();
     }
+    ctx.beginPath();
+    ctx.arc(cx, cy, taille / 2, 0, 2 * Math.PI);
+    ctx.fillStyle = fond;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, taille / 2 - 1, 0, 2 * Math.PI);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = filet;
+    ctx.stroke();
   }
 
-  function dessinerMedaille(d, medaille) {
-    var k = d.k;
-    var nombreSerie = Math.floor(nombre(medaille.count, 0));
-    var libelle;
-    var teinte;
-    if (nombreSerie >= 7) {
-      libelle = 'INARRÊTABLE x' + nombreSerie;
-      teinte = '#b13bff';
-    } else if (nombreSerie === 2) {
-      libelle = 'DOUBLÉ';
-      teinte = JAUNE;
-    } else if (nombreSerie === 3) {
-      libelle = 'TRIPLÉ';
-      teinte = '#ffa23d';
-    } else if (nombreSerie === 4) {
-      libelle = 'QUADRUPLÉ';
-      teinte = '#ff6b3d';
-    } else if (nombreSerie === 5) {
-      libelle = 'QUINTUPLÉ';
-      teinte = '#ff3b5c';
-    } else if (nombreSerie === 6) {
-      libelle = 'SEXTUPLÉ';
-      teinte = '#e23bff';
-    } else {
-      libelle = 'ÉLIMINÉ';
-      teinte = '#ffffff';
+  function arme(d, a, x, photos) {
+    var ctx = d.ctx;
+    var actif = N.booleen(a.active);
+    var t = actif ? 160 : 72;
+    var y = d.H - 40 - (actif ? 0 : 16) - t;
+    ctx.save();
+    if (!actif) ctx.globalAlpha = 0.85;
+    cercle(d, x, y, t, actif ? C.accent : C.ligneForte, 'rgba(8,13,10,0.72)', actif);
+    var lp = actif ? 128 : 56;
+    var hp = actif ? 72 : 36;
+    var xp = x + (t - lp) / 2;
+    var yp = y + (actif ? 24 : 18);
+    var photo = null;
+    try { photo = photos ? photos(N.texte(a.name, 64)) : null; } catch (e) { photo = null; }
+    if (!F.image(d, photo, xp, yp, lp, hp)) F.icone(d, ARME, 30, 20, xp, yp, lp, hp, C.texte);
+    if (actif) {
+      var clip = Math.max(0, Math.trunc(N.nombre(a.clip, 0)));
+      var max = N.nombre(a.clipMax, 0);
+      var bas = clip === 0 || (max > 0 && clip <= Math.ceil(max * 0.25));
+      var ombre = [[0, 2, 'rgba(4,7,5,0.9)']];
+      var n = F.preparer(d, String(clip), { p: 'titre', t: 40 });
+      var inf = F.preparer(d, '/ ∞', { p: 'titre', t: 16 });
+      var xa = x + (t - n.l - 4 - inf.l) / 2;
+      F.ecrire(d, n, xa, y + 100, 36, bas ? C.danger : C.texte, ombre);
+      F.ecrire(d, inf, xa + n.l + 4, y + 112, 24, C.texte3, ombre);
     }
+    var touche = F.preparer(d, N.texte(a.key, 8), { p: 'label', t: 10, max: 60 });
+    var lt = Math.max(20, touche.l + (actif ? 8 : 10));
+    var kx = x + (actif ? 10 : -6);
+    var ky = y + (actif ? 10 : -6);
+    if (actif) F.rect(d, kx, ky, lt, 20, C.accent);
+    else F.boite(d, kx, ky, lt, 20, 'rgba(8,13,10,0.94)', { h: 1, b: 1, g: 1, d: 1 }, C.ligneForte);
+    F.ecrire(d, touche, kx + (lt - touche.l) / 2, ky, 20, actif ? C.encre : C.texte);
+    ctx.restore();
+  }
 
-    var largeurMax = Math.max(1, d.w - 20 * k);
-    var prepTitre = preparerTexte(d, libelle, largeurMax, 32, 20 * k);
-    var prepVictime = preparerTexte(d, medaille.victim, largeurMax, 64, 12 * k);
-    var largeur = Math.max(prepTitre ? prepTitre.largeur : 0,
-      prepVictime ? prepVictime.largeur : 0) + 16 * k;
-    var x = d.w / 2 - largeur / 2;
-    var y = 0.62 * d.h;
-    var hauteur = prepVictime ? 38 * k : 26 * k;
-
-    fond(d, x, y - 20 * k, largeur, hauteur);
-    if (prepTitre) tracer(d, prepTitre, d.w / 2 - prepTitre.largeur / 2, y, teinte);
-    if (prepVictime) {
-      tracer(d, prepVictime, d.w / 2 - prepVictime.largeur / 2, y + 16 * k, TEXTE);
+  function armes(d, liste, photos) {
+    var objets = liste.filter(N.estObjet).slice(0, 8);
+    var ordre = objets.filter(function (a) { return !a.active; })
+      .concat(objets.filter(function (a) { return a.active; }));
+    var x = d.W - 40;
+    for (var i = ordre.length - 1; i >= 0; i -= 1) {
+      x -= ordre[i].active ? 160 : 72;
+      arme(d, ordre[i], x, photos);
+      x -= 16;
     }
   }
 
-  function dessinerAnnonce(d, annonce) {
-    var k = d.k;
-    var largeurMax = Math.max(1, d.w - 20 * k);
-    var prepTitre = preparerTexte(d, annonce.title, largeurMax, 64, 22 * k);
-    var prepSous = preparerTexte(d, annonce.subtitle, largeurMax, 160, 13 * k);
-    if (!prepTitre && !prepSous) return;
-
-    var largeur = Math.max(prepTitre ? prepTitre.largeur : 0,
-      prepSous ? prepSous.largeur : 0) + 24 * k;
-    var x = d.w / 2 - largeur / 2;
-    var y = 0.25 * d.h;
-    var hauteur = (prepTitre ? 26 * k : 0) + (prepSous ? 20 * k : 0) + 8 * k;
-
-    fond(d, x, y - 22 * k, largeur, hauteur);
-    if (prepTitre) tracer(d, prepTitre, d.w / 2 - prepTitre.largeur / 2, y, TEXTE);
-    if (prepSous) {
-      tracer(d, prepSous, d.w / 2 - prepSous.largeur / 2, y + 18 * k, '#c9d3cc');
-    }
-  }
-
-  function dessinerJauge(d, x, y, largeur, libelle, valeur, teinteBarre) {
-    var k = d.k;
-    var mesure = nombre(valeur, 0);
-    var affiche = Math.round(borner(mesure, 0, 100));
-    var prep = preparerTexte(d, libelle + affiche, Math.max(1, 70 * k), 20, 11 * k);
-    tracer(d, prep, x, y, TEXTE);
-
-    var barreX = x + 78 * k;
-    var barreLargeur = Math.max(0, largeur - 84 * k);
-    var barreY = y - 8 * k;
-    rectanglePlein(d, barreX, barreY, barreLargeur, 6 * k, '#2a332d');
-    rectanglePlein(d, barreX, barreY, barreLargeur * (borner(mesure, 0, 100) / 100),
-      6 * k, teinteBarre);
-  }
-
-  function dessinerVitalsEtItems(d, vitals, items) {
-    var k = d.k;
-    if (estObjet(vitals)) {
-      var largeur = 230 * k;
-      var hauteur = 54 * k;
-      var x = d.w / 2 - largeur / 2;
-      var y = d.h - 10 * k - hauteur;
-      fond(d, x, y, largeur, hauteur);
-
-      var sante = nombre(vitals.health, 0);
-      dessinerJauge(d, x + 6 * k, y + 15 * k, largeur - 12 * k, 'VIE ', sante,
-        borner(sante, 0, 100) <= 25 ? ROUGE : VERT);
-      dessinerJauge(d, x + 6 * k, y + 39 * k, largeur - 12 * k, 'KEVLAR ',
-        nombre(vitals.armour, 0), BLEU);
-    }
-
-    if (!Array.isArray(items) || items.length === 0) return;
-    var itemX = d.w / 2 + 120 * k;
-    var largeurMax = Math.max(1, d.w - itemX - 8 * k);
-    var hauteurLigne = 14 * k;
-    var yItem = d.h - 10 * k - (items.length - 1) * hauteurLigne;
-    for (var i = 0; i < items.length; i += 1) {
-      var item = items[i];
-      if (!estObjet(item)) { yItem += hauteurLigne; continue; }
-      var contenu = texte(item.key, 64) + ' ' + texte(item.label, 64) +
-        ' x' + Math.trunc(nombre(item.count, 0));
-      var prep = preparerTexte(d, contenu, largeurMax, 160, 11 * k);
-      if (prep) {
-        fond(d, itemX - 4 * k, yItem - 10 * k, prep.largeur + 8 * k, 14 * k);
-        tracer(d, prep, itemX, yItem, TEXTE);
-      }
-      yItem += hauteurLigne;
-    }
-  }
-
-  function dessinerArmes(d, armes) {
-    if (!Array.isArray(armes) || armes.length === 0) return;
-    var k = d.k;
-    var hauteurLigne = 14 * k;
-    var y = d.h - 8 * k - (armes.length - 1) * hauteurLigne;
-    var largeurMax = Math.max(1, d.w - 20 * k);
-
-    for (var i = 0; i < armes.length; i += 1) {
-      var arme = armes[i];
-      if (!estObjet(arme)) { y += hauteurLigne; continue; }
-      var cle = texte(arme.key, 64);
-      var libelle = texte(arme.label, 64);
-      var actif = booleen(arme.active);
-      var contenu = cle + (cle && libelle ? ' ' : '') + libelle;
-      if (actif) {
-        contenu += ' ' + Math.trunc(nombre(arme.clip, 0)) + ' / \u221e';
-      }
-      var prep = preparerTexte(d, contenu, largeurMax, 160, 11 * k);
-      if (prep) {
-        var x = d.w - 10 * k - prep.largeur;
-        fond(d, x - 4 * k, y - 11 * k, prep.largeur + 8 * k, 14 * k);
-        if (actif) {
-          contour(d, x - 4 * k, y - 11 * k, prep.largeur + 8 * k, 14 * k, VERT,
-            Math.max(1, 1.5 * k));
-        }
-        tracer(d, prep, x, y, actif ? VERT : TEXTE);
-      }
-      y += hauteurLigne;
-    }
-  }
-
-  function dessinerClassement(d, classement) {
-    var k = d.k;
-    var columns = Array.isArray(classement.columns) ? classement.columns : [];
-    var rows = Array.isArray(classement.rows) ? classement.rows : [];
-    var largeur = Math.min(520 * k, Math.max(60 * k, d.w - 20 * k));
-    var x = d.w / 2 - largeur / 2;
-    var haut = 60 * k;
-    var disponible = Math.max(0, d.h - haut - 10 * k);
-    var hauteurLigne = 13 * k;
-    var maxLignes = Math.max(0, Math.floor((disponible - 34 * k) / hauteurLigne));
-    var nbLignes = Math.min(rows.length, maxLignes);
-    var hauteur = 34 * k + nbLignes * hauteurLigne + (nbLignes > 0 ? 4 * k : 0);
-    if (hauteur > disponible) hauteur = disponible;
-    if (!(hauteur > 0)) return;
-
-    fond(d, x, haut, largeur, hauteur);
-    var prepTitre = preparerTexte(d, classement.title || 'CLASSEMENT',
-      Math.max(1, largeur - 16 * k), 64, 14 * k);
-    if (prepTitre) tracer(d, prepTitre, x + 8 * k, haut + 16 * k, TEXTE);
-
-    var largeurColonne = columns.length > 0 ? (largeur - 16 * k) / columns.length : 0;
-    var y = haut + 30 * k;
-    for (var c = 0; c < columns.length; c += 1) {
-      var prepColonne = preparerTexte(d, columns[c], Math.max(1, largeurColonne - 4 * k),
-        64, 11 * k);
-      if (prepColonne) {
-        tracer(d, prepColonne, x + 8 * k + c * largeurColonne, y, TEXTE_DISCRET);
-      }
-    }
-
-    y += 4 * k;
-    for (var r = 0; r < nbLignes; r += 1) {
-      var ligne = rows[r];
-      if (!estObjet(ligne)) { y += hauteurLigne; continue; }
-      var cells = Array.isArray(ligne.cells) ? ligne.cells : [];
-      var teinte = couleur(ligne.color, null);
-      for (var i = 0; i < columns.length; i += 1) {
-        var prepCellule = preparerTexte(d, cells[i], Math.max(1, largeurColonne - 4 * k),
-          64, 11 * k);
-        if (prepCellule) {
-          tracer(d, prepCellule, x + 8 * k + i * largeurColonne, y,
-            i === 0 && teinte ? teinte : TEXTE);
-        }
-      }
-      if (teinte) rectanglePlein(d, x, y - 10 * k, 2 * k, 12 * k, teinte);
-      y += hauteurLigne;
-    }
-  }
-
-  function dessiner(ctx, vue, largeur, hauteur) {
+  /* photos (facultatif) : nom d arme -> image dessinable, ou null. */
+  function dessiner(ctx, vue, largeur, hauteur, photos) {
     if (!ctx || typeof ctx.save !== 'function' || typeof ctx.restore !== 'function') return;
-    var w = nombre(largeur, 0);
-    var h = nombre(hauteur, 0);
-    if (!(w > 0) || !(h > 0)) return;
-    if (vue === null || typeof vue !== 'object' || Array.isArray(vue)) return;
-
-    var d = { ctx: ctx, w: w, h: h, k: h / 480 };
+    var w = N.nombre(largeur, 0);
+    var h = N.nombre(hauteur, 0);
+    if (!(w > 0) || !(h > 0) || !N.estObjet(vue)) return;
+    var k = h / REPERE;
+    var d = { ctx: ctx, W: w / k, H: REPERE, k: k };
+    var lire = typeof photos === 'function' ? photos : null;
     ctx.save();
     try {
-      if (estObjet(vue.hud)) dessinerHud(d, vue.hud);
-      if (Array.isArray(vue.killfeed)) dessinerKillfeed(d, vue.killfeed);
-      if (Array.isArray(vue.notifs)) dessinerNotifs(d, vue.notifs);
-      if (estObjet(vue.marqueur)) dessinerMarqueur(d, vue.marqueur);
-      if (Array.isArray(vue.hits)) dessinerHits(d, vue.hits);
-      if (estObjet(vue.medaille)) dessinerMedaille(d, vue.medaille);
-      if (estObjet(vue.annonce)) dessinerAnnonce(d, vue.annonce);
-      dessinerVitalsEtItems(d, vue.vitals, vue.items);
-      if (Array.isArray(vue.weapons)) dessinerArmes(d, vue.weapons);
-      if (estObjet(vue.classement)) dessinerClassement(d, vue.classement);
+      ctx.scale(k, k);
+      /* Crenage autour des espaces, comme la page du jeu. */
+      if ('textRendering' in ctx) ctx.textRendering = 'optimizeLegibility';
+      if (N.estObjet(vue.hud)) bandeau(d, vue.hud);
+      P.killfeed(d, vue.killfeed);
+      P.pile(d, vue.notifs);
+      if (N.estObjet(vue.marqueur)) P.marqueur(d, vue.marqueur);
+      P.degats(d, vue.hits);
+      if (N.estObjet(vue.medaille)) P.medaille(d, vue.medaille);
+      if (N.estObjet(vue.vitals)) vitals(d, vue.vitals, vue.items);
+      if (Array.isArray(vue.weapons)) armes(d, vue.weapons, lire);
+      if (N.estObjet(vue.annonce)) P.annonce(d, vue.annonce);
+      if (N.estObjet(vue.classement)) P.classement(d, vue.classement);
     } finally {
       ctx.restore();
     }

@@ -13,7 +13,8 @@
 --
 --  Événement local gf_ui:hudMessage(msg) : chaque message NUI déjà envoyé à la
 --  page, dans le même ordre (capture de la killcam vidéo).
---  Export GetHudState : derniers états hud, vitals, items, weapons et scoreboard.
+--  Export GetHudState : derniers états hud, vitals, items, weapons et scoreboard,
+--  et photos d'armes connues (nom -> url).
 -- =============================================================================
 
 -- ------------------------------------------------------------------ Calques NUI
@@ -58,6 +59,8 @@ local hudState = {
     weapons = nil,
     scoreboard = nil,
 }
+-- Photos d'armes reçues de gf_thumbs : nom -> url.
+local hudPhotos = {}
 
 -- Envoie un message à la page, puis le relaie aux ressources locales. L'ordre
 -- compte : la page et la capture de killcam voient les mêmes messages.
@@ -69,12 +72,15 @@ end
 -- Copie superficielle : chaque appel rend une table neuve, les valeurs peuvent
 -- rester les mêmes références.
 exports('GetHudState', function()
+    local photos = {}
+    for nom, url in pairs(hudPhotos) do photos[nom] = url end
     return {
         hud = hudState.hud,
         vitals = hudState.vitals,
         items = hudState.items,
         weapons = hudState.weapons,
         scoreboard = hudState.scoreboard,
+        photos = photos,
     }
 end)
 
@@ -274,7 +280,8 @@ requestWeaponPhotos = function(list)
             for _, name in ipairs(names) do weaponPhotoRequests[name] = nil end
             return
         end
-        SendNUIMessage({ type = 'weapon_photos', data = photos })
+        for nom, url in pairs(photos) do hudPhotos[nom] = url or nil end
+        afficher({ type = 'weapon_photos', data = photos })
     end)
 end
 

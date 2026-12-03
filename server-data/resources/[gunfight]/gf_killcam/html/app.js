@@ -70,6 +70,18 @@
     return capture;
   }
 
+  /* Polices du HUD : un canvas n attend pas leur arrivee, le calque est donc
+     redessine une fois qu elles sont la. Un echec laisse la police de repli. */
+  function chargerPolices() {
+    if (!doc || !doc.fonts || typeof doc.fonts.load !== 'function') return;
+    ['italic 800 40px "Saira Condensed"', '500 16px "Saira Condensed"',
+      '400 16px "Saira Condensed"', '700 12px "JetBrains Mono"'].forEach(function (police) {
+      Promise.resolve(doc.fonts.load(police)).then(function () {
+        if (capture && typeof capture.redessiner === 'function') capture.redessiner();
+      }, function () { return null; });
+    });
+  }
+
   /* --- Elements ---------------------------------------------------------- */
 
   function el(id) {
@@ -560,5 +572,6 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.GFKillcamApp = api;
 
+  try { chargerPolices(); } catch (e) { /* police de repli */ }
   if (doc) post('killcamReady', {});
 })(typeof globalThis !== 'undefined' ? globalThis : this);

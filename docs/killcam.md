@@ -69,14 +69,25 @@ WebM d'un seul segment, sans index `Cues`, puis le rend en base64.
 
 ### HUD dans l'image
 
-FiveM ne capture pas les pages NUI : le HUD est donc **redessiné**.
+FiveM ne capture pas les pages NUI : le HUD est donc **redessiné**, à l'image
+de celui du jeu (`gf_ui/html`) : mêmes formes, tailles, couleurs, polices,
+icônes et photos d'armes.
 
 - `gf_ui` envoie chaque message à sa page, puis le relaie par l'événement
   local `gf_ui:hudMessage`. L'export `gf_ui:GetHudState` donne l'état courant
   au démarrage de la capture.
 - `hud_etat.js` garde ce qui est visible à un instant donné (durées
-  comprises) ; `hud_dessin.js` le dessine. Le calque n'est redessiné que s'il
-  change.
+  comprises) ; `hud_dessin.js` et `hud_panneaux.js` le dessinent avec les
+  primitives de `hud_formes.js`. Le calque n'est redessiné que s'il change, ou
+  quand une police ou une photo arrive.
+- Les tailles sont celles de `gf_ui/html/style.css` sur un écran 1920×1080,
+  mises à l'échelle par `h / 1080`. **Un changement de `gf_ui/html` se reporte
+  ici** : rien ne le fait tout seul. Les tests vérifient que les icônes sont
+  celles de `gf_ui`.
+- `photos.js` charge les photos d'armes par `fetch` puis `createImageBitmap`,
+  jamais par une balise `img`, qui rendrait le canvas illisible. Si une photo
+  n'arrive pas, la silhouette du jeu la remplace.
+- Les animations du jeu (apparition, dégâts qui montent) ne sont pas copiées.
 - Sont dessinés : score et chrono, vie, kevlar, objets, armes et munitions,
   kill feed, touches et dégâts, médailles, annonces, notifications,
   classement ouvert. La minicarte, les textes du jeu et le crosshair
@@ -368,8 +379,10 @@ garde plus de tampon de positions.
 - **Clip perdu** au redémarrage du serveur, après 10 minutes, ou quand la mémoire
   est pleine (`MaxClips`, `MaxStoreChars`). La victime ne le revoit pas si elle
   se déconnecte avant la lecture.
-- **Le HUD de la vidéo est redessiné**, plus simple que l'original ; les pages
-  ouvertes par-dessus le jeu n'y sont pas. Le son n'est pas enregistré.
+- **Le HUD de la vidéo est redessiné** à l'image de l'original, sans ses
+  animations ; les pages ouvertes par-dessus le jeu n'y sont pas. Le son n'est
+  pas enregistré. Le rendu a été comparé à `gf_ui` dans Edge ; les photos
+  d'armes restent à vérifier en jeu.
 - **Une triche affichée hors de l'image du jeu est invisible**, et un tricheur
   peut modifier sa propre capture : un clip est un indice, pas une preuve.
 - **Coût d'encodage** : l'encodeur tourne pendant toute la vie de chaque joueur
@@ -387,10 +400,9 @@ garde plus de tampon de positions.
   millions de caractères en 32 morceaux, 50 % au-dessus du débit visé. À 524 288
   o/s, l'envoi prenait 9,5 s, trop juste pour un délai de 10 s : d'où 768 Kio/s et
   `WaitMs` à 12 s. Ce cas part en environ 7 s.
-- **Qualité 720p non vérifiée en jeu.** Le HUD et l'heure incrustés sont écrits
-  pour 854×480 et mis à l'échelle par `h / 480` (`hud_dessin.js`,
-  `timecode.js`). À 1280×720, le facteur vaut 1,5 : la mise en page reste
-  proportionnelle, mais le rendu reste à vérifier avant de compter sur la vidéo.
+- **Qualité 720p non vérifiée en jeu.** L'heure est écrite pour 854×480
+  (`h / 480`, `timecode.js`) et le HUD pour 1920×1080 (`h / 1080`,
+  `hud_dessin.js`) : la mise en page reste proportionnelle, mais le rendu reste à vérifier avant de compter sur la vidéo.
   Le lecteur prend la taille du WebM.
 - **Risque de rendu** : des joueurs signalent une image noire avec le rendu
   Enhanced et DLSS (discussion citizenfx/rfc #156). Non vérifié sur ce

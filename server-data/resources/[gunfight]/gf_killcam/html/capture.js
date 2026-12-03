@@ -54,7 +54,8 @@
       Cadence: dependance('Cadence', 'GFKillcamCadence'),
       HudEtat: dependance('HudEtat', 'GFKillcamHudEtat'),
       HudDessin: dependance('HudDessin', 'GFKillcamHudDessin'),
-      Timecode: dependance('Timecode', 'GFKillcamTimecode')
+      Timecode: dependance('Timecode', 'GFKillcamTimecode'),
+      Photos: dependance('Photos', 'GFKillcamPhotos')
     };
 
     function maintenantMs() {
@@ -93,6 +94,9 @@
       HudEtat: deps.HudEtat,
       HudDessin: deps.HudDessin,
       Timecode: deps.Timecode,
+      Photos: deps.Photos,
+      fetch: global.fetch,
+      createImageBitmap: global.createImageBitmap,
       maintenantMs: maintenantMs,
       onError: function (raison) { onError(raison); }
     });
@@ -573,6 +577,7 @@
       hudEtat: incrustation.hudEtat,
       horloge: incrustation.horloge,
       identite: incrustation.identite,
+      redessiner: incrustation.redessiner,
       mesures: prendreMesures,
       dispose: dispose
     };

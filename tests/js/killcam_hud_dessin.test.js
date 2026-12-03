@@ -1,655 +1,287 @@
 'use strict';
-// gf_killcam NUI : dessin du HUD de la killcam sur un ctx factice.
+// gf_killcam : HUD de la video, copie du HUD du jeu (gf_ui).
 // Lancer depuis la racine : node --test tests/js/killcam_hud_dessin.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
-  'gf_killcam', 'html');
-const Dessin = require(path.join(HTML, 'hud_dessin.js'));
+const RES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]');
+globalThis.Path2D = class { constructor(trace) { this.trace = trace; } };
+const Dessin = require(path.join(RES, 'gf_killcam', 'html', 'hud_dessin.js'));
+const APP = fs.readFileSync(path.join(RES, 'gf_ui', 'html', 'app.js'), 'utf8');
+const PAGE = fs.readFileSync(path.join(RES, 'gf_ui', 'html', 'index.html'), 'utf8');
 
-/* Faux contexte 2D : enregistre chaque appel et l etat des styles au moment
-   de l appel. measureText renvoie une largeur deterministe. */
-function creerCtx(options = {}) {
+/* Faux contexte : suit les transformations et rend des coordonnees en pixels
+   CSS du repere 1920x1080 (l echelle de la video est retiree). */
+function creerCtx(echelle, options) {
+  const opts = options || {};
   const ops = [];
+  let m = [1, 0, 0, 1, 0, 0];
+  let alpha = 1;
+  const pile = [];
+  const mul = (n) => {
+    m = [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3],
+      m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  };
+  const pt = (x, y) => [(m[0] * x + m[2] * y + m[4]) / echelle, (m[1] * x + m[3] * y + m[5]) / echelle];
+  const noter = (op, extra) => ops.push(Object.assign({ op, alpha: ctx.globalAlpha }, extra));
   const ctx = {
-    fillStyle: '#000000',
-    strokeStyle: '#000000',
-    lineWidth: 1,
-    font: '10px sans-serif',
-    textAlign: 'left',
-    textBaseline: 'alphabetic',
-    globalAlpha: 1,
-    save() {
-      ops.push({ op: 'save', args: [] });
+    letterSpacing: '0px', globalAlpha: 1, textRendering: 'auto',
+    save() { pile.push([m.slice(), ctx.globalAlpha]); },
+    restore() { [m, alpha] = pile.pop(); ctx.globalAlpha = alpha; },
+    scale(x, y) { mul([x, 0, 0, y, 0, 0]); },
+    translate(x, y) { mul([1, 0, 0, 1, x, y]); },
+    rotate(a) { mul([Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0]); },
+    transform(...n) { mul(n); },
+    beginPath() { ctx.points = []; }, closePath() {}, clip() {},
+    moveTo(x, y) { ctx.points.push(pt(x, y)); }, lineTo(x, y) { ctx.points.push(pt(x, y)); },
+    rect(x, y) { ctx.points.push(pt(x, y)); },
+    arc(x, y, r) { noter('arc', { p: pt(x, y), r }); },
+    fill(trace) { noter('fill', { trace: trace && trace.trace, c: ctx.fillStyle, points: ctx.points }); },
+    stroke(trace) { noter('stroke', { trace: trace && trace.trace, c: ctx.strokeStyle }); },
+    fillRect(x, y, l, h) {
+      const a = pt(x, y);
+      noter('fillRect', { x: a[0], y: a[1], l, h, c: ctx.fillStyle });
     },
-    restore() {
-      ops.push({ op: 'restore', args: [] });
-    },
-    fillRect(x, y, w, h) {
-      ops.push({ op: 'fillRect', args: [x, y, w, h], fillStyle: this.fillStyle });
-      if (options.throwOn === 'fillRect') throw new Error('fillRect');
+    drawImage(img, x, y, l, h) { noter('drawImage', { img, p: pt(x, y), l, h }); },
+    measureText(t) {
+      const taille = parseFloat(/([0-9.]+)px/.exec(ctx.font)[1]);
+      return { width: String(t).length * (taille * 0.45 + (parseFloat(ctx.letterSpacing) || 0)) };
     },
     fillText(t, x, y) {
-      ops.push({ op: 'fillText', args: [t, x, y], fillStyle: this.fillStyle, font: this.font });
-      if (options.throwOn === 'fillText') throw new Error('fillText');
-    },
-    strokeRect(x, y, w, h) {
-      ops.push({ op: 'strokeRect', args: [x, y, w, h], strokeStyle: this.strokeStyle });
-      if (options.throwOn === 'strokeRect') throw new Error('strokeRect');
-    },
-    beginPath() {
-      ops.push({ op: 'beginPath', args: [] });
-    },
-    moveTo(x, y) {
-      ops.push({ op: 'moveTo', args: [x, y] });
-    },
-    lineTo(x, y) {
-      ops.push({ op: 'lineTo', args: [x, y] });
-    },
-    stroke() {
-      ops.push({ op: 'stroke', args: [], strokeStyle: this.strokeStyle });
-    },
-    measureText(t) {
-      ops.push({ op: 'measureText', args: [String(t)] });
-      if (options.throwOn === 'measureText') throw new Error('measureText');
-      /* Largeur moyenne mesuree de Segoe UI gras : 0,56 fois la taille. */
-      const taille = parseFloat(/([0-9.]+)px/.exec(this.font || '')?.[1] || '0');
-      return { width: String(t).length * taille * 0.56 };
+      if (opts.leve) throw new Error('fillText');
+      noter('texte', { t, p: pt(x, y), l: ctx.measureText(t).width, c: ctx.fillStyle, police: ctx.font });
     }
   };
-  return { ctx, ops };
+  return { ctx, ops, pile };
 }
 
-function textes(ops) {
-  return ops.filter(o => o.op === 'fillText').map(o => o.args[0]);
+function dessiner(vue, photos, l, h) {
+  const k = (h || 1080) / 1080;
+  const r = creerCtx(k);
+  Dessin.dessiner(r.ctx, vue, l || 1920, h || 1080, photos);
+  assert.equal(r.pile.length, 0, 'save et restore equilibres');
+  return r.ops;
 }
-
-function styles(ops, op, prop) {
-  return new Set(ops.filter(o => o.op === op).map(o => o[prop]));
-}
-
-function compte(ops, op) {
-  return ops.filter(o => o.op === op).length;
-}
-
-function verifierCadre(ops, largeur, hauteur) {
-  ops.forEach((o, index) => {
-    if (o.op === 'fillRect' || o.op === 'strokeRect') {
-      const [x, y, w, h] = o.args;
-      o.args.forEach(n => assert.ok(Number.isFinite(n), o.op + ' ' + index + ' : nombre fini'));
-      assert.ok(w >= 0 && h >= 0, o.op + ' ' + index + ' : taille positive');
-      assert.ok(x >= 0 && x <= largeur, o.op + ' ' + index + ' : x dans le cadre');
-      assert.ok(y >= 0 && y <= hauteur, o.op + ' ' + index + ' : y dans le cadre');
-      assert.ok(x + w <= largeur + 1e-9, o.op + ' ' + index + ' : bord droit dans le cadre');
-      assert.ok(y + h <= hauteur + 1e-9, o.op + ' ' + index + ' : bord bas dans le cadre');
-    } else if (o.op === 'fillText' || o.op === 'moveTo' || o.op === 'lineTo') {
-      const x = o.op === 'fillText' ? o.args[1] : o.args[0];
-      const y = o.op === 'fillText' ? o.args[2] : o.args[1];
-      assert.ok(Number.isFinite(x) && Number.isFinite(y), o.op + ' ' + index + ' : coordonnees finies');
-      assert.ok(x >= 0 && x <= largeur, o.op + ' ' + index + ' : x dans le cadre');
-      assert.ok(y >= 0 && y <= hauteur, o.op + ' ' + index + ' : y dans le cadre');
-    }
-  });
-}
-
-function verifierEquilibre(ops) {
-  assert.equal(compte(ops, 'save'), compte(ops, 'restore'), 'save/restore equilibres');
-}
-
-test('vue null : aucun appel au ctx', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, null, 854, 480);
-  assert.equal(ops.length, 0);
-});
-
-test('vue vide : rien de dessine, save/restore equilibres', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {}, 854, 480);
-  for (const op of ['fillRect', 'fillText', 'strokeRect', 'moveTo', 'lineTo', 'stroke']) {
-    assert.equal(compte(ops, op), 0, op);
-  }
-  verifierEquilibre(ops);
-});
-
-test('hud complet : cotes, centre, timer rouge, sous-titre et badge', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    hud: {
-      title: 'TITRE',
-      subtitle: 'SOUS-TITRE',
-      timer: 7,
-      badge: { text: 'BADGE', color: '#abcdef' },
-      left: { label: 'ALPHA', sub: '2', value: '10', color: '#ff5a5f' },
-      right: { label: 'BRAVO', sub: '1', value: '4', color: '#4ea8ff' }
-    }
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  for (const attendu of ['TITRE', 'SOUS-TITRE', '0:07', 'BADGE', 'ALPHA', 'BRAVO', '10', '4']) {
-    assert.ok(joint.includes(attendu), attendu);
-  }
-  const couleurs = new Set([
-    ...styles(ops, 'fillRect', 'fillStyle'),
-    ...styles(ops, 'fillText', 'fillStyle')
-  ]);
-  assert.ok(couleurs.has('#ff4d5e'), 'timer rouge a 7 s');
-  assert.ok(couleurs.has('#ff5a5f'), 'bloc gauche colore');
-  assert.ok(couleurs.has('#4ea8ff'), 'bloc droit colore');
-  ops.filter(o => o.op === 'fillText').forEach(o => {
-    assert.ok(o.font.includes('Segoe UI') && o.font.includes('bold'), 'police du HUD');
-  });
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('hud sans cotes : centre seul, pas de bloc lateral', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { hud: { title: 'CENTRE', timer: 65 } }, 854, 480);
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('CENTRE'));
-  assert.ok(joint.includes('1:05'));
-  assert.ok(!joint.includes('ALPHA'));
-  assert.ok(!styles(ops, 'fillRect', 'fillStyle').has('#ff5a5f'));
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('bandeau du haut : centre 118, cotes 136 colles, valeur 40 sur bloc colore', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    hud: {
-      title: 'TITRE',
-      subtitle: 'SOUS-TITRE',
-      timer: 7,
-      badge: { text: 'BADGE', color: '#abcdef' },
-      left: { label: 'ALPHA', sub: '2', value: '10', color: '#ff5a5f' },
-      right: { label: 'BRAVO', sub: '1', value: '4', color: '#4ea8ff' }
-    }
-  }, 854, 480);
-
-  const rects = ops.filter(o => o.op === 'fillRect');
-  const centre = rects.find(o => Math.abs(o.args[0] - 368) < 1e-9 && Math.abs(o.args[2] - 118) < 1e-9);
-  const gauche = rects.find(o => Math.abs(o.args[0] - 232) < 1e-9 && Math.abs(o.args[2] - 136) < 1e-9);
-  const droite = rects.find(o => Math.abs(o.args[0] - 486) < 1e-9 && Math.abs(o.args[2] - 136) < 1e-9);
-  assert.ok(centre, 'bloc central x 368 largeur 118');
-  assert.ok(gauche, 'bloc gauche x 232 largeur 136');
-  assert.ok(droite, 'bloc droit x 486 largeur 136');
-  assert.equal(gauche.args[0] + gauche.args[2], 368, 'le cote gauche touche le centre');
-  assert.equal(droite.args[0], 486, 'le cote droit touche le centre');
-
-  const blocValeurGauche = rects.find(o =>
-    Math.abs(o.args[0] - 328) < 1e-9 && Math.abs(o.args[2] - 40) < 1e-9 &&
-    o.fillStyle === '#ff5a5f');
-  const blocValeurDroit = rects.find(o =>
-    Math.abs(o.args[0] - 486) < 1e-9 && Math.abs(o.args[2] - 40) < 1e-9 &&
-    o.fillStyle === '#4ea8ff');
-  assert.ok(blocValeurGauche, 'valeur gauche sur 40 de large, collee au centre');
-  assert.ok(blocValeurDroit, 'valeur droite sur 40 de large, collee au centre');
-
-  const valeurs = ops.filter(o => o.op === 'fillText' && o.fillStyle === '#040705')
-    .map(o => o.args[0]);
-  assert.ok(valeurs.includes('10'), 'valeur gauche en #040705');
-  assert.ok(valeurs.includes('4'), 'valeur droite en #040705');
-
-  const centreTexte = (texte, taille) => {
-    const op = ops.find(o => o.op === 'fillText' && o.args[0] === texte);
-    assert.ok(op, texte);
-    return op.args[1] + String(texte).length * taille * 0.56 / 2;
-  };
-  assert.ok(Math.abs(centreTexte('TITRE', 11) - 427) < 1e-9, 'titre centre');
-  assert.ok(Math.abs(centreTexte('0:07', 20) - 427) < 1e-9, 'chrono centre');
-
-  for (const o of ops) {
-    if (o.op === 'fillRect' || o.op === 'strokeRect') {
-      assert.ok(!(o.args[0] < 230 && o.args[1] < 60), 'rectangle dans le coin haut gauche');
-    }
-    if (o.op === 'fillText') {
-      assert.ok(!(o.args[1] < 230 && o.args[2] < 60), 'texte dans le coin haut gauche');
-    }
-  }
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('killfeed : equipes colorees, arme, mort sans tueur et liseré vert', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    killfeed: [
-      {
-        killer: 'TUEUR', killerTeam: 'A', victim: 'VICTIME', victimTeam: 'B',
-        weaponLabel: 'Pistolet', involvesMe: true
-      },
-      { killer: '', victim: 'SOLO', victimTeam: 'B' }
-    ]
-  }, 854, 480);
-
-  const joint = textes(ops).join('');
-  assert.ok(joint.includes('TUEUR'));
-  assert.ok(joint.includes('[Pistolet]'));
-  assert.ok(joint.includes(' > '));
-  assert.ok(joint.includes('VICTIME'));
-  assert.ok(joint.includes('MORT : '));
-  assert.ok(joint.includes('SOLO'));
-  const couleurs = styles(ops, 'fillText', 'fillStyle');
-  assert.ok(couleurs.has('#ff5a5f'), 'equipe A');
-  assert.ok(couleurs.has('#4ea8ff'), 'equipe B');
-  assert.ok(styles(ops, 'strokeRect', 'strokeStyle').has('#3dff57'), 'liseré involvesMe');
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('notifs a 34 pour cent de hauteur, avec la carte des trefles', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    notifs: [
-      { text: 'BIENVENUE', title: 'INFO', level: 'success', duration: 5000, clovers: 0 },
-      { text: '', title: '', level: 'info', duration: 5000, clovers: 25 }
-    ]
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('BIENVENUE'));
-  assert.ok(joint.includes('INFO'));
-  assert.ok(joint.includes('+25 trèfles'));
-
-  const ligne = ops.find(o => o.op === 'fillText' && o.args[0] === 'BIENVENUE');
-  assert.ok(ligne);
-  assert.ok(ligne.args[2] >= 0.34 * 480 - 20 && ligne.args[2] <= 0.34 * 480 + 40);
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('hits : croix au centre en rouge si fatal et degats empiles', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    marqueur: { fatal: true },
-    hits: [{ damage: 42, fatal: true }, { damage: 7, fatal: false }]
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('42'));
-  assert.ok(joint.includes('7'));
-  assert.ok(styles(ops, 'stroke', 'strokeStyle').has('#ff4d5e'), 'croix fatale rouge');
-  assert.ok(compte(ops, 'moveTo') >= 2);
-  assert.ok(compte(ops, 'lineTo') >= 2);
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('medaille : libelles par serie et nom de la victime a 62 pour cent', () => {
-  const attendus = {
-    1: 'ÉLIMINÉ',
-    2: 'DOUBLÉ',
-    3: 'TRIPLÉ',
-    4: 'QUADRUPLÉ',
-    5: 'QUINTUPLÉ',
-    6: 'SEXTUPLÉ',
-    9: 'INARRÊTABLE x9'
-  };
-  for (const [count, libelle] of Object.entries(attendus)) {
-    const { ctx, ops } = creerCtx();
-    Dessin.dessiner(ctx, {
-      medaille: { count: Number(count), victim: 'CIBLE', duration: 2600 }
-    }, 854, 480);
-    const joint = textes(ops).join('|');
-    assert.ok(joint.includes(libelle), libelle);
-    assert.ok(joint.includes('CIBLE'), 'victime ' + libelle);
-    const titre = ops.find(o => o.op === 'fillText' && o.args[0].includes(libelle));
-    assert.ok(titre.args[2] >= 0.62 * 480 - 40 && titre.args[2] <= 0.62 * 480 + 40);
-    verifierCadre(ops, 854, 480);
-    verifierEquilibre(ops);
-  }
-});
-
-test('annonce centree a 25 pour cent de hauteur', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    annonce: { title: 'ANNONCE', subtitle: 'DETAIL', duration: 3000 }
-  }, 854, 480);
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('ANNONCE'));
-  assert.ok(joint.includes('DETAIL'));
-  const titre = ops.find(o => o.op === 'fillText' && o.args[0] === 'ANNONCE');
-  assert.ok(titre.args[2] >= 0.25 * 480 - 30 && titre.args[2] <= 0.25 * 480 + 30);
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('vitals, barres colorees et objets a droite', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    vitals: { health: 10, armour: 50 },
-    items: [{ id: 'bandage', key: '4', label: 'BANDAGE', count: 3 }]
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('VIE 10'));
-  assert.ok(joint.includes('KEVLAR 50'));
-  assert.ok(joint.includes('4 BANDAGE x3'));
-  const couleurs = styles(ops, 'fillRect', 'fillStyle');
-  assert.ok(couleurs.has('#ff4d5e'), 'vie basse en rouge');
-  assert.ok(couleurs.has('#4ea8ff'), 'barre de kevlar bleue');
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-
-  const second = creerCtx();
-  Dessin.dessiner(second.ctx, { vitals: { health: 100, armour: 100 } }, 854, 480);
-  assert.ok(styles(second.ops, 'fillRect', 'fillStyle').has('#3dff57'), 'vie pleine en vert');
-  verifierCadre(second.ops, 854, 480);
-  verifierEquilibre(second.ops);
-});
-
-test('weapons : une ligne par arme, active surlignee avec le chargeur', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    weapons: [
-      { key: '1', name: 'pistol', label: 'PISTOLET', clip: 0, clipMax: 12, active: false },
-      { key: '2', name: 'rifle', label: 'FUSIL', clip: 12, clipMax: 30, active: true }
-    ]
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  assert.ok(joint.includes('1 PISTOLET'));
-  assert.ok(joint.includes('2 FUSIL 12 / ∞'));
-  assert.ok(styles(ops, 'strokeRect', 'strokeStyle').has('#3dff57'), 'arme active surlignee');
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('classement : panneau centre, titre, colonnes, lignes et couleur', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    classement: {
-      title: 'CLASSEMENT',
-      columns: ['JOUEUR', 'K'],
-      rows: [
-        { cells: ['ALICE', '10'], color: '#ffd84d' },
-        { cells: ['BOB', '7'], color: null }
-      ]
-    }
-  }, 854, 480);
-
-  const joint = textes(ops).join('|');
-  for (const attendu of ['CLASSEMENT', 'JOUEUR', 'K', 'ALICE', '10', 'BOB', '7']) {
-    assert.ok(joint.includes(attendu), attendu);
-  }
-  assert.ok(styles(ops, 'fillRect', 'fillStyle').has('#ffd84d'), 'couleur de ligne');
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('vue complete : tout reste dans le cadre et save/restore equilibres', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    hud: {
-      title: 'TITRE', subtitle: 'SOUS', timer: 42,
-      badge: { text: 'BADGE', color: '#abcdef' },
-      left: { label: 'ALPHA', sub: '2', value: '10', color: '#ff5a5f' },
-      right: { label: 'BRAVO', sub: '1', value: '4', color: '#4ea8ff' }
-    },
-    vitals: { health: 73, armour: 12 },
-    items: [{ id: 'bandage', key: '4', label: 'BANDAGE', count: 2 }],
-    weapons: [{ key: '2', name: 'rifle', label: 'FUSIL', clip: 12, clipMax: 30, active: true }],
-    killfeed: [{
-      killer: 'TUEUR', killerTeam: 'A', victim: 'VICTIME', victimTeam: 'B',
-      weaponLabel: 'Pistolet', involvesMe: true
-    }],
-    hits: [{ damage: 42, fatal: false }],
-    medaille: { count: 2, victim: 'CIBLE', duration: 2600 },
-    annonce: { title: 'ANNONCE', subtitle: 'DETAIL', duration: 3000 },
-    notifs: [{ text: 'NOTIF', title: 'TITRE', level: 'info', duration: 5000, clovers: 0 }],
-    classement: {
-      title: 'CLASSEMENT', columns: ['JOUEUR', 'K'],
-      rows: [{ cells: ['ALICE', '10'], color: '#ffd84d' }]
-    }
-  }, 854, 480);
-
-  assert.ok(textes(ops).length > 10);
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('vue partielle ou bizarre : aucune exception et coordonnees bornees', () => {
-  const vues = [
-    { hud: null },
-    { hud: {} },
-    { hud: { title: 42, timer: 'x', badge: 7 } },
-    { vitals: { health: NaN, armour: 'x' } },
-    { items: [null, 42, {}] },
-    { weapons: [null, {}, { key: '1', label: 'L', clip: Infinity, clipMax: NaN }] },
-    { killfeed: [null, 42, {}] },
-    { hits: [null, 42, {}, { damage: 'x', fatal: 'oui' }] },
-    { medaille: {} },
-    { medaille: { count: NaN, victim: 42 } },
-    { annonce: {} },
-    { notifs: [null, 42, {}] },
-    { classement: { columns: null, rows: null } },
-    { classement: { title: 42, columns: [42, null], rows: [null, { cells: [42, null], color: 'x' }] } }
-  ];
-  for (const vue of vues) {
-    const { ctx, ops } = creerCtx();
-    assert.doesNotThrow(() => Dessin.dessiner(ctx, vue, 854, 480));
-    verifierCadre(ops, 854, 480);
-    verifierEquilibre(ops);
-  }
-});
-
-test('un texte trop large est coupe avec trois points', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    hud: { title: 'X'.repeat(200), subtitle: 'Y'.repeat(200) }
-  }, 854, 480);
-  const coupes = textes(ops).filter(t => t.endsWith('...'));
-  assert.ok(coupes.length >= 1, 'au moins un texte coupe');
-  verifierCadre(ops, 854, 480);
-  verifierEquilibre(ops);
-});
-
-test('un ctx qui leve sur fillText laisse tout de meme restore', () => {
-  const { ctx, ops } = creerCtx({ throwOn: 'fillText' });
-  assert.throws(() => Dessin.dessiner(ctx, {
-    hud: { title: 'TITRE' }
-  }, 854, 480), /fillText/);
-  assert.equal(compte(ops, 'save'), 1);
-  assert.equal(compte(ops, 'restore'), 1);
-  assert.equal(ops[ops.length - 1].op, 'restore');
-});
-
-test('petites dimensions : toutes les coordonnees restent dans le cadre', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    hud: { title: 'TITRE', timer: 5, left: { label: 'A', value: '1' } },
-    vitals: { health: 50, armour: 50 },
-    weapons: [{ key: '1', label: 'ARME', clip: 1, clipMax: 2, active: true }],
-    hits: [{ damage: 3, fatal: false }],
-    notifs: [{ text: 'N', title: 'T' }]
-  }, 100, 100);
-  verifierCadre(ops, 100, 100);
-  verifierEquilibre(ops);
-
-  const vide = creerCtx();
-  assert.doesNotThrow(() => Dessin.dessiner(vide.ctx, { hud: { title: 'T' } }, 0, 0));
-  assert.equal(vide.ops.length, 0);
-});
-
-/* --- Vrais textes des modes : rien d utile ne doit etre coupe ----------- */
+const textes = ops => ops.filter(o => o.op === 'texte').map(o => o.t);
+const trouver = (ops, t) => {
+  const o = ops.filter(x => x.op === 'texte' && x.t === t).pop();
+  assert.ok(o, t + ' absent de : ' + textes(ops).join(' | '));
+  return o;
+};
+const couleurDe = (ops, t) => trouver(ops, t).c;
 
 const ATTAQUE = {
   title: 'Attaque de zone · Manche 3',
   subtitle: 'Vinewood  •  Combat  •  Premier à 5 manches gagnées  •  Chrono en pause',
-  timer: 47, badge: { text: 'TU ATTAQUES · ÉLIMINÉ', color: '#ff5a5f' },
-  left: { label: 'Équipe Rouge · Attaque', value: 2, sub: '3 / 5 en vie', color: '#ff5a5f' },
-  right: { label: 'Équipe Bleue · Défense', value: 4, sub: '5 / 5 en vie', color: '#4ea8ff' }
+  timer: 47, badge: { text: 'Tu attaques', color: '#ff5a5f' },
+  left: { label: 'Équipe Rouge', value: 2, sub: '3 / 5 en vie', color: '#ff5a5f' },
+  right: { label: 'Équipe Bleue', value: 4, sub: '5 / 5 en vie', color: '#4ea8ff' }
+};
+const COMPLET = {
+  hud: ATTAQUE,
+  vitals: { health: 72, armour: 35 },
+  items: [{ id: 'bandage', key: '3', label: 'Bandage', count: 2 }, { id: 'kevlar', key: '4', label: 'Kevlar', count: 0 }],
+  weapons: [{ key: '1', name: 'A', clip: 24, clipMax: 30, active: true }, { key: '2', name: 'B', active: false }],
+  killfeed: [{ killer: 'T'.repeat(64), victim: 'V'.repeat(64), killerTeam: 'A', victimTeam: 'B', involvesMe: true }],
+  notifs: [{ text: 'Bonjour', title: 'Info', level: 'error' }, { text: 'x', clovers: 1250, reason: 'Élimination', mult: 2.5 }],
+  hits: [{ damage: 34 }, { damage: 51, fatal: true }],
+  marqueur: { fatal: true }, medaille: { count: 2, victim: 'Player34' },
+  annonce: { title: 'Manche 3', subtitle: 'Attaque la zone' },
+  classement: { title: 'Redzone', columns: ['Rang', 'Joueur'], rows: [{ cells: ['#1', 'Warden'], color: '#3dff57' }] }
 };
 
-test('attaque : manche, equipes, roles et chrono en pause sont ecrits en entier', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { hud: ATTAQUE }, 854, 480);
-  const ecrits = textes(ops);
-  for (const attendu of ['Attaque de zone', 'Manche 3', '0:47', 'Équipe Rouge', 'Attaque',
-    'Équipe Bleue', 'Défense', '3 / 5 en vie', 'TU ATTAQUES · ÉLIMINÉ', '2', '4']) {
-    assert.ok(ecrits.includes(attendu), attendu + ' absent de ' + ecrits.join(' | '));
-  }
-  assert.ok(ecrits.join(' ').includes('Chrono en pause'));
-  assert.ok(!ecrits.some(t => t.includes('...')), 'aucun texte coupe');
-  verifierCadre(ops, 854, 480);
-});
-
-test('bandeau entier entre x=230 et x=624, libre pour l heure et le kill feed', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { hud: ATTAQUE }, 854, 480);
-  for (const o of ops.filter(x => x.op === 'fillRect')) {
-    assert.ok(o.args[0] >= 230, 'debut ' + o.args[0]);
-    assert.ok(o.args[0] + o.args[2] <= 624, 'fin ' + (o.args[0] + o.args[2]));
+test('les tracés des icônes sont ceux de la page du jeu', () => {
+  const dessines = dessiner(Object.assign({}, COMPLET, {
+    killfeed: [{ killer: 'a', victim: 'b' }, { victim: 'c' }]
+  })).filter(o => o.trace).map(o => o.trace);
+  assert.ok(dessines.length > 8);
+  for (const trace of new Set(dessines)) {
+    assert.ok(APP.includes(trace) || PAGE.includes(trace), 'trace inconnu de gf_ui : ' + trace.slice(0, 30));
   }
 });
 
-test('kill feed : la victime reste entiere, l arme tombe la premiere', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    killfeed: [{ killer: 'Player12', victim: 'Player34', weaponLabel: 'Fusil à pompe d\'assaut' }]
-  }, 854, 480);
-  const ecrits = textes(ops);
-  assert.ok(ecrits.includes('Player12'), ecrits.join('|'));
-  assert.ok(ecrits.includes('Player34'), ecrits.join('|'));
-});
-
-test('kill feed : deux noms trop longs sont coupes tous les deux, ligne a droite de 624', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { killfeed: [{ killer: 'T'.repeat(64), victim: 'V'.repeat(64) }] }, 854, 480);
-  const ecrits = textes(ops);
-  assert.ok(ecrits.some(t => /^T+\.\.\.$/.test(t)));
-  assert.ok(ecrits.some(t => /^V+\.\.\.$/.test(t)));
-  const fond = ops.find(o => o.op === 'fillRect');
-  assert.ok(fond.args[0] >= 624 && fond.args[0] + fond.args[2] <= 854);
-});
-
-test('kill feed : premiere ligne mesuree avec sa police, sans HUD', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { killfeed: [{ killer: 'A', victim: 'B' }, { killer: 'A', victim: 'B' }] }, 854, 480);
-  const fonds = ops.filter(o => o.op === 'fillRect');
-  assert.equal(fonds[0].args[0], fonds[1].args[0]);
-  assert.ok(fonds[0].args[2] > 0);
-});
-
-test('degats nuls : aucun chiffre ; marqueur dessine a part', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, { hits: [{ damage: 0 }], marqueur: { fatal: true } }, 854, 480);
-  assert.deepEqual(textes(ops), []);
-  assert.equal(compte(ops, 'stroke'), 2);
-});
-
-test('trefles : motif et multiplicateur ; munitions : reserve infinie', () => {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, {
-    notifs: [{ text: 'x', clovers: 50, reason: 'Élimination', mult: 2 }],
-    weapons: [{ key: '1', label: 'Carabine', clip: 12, clipMax: 30, active: true }]
-  }, 854, 480);
-  assert.ok(textes(ops).includes('+50 trèfles · Élimination x2'));
-  assert.ok(textes(ops).includes('1 Carabine 12 / ∞'));
-});
-
-/* --- 720p : 1280x720 vaut 1,5 fois 854x480, donc k = h / 480 vaut 1,5. --- */
-
-/* Tous les elements du HUD, avec des donnees courtes : aucun texte n est coupe. */
-const VUE_COMPLETE = {
-  hud: {
-    title: 'TITRE', subtitle: 'SOUS', timer: 42,
-    badge: { text: 'BADGE', color: '#abcdef' },
-    left: { label: 'ALPHA', sub: '2', value: '10', color: '#ff5a5f' },
-    right: { label: 'BRAVO', sub: '1', value: '4', color: '#4ea8ff' }
-  },
-  vitals: { health: 73, armour: 12 },
-  items: [{ id: 'bandage', key: '4', label: 'BANDAGE', count: 2 }],
-  weapons: [{ key: '2', name: 'rifle', label: 'FUSIL', clip: 12, clipMax: 30, active: true }],
-  killfeed: [{
-    killer: 'TUEUR', killerTeam: 'A', victim: 'VICTIME', victimTeam: 'B',
-    weaponLabel: 'Pistolet', involvesMe: true
-  }],
-  hits: [{ damage: 42, fatal: false }],
-  marqueur: { fatal: true },
-  medaille: { count: 2, victim: 'CIBLE', duration: 2600 },
-  annonce: { title: 'ANNONCE', subtitle: 'DETAIL', duration: 3000 },
-  notifs: [{ text: 'NOTIF', title: 'TITRE', level: 'info', duration: 5000, clovers: 0 }],
-  classement: {
-    title: 'CLASSEMENT', columns: ['JOUEUR', 'K'],
-    rows: [{ cells: ['ALICE', '10'], color: '#ffd84d' }]
+test('bandeau : textes entiers en majuscules, polices du jeu, couleurs de cote', () => {
+  const ops = dessiner({ hud: ATTAQUE });
+  for (const t of ['ATTAQUE DE ZONE · MANCHE 3', '0:47', 'ÉQUIPE ROUGE', 'ÉQUIPE BLEUE', '3 / 5 en vie',
+    'TU ATTAQUES', '2', '4', 'Vinewood • Combat • Premier à 5 manches gagnées • Chrono en pause']) trouver(ops, t);
+  assert.match(trouver(ops, '0:47').police, /^italic 800 48px "Saira Condensed"/);
+  assert.match(trouver(ops, 'TU ATTAQUES').police, /^700 12px "JetBrains Mono"/);
+  for (const c of ['#ff5a5f', '#4ea8ff']) {
+    const bloc = ops.find(o => o.op === 'fillRect' && o.c === c);
+    assert.deepEqual([bloc.l, bloc.h, bloc.y], [82, 76, 19]);
   }
-};
+});
 
-function rendre(vue, largeur, hauteur) {
-  const { ctx, ops } = creerCtx();
-  Dessin.dessiner(ctx, vue, largeur, hauteur);
-  return ops;
-}
+test('bandeau centre, et cotes absents : centre seul', () => {
+  const milieu = o => o.p[0] + o.l / 2;
+  assert.ok(Math.abs(milieu(trouver(dessiner({ hud: ATTAQUE }), '0:47')) - 960) < 0.01);
+  const seul = dessiner({ hud: { title: 'T', timer: 5 } });
+  assert.ok(Math.abs(milieu(trouver(seul, '0:05')) - 960) < 0.01);
+  assert.equal(seul.filter(o => o.op === 'fillRect' && o.l === 82).length, 0);
+});
 
-function taillePolice(op) {
-  return parseFloat(/([0-9.]+)px/.exec(op.font)[1]);
-}
+test('chrono : rouge a 10 s, blanc a 11 s, absent sans valeur', () => {
+  assert.equal(couleurDe(dessiner({ hud: { title: '', timer: 10 } }), '0:10'), '#ff4d5e');
+  assert.equal(couleurDe(dessiner({ hud: { title: '', timer: 11 } }), '0:11'), '#e9eeea');
+  assert.deepEqual(textes(dessiner({ hud: { title: 'T', timer: null } })), ['T']);
+});
 
-/* Meme suite d operations a 854x480 et a 1280x720. Ordonnees, hauteurs et polices suivent k
-   exactement. Les abscisses sont ancrees sur la largeur (854 ou 1280) : ecart d un pixel et demi
-   au plus. Les largeurs de boites suivent aussi k, car le texte se mesure a la taille de police. */
-function verifierAgrandissement(petit, grand) {
-  assert.deepEqual(grand.map(o => o.op), petit.map(o => o.op), 'memes operations, meme ordre');
-  petit.forEach((a, i) => {
-    const b = grand[i];
-    if (a.op === 'fillRect' || a.op === 'strokeRect') {
-      assert.ok(Math.abs(b.args[0] - a.args[0] * 1.5) <= 1.5, i + ' x : ' + b.args[0]);
-      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) < 0.01, i + ' y : ' + b.args[1]);
-      assert.ok(Math.abs(b.args[2] - a.args[2] * 1.5) < 0.01, i + ' largeur : ' + b.args[2]);
-      assert.ok(Math.abs(b.args[3] - a.args[3] * 1.5) < 0.01, i + ' hauteur : ' + b.args[3]);
-    } else if (a.op === 'fillText') {
-      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) <= 1.5, i + ' x : ' + b.args[1]);
-      assert.ok(Math.abs(b.args[2] - a.args[2] * 1.5) < 0.01, i + ' y : ' + b.args[2]);
-      assert.ok(Math.abs(taillePolice(b) - taillePolice(a) * 1.5) < 0.01, i + ' police : ' + b.font);
-    } else if (a.op === 'moveTo' || a.op === 'lineTo') {
-      assert.ok(Math.abs(b.args[0] - a.args[0] * 1.5) <= 1.5, i + ' x : ' + b.args[0]);
-      assert.ok(Math.abs(b.args[1] - a.args[1] * 1.5) < 0.01, i + ' y : ' + b.args[1]);
+test('vie : rouge a 25, verte a 26, attenuee a 0 ; kevlar bleu', () => {
+  const c = v => couleurDe(dessiner({ vitals: { health: v, armour: 50 } }), String(v));
+  assert.equal(c(25), '#ff4d5e');
+  assert.equal(c(26), '#e9eeea');
+  assert.equal(trouver(dessiner({ vitals: { health: 0, armour: 50 } }), '0').alpha, 0.45);
+  assert.ok(dessiner({ vitals: { health: 50, armour: 50 } }).some(o => o.op === 'fillRect' && o.c === '#4ea8ff' && o.h === 10));
+});
+
+test('barres : 10 segments de 28, remplis selon la valeur', () => {
+  const ops = dessiner({ vitals: { health: 75, armour: 0 } });
+  const fonds = ops.filter(o => o.op === 'fillRect' && o.c === 'rgba(233,238,234,0.12)');
+  assert.equal(fonds.length, 20);
+  assert.ok(fonds.every(o => Math.abs(o.l - 28) < 0.01));
+  const pleins = ops.filter(o => o.op === 'fillRect' && o.c === '#3dff57' && o.h === 14);
+  assert.deepEqual(pleins.map(o => Math.round(o.l * 10) / 10), [28, 28, 28, 28, 28, 28, 28, 15.5]);
+});
+
+test('objets : compte, etat vide, plaque et tuiles centrees ensemble', () => {
+  const ops = dessiner({ vitals: { health: 50, armour: 50 }, items: COMPLET.items });
+  assert.equal(couleurDe(ops, '×2'), '#e9eeea');
+  assert.equal(couleurDe(ops, '×0'), '#ff7a87');
+  assert.equal(trouver(ops, 'KEVLAR').alpha, 0.4, 'nom de l objet vide attenue');
+  const fonds = ops.filter(o => o.op === 'fillRect' && o.c === 'rgba(8,13,10,0.84)');
+  assert.deepEqual(fonds.map(o => [Math.round(o.x), o.l]), [[640, 460], [1106, 84], [1196, 84]]);
+});
+
+test('armes : active a droite en grand, munitions, seuils rouges', () => {
+  const tir = (clip, clipMax) => dessiner({ weapons: [{ key: '1', name: 'A', clip, clipMax, active: true }] });
+  trouver(tir(24, 30), '/ ∞');
+  assert.equal(couleurDe(tir(9, 30), '9'), '#e9eeea');
+  assert.equal(couleurDe(tir(8, 30), '8'), '#ff4d5e');
+  assert.equal(couleurDe(tir(0, 0), '0'), '#ff4d5e');
+  const cercles = dessiner({ weapons: COMPLET.weapons }).filter(o => o.op === 'arc');
+  assert.ok(cercles.some(o => o.r === 80 && o.p[0] === 1800 && o.p[1] === 960));
+  assert.ok(cercles.some(o => o.r === 36 && o.p[0] === 1668 && o.p[1] === 988));
+});
+
+test('photo d arme si elle est prete, silhouette sinon, meme si la lecture leve', () => {
+  const img = { width: 256, height: 128 };
+  const arme = { weapons: [{ key: '1', name: 'A', clip: 1, active: true }] };
+  const avec = dessiner(arme, nom => (nom === 'A' ? img : null));
+  const p = avec.find(o => o.op === 'drawImage');
+  assert.equal(p.img, img);
+  assert.deepEqual([p.l, p.h], [128, 64]);
+  assert.equal(avec.filter(o => o.trace).length, 0);
+  for (const f of [null, () => null, () => { throw new Error('x'); }]) {
+    const sans = dessiner(arme, f);
+    assert.equal(sans.filter(o => o.op === 'drawImage').length, 0);
+    assert.equal(sans.filter(o => o.trace).length, 1);
+  }
+});
+
+test('kill feed : icone entre les noms, equipes, coupe a 220, crane sans tueur, filet vert', () => {
+  const ops = dessiner({ killfeed: [{ killer: 'K', killerTeam: 'A', victim: 'V'.repeat(64), victimTeam: 'B', weaponLabel: 'Fusil', involvesMe: true }, { victim: 'Seul' }] });
+  assert.equal(couleurDe(ops, 'K'), '#ff5a5f');
+  const v = ops.find(o => o.op === 'texte' && /^V+…$/.test(o.t));
+  assert.ok(v && v.l <= 220 && v.c === '#4ea8ff');
+  assert.ok(!textes(ops).some(t => t.includes('Fusil')), 'le jeu n ecrit pas le nom de l arme');
+  assert.equal(couleurDe(ops, 'Seul'), '#e9eeea');
+  const filets = ops.filter(o => o.op === 'fillRect' && o.l === 3).map(o => [Math.round(o.x + o.l), o.c]);
+  assert.deepEqual(filets, [[1896, '#3dff57'], [1896, 'rgba(233,238,234,0.18)']]);
+});
+
+test('trefles au-dessus des notifications, la plus recente en haut, trois au plus', () => {
+  const notifs = [{ text: 'Note', level: 'info' }];
+  for (let i = 1; i <= 4; i += 1) notifs.push({ text: 'x', clovers: i, reason: 'M' + i });
+  const ops = dessiner({ notifs });
+  assert.ok(!textes(ops).includes('+1'));
+  const y = t => trouver(ops, t).p[1];
+  assert.ok(y('+4') < y('+3') && y('+3') < y('+2') && y('+2') < y('Note'));
+  const un = dessiner({ notifs: [{ text: 'Bonus', clovers: 1250, mult: 2.5 }] });
+  for (const t of ['+1 250', 'TRÈFLES', 'Bonus', 'x2,5']) trouver(un, t);
+  trouver(dessiner({ notifs: [{ text: 'x', clovers: 1 }] }), 'TRÈFLE');
+});
+
+test('notification longue : plusieurs lignes, jamais plus de 300', () => {
+  const ops = dessiner({ notifs: [{ text: 'mot '.repeat(30), title: 'T', level: 'success' }] });
+  assert.ok(textes(ops).filter(t => t.startsWith('mot')).length > 1);
+  assert.ok(ops.filter(o => o.op === 'fillRect').every(o => o.x + o.l <= 324.01));
+});
+
+test('touches : marqueur a part, degats empiles, zero absent', () => {
+  const ops = dessiner({ hits: [{ damage: 34 }, { damage: 51, fatal: true }, { damage: 0 }] });
+  assert.deepEqual([...new Set(textes(ops))], ['34', '51']);
+  assert.equal(couleurDe(ops, '51'), '#ff4d5e');
+  assert.ok(trouver(ops, '51').p[1] < trouver(ops, '34').p[1] - 20);
+  const traits = f => dessiner({ marqueur: { fatal: f } }).filter(o => o.c === (f ? '#ff4d5e' : '#e9eeea'));
+  assert.equal(traits(false).length, 4);
+  assert.equal(traits(true).length, 4);
+});
+
+test('medaille : textes et couleurs de la page du jeu', () => {
+  const cas = { 1: ['ÉLIMINÉ', '#ffffff', 24], 2: ['DOUBLÉ', '#ffd84d', 40], 6: ['SEXTUPLÉ', '#e23bff', 40], 7: ['INARRÊTABLE ×7', '#b13bff', 40] };
+  for (const [n, [t, c, taille]] of Object.entries(cas)) {
+    const ops = dessiner({ medaille: { count: Number(n), victim: 'Bob' } });
+    assert.equal(couleurDe(ops, t), c);
+    assert.ok(trouver(ops, t).police.includes(taille + 'px'));
+    trouver(ops, '✖ BOB');
+  }
+});
+
+test('annonce centree a 30 pour cent, filets verts, sous-titre long entier', () => {
+  const long = 'mot '.repeat(40).trim();
+  const ops = dessiner({ annonce: { title: 'Manche 3', subtitle: long } });
+  trouver(ops, 'MANCHE 3');
+  assert.equal(textes(ops).filter(t => t.startsWith('mot')).join(' '), long);
+  const filets = ops.filter(o => o.op === 'fillRect' && o.c === '#3dff57');
+  assert.equal(filets.length, 2);
+  assert.ok(Math.abs((filets[0].y + filets[1].y + 3) / 2 - 324) < 0.01);
+});
+
+test('classement : colonnes, couleur de ligne, lignes en trop, tableau vide', () => {
+  const ops = dessiner({ classement: COMPLET.classement });
+  for (const t of ['REDZONE', 'RANG', 'JOUEUR', '#1', 'Warden']) trouver(ops, t);
+  assert.ok(ops.some(o => o.op === 'fillRect' && o.c === '#3dff57' && o.l === 2));
+  const rows = Array.from({ length: 64 }, (_, i) => ({ cells: ['n' + i] }));
+  const plein = dessiner({ classement: { title: 'T', columns: ['A'], rows } });
+  assert.ok(textes(plein).includes('n5') && !textes(plein).includes('n40'));
+  assert.ok(plein.filter(o => o.op === 'texte').every(o => o.p[1] < 108 + 864));
+  trouver(dessiner({ classement: { title: 'T', columns: [], rows: [] } }), 'Rejoins un mode depuis le lobby (bouton JOUER)');
+});
+
+test('rien hors cadre ni dans le coin de l heure, en 720p et en 480p', () => {
+  for (const [l, h] of [[1920, 1080], [1280, 720], [854, 480]]) {
+    const W = l / (h / 1080);
+    for (const o of dessiner(COMPLET, null, l, h)) {
+      const [x, y] = o.op === 'fillRect' ? [o.x, o.y] : o.p || [500, 500];
+      assert.ok(x >= 0 && x <= W && y >= 0 && y <= 1080, o.op + ' ' + x + ' ' + y);
+      assert.ok(!(x < 345 && y < 90), 'coin de l heure');
     }
-  });
-}
-
-test('720p : vue complete, memes operations que 854x480 a 1,5 fois', () => {
-  const petit = rendre(VUE_COMPLETE, 854, 480);
-  const grand = rendre(VUE_COMPLETE, 1280, 720);
-  assert.ok(petit.length > 60, 'vue assez riche : ' + petit.length);
-  verifierAgrandissement(petit, grand);
-});
-
-test('720p : vue complete tenue dans le cadre 1280x720, save/restore equilibres', () => {
-  const ops = rendre(VUE_COMPLETE, 1280, 720);
-  assert.ok(textes(ops).length > 10);
-  verifierCadre(ops, 1280, 720);
-  verifierEquilibre(ops);
-});
-
-test('720p : bandeau entre x=345 et x=936 (230 et 624 a 1,5 fois), tout dans le cadre', () => {
-  const ops = rendre({ hud: ATTAQUE }, 1280, 720);
-  for (const o of ops.filter(x => x.op === 'fillRect')) {
-    assert.ok(o.args[0] >= 345 - 1.5, 'debut ' + o.args[0]);
-    assert.ok(o.args[0] + o.args[2] <= 936 + 1.5, 'fin ' + (o.args[0] + o.args[2]));
   }
-  verifierCadre(ops, 1280, 720);
 });
 
-test('720p : kill feed colle au bord droit a 7,5 px (5 px a 854), dans le cadre', () => {
-  const petit = rendre({ killfeed: [{ killer: 'A', victim: 'B' }] }, 854, 480);
-  const grand = rendre({ killfeed: [{ killer: 'A', victim: 'B' }] }, 1280, 720);
-  const fondPetit = petit.find(o => o.op === 'fillRect');
-  const fondGrand = grand.find(o => o.op === 'fillRect');
-  const droitPetit = fondPetit.args[0] + fondPetit.args[2];
-  const droitGrand = fondGrand.args[0] + fondGrand.args[2];
-  assert.ok(Math.abs(droitPetit - (854 - 5)) < 1e-9, 'bord 854 : ' + droitPetit);
-  assert.ok(Math.abs(droitGrand - (1280 - 7.5)) < 1e-9, 'bord 1280 : ' + droitGrand);
-  verifierCadre(grand, 1280, 720);
+test('meme dessin en 720p et en 1080p', () => {
+  const a = dessiner(COMPLET).filter(o => o.op === 'texte');
+  const b = dessiner(COMPLET, null, 1280, 720).filter(o => o.op === 'texte');
+  assert.deepEqual(b.map(o => o.t), a.map(o => o.t));
+  a.forEach((o, i) => o.p.forEach((v, j) => assert.ok(Math.abs(v - b[i].p[j]) < 0.01, o.t)));
 });
 
-test('720p : polices a 1,5 fois (11 px devient 16,5 px, 20 px devient 30 px)', () => {
-  const ops = rendre(VUE_COMPLETE, 1280, 720);
-  const tailles = new Set(ops.filter(o => o.op === 'fillText').map(taillePolice));
-  assert.ok(tailles.has(16.5), [...tailles].join(', '));
-  assert.ok(tailles.has(30), [...tailles].join(', '));
+test('vue vide ou hostile : aucune exception, aucun dessin parasite', () => {
+  for (const v of [null, undefined, 5, [], {}, { hud: 5, vitals: 'x', items: 3, weapons: {}, killfeed: 'k', notifs: 1, hits: {}, medaille: [], annonce: 2, classement: 'z' }]) {
+    assert.deepEqual(dessiner(v), []);
+  }
+  dessiner({ hud: { left: {}, right: {}, badge: 4, timer: 'x' }, vitals: {}, items: [null, {}, { id: '__proto__' }], weapons: [null, {}], killfeed: [null, {}], notifs: [null, {}], hits: [null, { damage: 'x' }], medaille: {}, annonce: {}, classement: { rows: [null, {}] } });
+  for (const t of [[0, 720], [NaN, 720], [1280, -1]]) {
+    const r = creerCtx(1);
+    Dessin.dessiner(r.ctx, COMPLET, t[0], t[1]);
+    assert.deepEqual(r.ops, []);
+  }
+});
+
+test('un contexte qui leve laisse save et restore equilibres', () => {
+  const r = creerCtx(1, { leve: true });
+  assert.throws(() => Dessin.dessiner(r.ctx, { hud: { title: 'T' } }, 1920, 1080));
+  assert.equal(r.pile.length, 0);
 });
