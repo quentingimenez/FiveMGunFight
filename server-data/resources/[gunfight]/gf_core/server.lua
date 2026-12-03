@@ -723,10 +723,18 @@ AddEventHandler('weaponDamageEvent', function(sender, data)
     if not sender then return end
     local netId = data.hitGlobalId
     if (not netId or netId == 0) and data.hitGlobalIds then netId = data.hitGlobalIds[1] end
-    if not netId or netId == 0 then return end
 
-    local victim = playerFromEntity(NetworkGetEntityFromNetworkId(netId))
-    if not victim then return end
+    -- Victime non identifiée : aucune règle ne peut la juger ; un mode qui en
+    -- déclare une (redzone) refuse le dégât au lieu de le laisser passer (avant).
+    local victim; if netId and netId ~= 0 then victim = playerFromEntity(NetworkGetEntityFromNetworkId(netId)) end
+    if not victim then
+        local def = GfModeRegistre.def(Modes[sender])
+        if def and def.allowDamageExport then
+            if netId and netId ~= 0 then journaliserHit(sender, nil, data, false, 'victime-inconnue') end
+            CancelEvent()
+        end
+        return
+    end
 
     local sMode, vMode = Modes[sender], Modes[victim]
     if sMode ~= vMode or sMode == 'lobby' or not sMode then

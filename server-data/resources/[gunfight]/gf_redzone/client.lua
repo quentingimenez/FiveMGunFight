@@ -73,11 +73,25 @@ local function clear()
         if autre ~= 0 then SetEntityCanBeDamaged(autre, true) end
     end
     intouchables = {}
+    -- Le joueur local aussi : hors redzone, il redevient normalement touchable.
+    local moi = PlayerPedId()
+    if moi ~= 0 then SetEntityCanBeDamaged(moi, true) end
 end
 
 local function distToZone(pos)
     local c = map.center
     return #(vector2(pos.x, pos.y) - vector2(c.x, c.y)) - map.radius
+end
+
+--- Vitesse radiale (m/s) d'un ped : positive quand il s'éloigne du centre de
+--- la zone. La position vue par un client retarde ; cette vitesse donne le
+--- sens du déplacement (franchissement, regles.lua).
+local function vitesseRadiale(pos, vel)
+    local c = map.center
+    local dx, dy = pos.x - c.x, pos.y - c.y
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d < 1.0 then return 0.0 end -- au centre : direction indéfinie
+    return (vel.x * dx + vel.y * dy) / d
 end
 
 -- Hauteur des textes : au-dessus de la vie et du kevlar de gf_ui (bas de l'écran,
@@ -126,7 +140,7 @@ exports('CasierAutorise', function()
     if not map then return false end
     local ped = PlayerPedId()
     if IsEntityDead(ped) or IsPedInAnyVehicle(ped, false) then return false end
-    return distToZone(GetEntityCoords(ped)) > GFRedzoneRegles.MARGE_SERVEUR
+    return distToZone(GetEntityCoords(ped)) > GFRedzoneRegles.MARGE_TIREUR_SERVEUR
 end)
 
 -- Mort en redzone : la voiture disparaît tout de suite, le corps peu après
@@ -216,14 +230,23 @@ CreateThread(function()
             -- tireur voyait un corps, la victime restait vivante.
             local monVeh = GetVehiclePedIsIn(ped, false) ~= 0
             local maDist = distToZone(pos)
+            local maVitesse = vitesseRadiale(pos, GetEntityVelocity(ped))
             for _, joueur in ipairs(GetActivePlayers()) do
                 local autre = GetPlayerPed(joueur)
                 if joueur ~= pid and autre ~= 0 then
-                    local ok = GFRedzoneRegles.degatsAutorises(maDist, distToZone(GetEntityCoords(autre)),
-                        monVeh, GFRedzoneRegles.MARGE_CLIENT)
+                    local ap = GetEntityCoords(autre)
+                    local ok = GFRedzoneRegles.degatsAutorises(maDist, distToZone(ap),
+                        monVeh, GFRedzoneRegles.MARGE_TIREUR_CLIENT,
+                        vitesseRadiale(ap, GetEntityVelocity(autre)))
                     SetEntityCanBeDamaged(autre, ok)
                     intouchables[joueur] = not ok or nil
                 end
+            end
+            -- Le joueur local aussi : hors de la zone, il ne prend plus de
+            -- dégâts, même d'un tireur dont la position serveur retarde ou
+            -- d'un tir parti avant la ligne.
+            if not IsEntityDead(ped) then
+                SetEntityCanBeDamaged(ped, GFRedzoneRegles.victimeTouchable(maDist, maVitesse))
             end
 
             -- Pas de tir depuis un véhicule, ni en dehors de la zone
