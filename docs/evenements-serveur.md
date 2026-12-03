@@ -207,6 +207,41 @@ mort par chute, noyade ou autre source sans `weaponDamageEvent` a donc
 `killer = nil`, ce qui est le comportement attendu. L'anti-doublon de 1,5 s
 évite qu'un client rejoue la même mort.
 
+### Contrôle de chaque tir
+
+`gf_core` contrôle chaque tir dans cet ordre. Le premier refus arrête tout : le
+dégât est annulé et le motif part dans `gf:hit`.
+
+- `mode` : les deux joueurs ne sont pas dans le même mode, ou sont au lobby. Réglage : aucun.
+- `protege` : le tireur ou la victime est protégé (spectateur, début de manche). Réglage : aucun.
+- `equipe` : la victime est un coéquipier. Réglage : aucun.
+- `regle-mode` : le mode refuse ce tir (`AllowDamage`). Réglage : aucun.
+- `regle-mode-erreur` : la règle du mode plante et le réglage demande un refus. Réglage : `ModeRuleErrorAction` (`'accepter'` par défaut).
+- `arme-interdite` : c'est une explosion ou un choc de véhicule. Réglage : `forbidden`.
+- `arme-invalide` et `degat-invalide` : l'arme ou le dégât reçu n'est pas un nombre valable. Réglage : aucun.
+- `tireur-mort` : le tireur est mort depuis plus de `deadShooterGraceMs` (1,5 s) et n'est pas réapparu. Réglage : `deadShooterGraceMs`.
+- `distance` : les deux joueurs sont à plus de `maxDistance` (700 m) l'un de l'autre. Réglage : `maxDistance`.
+- `loadout-inconnu` : le tireur n'est jamais apparu dans ce mode. Réglage : `requireLoadout`.
+- `arme-hors-loadout` : l'arme n'a pas été donnée par le serveur. Réglage : aucun.
+- `degat-plafond` et `cadence` : le dégât est trop fort, ou le tir trop rapide. Réglage : `damageCaps`, `fireIntervals`.
+- `poing-degat` et `poing-cadence` : pareil, pour les armes toujours permises (poings). Réglage : `damageCaps`, `fireIntervals`.
+
+Les motifs de `tireur-mort` à `poing-cadence` se règlent un par un dans
+`Config.ShotValidation.actions` :
+
+- `'refuser'` annule le dégât ;
+- `'journal'` laisse passer le tir et écrit `journal-<motif>` dans `gf:hit`.
+
+Par défaut, seul `arme-hors-loadout` annule : ce refus est mesuré en production.
+Les autres motifs sont en `'journal'`, parce que leurs seuils (délai de mort,
+distance, loadout inconnu, cadence et plafonds des poings) ne sont pas mesurés
+en jeu. Un motif ne passe en `'refuser'` qu'après une mesure en jeu à deux
+clients (T6). Un tir sans `overrideDefaultDamage` ou avec `willKill` n'est jamais
+refusé pour cette seule raison (voir `docs/pieges-fivem.md`).
+
+Une règle de mode qui plante est écrite en console, au plus une fois par minute
+et par mode, quel que soit le réglage.
+
 ## Rate-limits
 
 Le module pur `gf_core/rate_limit.lua` implémente une fenêtre glissante par
@@ -249,7 +284,7 @@ surface client → serveur, mais ils sont documentés pour la cohérence.
 | `gf:modeJoined` | `gf_core/server.lua` (`setMode`) | interne, jamais reçu du réseau | aucun | non | Écouté par `gf_attack` et `gf_redzone` pour placer le joueur, par `gf_inventory` pour oublier le menu CUSTOM. |
 | `gf:modeLeft` | `gf_core/server.lua` (`setMode`, `playerDropped`) | interne, jamais reçu du réseau | aucun | non | Permet aux modes de nettoyer leurs équipes et scores, et à `gf_inventory` d'oublier le menu CUSTOM. |
 | `gf:playerKilled` | `gf_core/server.lua` (`handleDeath`) | tueur déjà validé ou `nil` | aucun | non | Consommé par les modes pour les scores ; l'arme peut être `nil`. |
-| `weaponDamageEvent` | FiveM (serveur) | event serveur natif, non déclenché par un client | aucun | non | Sert de source de vérité pour `lastDamager` après les annulations de dégâts. Explosions et chocs de véhicule (`Config.ShotValidation.forbidden`) sont toujours refusés entre joueurs (`arme-interdite`). |
+| `weaponDamageEvent` | FiveM (serveur) | event serveur natif, non déclenché par un client | aucun | non | Sert de source de vérité pour `lastDamager` après les annulations de dégâts. Explosions et chocs de véhicule (`Config.ShotValidation.forbidden`) sont toujours refusés entre joueurs (`arme-interdite`). Tous les motifs : « Contrôle de chaque tir ». |
 | `explosionEvent` | FiveM (serveur), à chaque explosion créée par un client | toujours annulé (`CancelEvent`) : aucune arme explosive ni véhicule destructible dans le jeu | refus journalisé au plus 1/min/joueur | non | Empêche un tricheur de tuer avec une arme explosive donnée ; les véhicules de mode sont indestructibles (`gf_core/client.lua`). |
 | `giveWeaponEvent`, `removeWeaponEvent`, `removeAllWeaponsEvent`, `clearPedTasksEvent`, `ptFxEvent`, `fireEvent` | FiveM (serveur), quand un client agit sur un personnage | annulés (`gf_core/server_net_guard.lua`) seulement si le personnage visé a pour propriétaire un autre joueur ; ses propres actions, les personnages inconnus du serveur et les effets sans entité passent | refus journalisé au plus 1/min/joueur/événement | non | Retour arrière : la ligne de `Config.NetGuard` à `false`. Non vérifié en jeu : qu'un joueur ne déclenche jamais ces événements pour son propre personnage (équipement d'apparition, réanimation, aperçu du Casier). Le garde les laisse passer dans tous les cas. |
 | `startProjectileEvent` | FiveM (serveur), à chaque projectile tiré par un client | annulé seulement si le tireur est un personnage d'un autre joueur ; les tirs du joueur et les armes de véhicule passent | refus journalisé au plus 1/min/joueur | non | Un projectile tiré au nom d'un autre joueur n'est pas relayé. Les dégâts restent refusés par `explosionEvent` (toujours annulé) et par la validation de `weaponDamageEvent`. |

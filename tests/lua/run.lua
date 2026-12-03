@@ -91,6 +91,26 @@ verifier('distance : positions invalides', function()
     egal(nil, Validation.distance({ x = 0 / 0, y = 0, z = 0 }, { x = 0, y = 0, z = 0 }), 'NaN')
 end)
 
+-- ---------------------------------------------------------------- distance entre joueurs (SEC-05)
+verifier('distanceJoueurs : distance entre deux peds', function()
+    local peds = { [1] = 101, [2] = 102 }
+    local coords = { [101] = { x = 0, y = 0, z = 0 }, [102] = { x = 3, y = 4, z = 0 } }
+    egal(5.0, Validation.distanceJoueurs(1, 2, function(src) return peds[src] end,
+        function(ped) return coords[ped] end), 'distance')
+end)
+
+verifier('distanceJoueurs : ped absent, position jamais lue', function()
+    local function interdit(ped) error('position lue pour le ped ' .. tostring(ped)) end
+    for _, absent in ipairs({ 1, 2 }) do
+        for _, sansPed in ipairs({ { valeur = 0 }, { valeur = nil } }) do
+            egal(nil, Validation.distanceJoueurs(1, 2, function(src)
+                if src == absent then return sansPed.valeur end
+                return 100 + src
+            end, interdit), ('joueur %d, ped %s'):format(absent, tostring(sansPed.valeur)))
+        end
+    end
+end)
+
 -- ---------------------------------------------------------------- véhicule
 verifier('véhicule : cas valide', function()
     local ok, raison, id = Validation.verifierVehicule(12, 42, dependancesVehicule())

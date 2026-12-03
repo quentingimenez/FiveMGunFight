@@ -74,12 +74,12 @@ de développement.
 
 | # | PR | Fait | Reste à faire |
 |---|---|---|---|
-| C1 | #55 | Module `ShotValidation` : arme hors loadout, plafond de dégât, cadence ; refus journalisés | Les plafonds ne peuvent pas encore être remplis sans risque : une touche mortelle annonce 484, 572, 605 ou 730 de dégât, sans rapport stable avec l'arme, et `willKill` vient du client du tireur, donc exempter les touches mortelles ouvrirait une faille ; il faut d'abord la mesure de C6 en jeu |
+| C1 | #55, SEC-05 | Module `ShotValidation` : arme hors loadout, plafond de dégât, cadence ; refus journalisés. SEC-05 ajoute tireur mort, distance, loadout inconnu et poings, en `journal` par défaut (seul `arme-hors-loadout` annule) | Mesurer en jeu le délai de mort, la distance, le loadout inconnu et les poings, puis passer chaque motif en `refuser` dans `config.lua`. Limiter la distance arme par arme. La cadence lit `damageTime`, que le tireur peut falsifier. Les plafonds ne peuvent pas encore être remplis sans risque : une touche mortelle annonce 484, 572, 605 ou 730 de dégât, sans rapport stable avec l'arme, et `willKill` vient du client du tireur, donc exempter les touches mortelles ouvrirait une faille ; il faut d'abord la mesure de C6 en jeu |
 | C2 | #59 | Ressource `gf_journal` (table `gf_match_events`), `scripts/recalculer_match.py`, `scripts/exporter_journal.sh` | — |
 | C3 | #62 | Ressource `gf_audit` : anomalies `soin-sans-objet` et `touche-mortelle-sans-mort`, sans sanction | Mesurer le taux de fausses alertes sur de vraies parties avant toute sanction |
 | C4 | #61 | Le serveur décide depuis ses tables (`Proteges`, `Equipes`, `Modes`) ; un garde rétablit les state bags réécrits par un client et journalise l'anomalie ; preuve en local avec un vrai client, voir ci-dessous | — |
 | C5 | — | `sv_stateBagStrictMode true`, `sv_enableNetworkedSounds false` ; les événements de jeu qui visent le personnage d'un autre joueur sont annulés, et les entités hors liste refusées (`gf_core/net_guard.lua`, SEC-06) | Jouer les scénarios en jeu ; créer le véhicule de mode côté serveur, puis les verrous restants ci-dessous |
-| C6 | #64 | Tableau des tirs et du temps pour tuer : [`equilibrage-armes.md`](equilibrage-armes.md) (build 1.0.3889.0) | Compter les tirs pour tuer en jeu, à 10, 25 et 50 m, et comparer au tableau ; puis la part des kills de chaque arme (C2) avant tout réglage |
+| C6 | #64 | Tableau des tirs et du temps pour tuer : [`equilibrage-armes.md`](equilibrage-armes.md) (build 1.0.3889.0) | Compter les tirs pour tuer en jeu, à 10, 25 et 50 m, et comparer au tableau ; puis la part des kills de chaque arme (C2) avant tout réglage. Les plafonds et cadences des armes à feu (`damageCaps`, `fireIntervals`, C1) restent vides jusqu'à cette mesure |
 | C7 | #58, #90, #97 | Module `AttackRules` (machine à états, 26 tests, 500 suites aléatoires) ; #90 vu en jeu : la manche se termine au passage en live quand un départ en sélection ou en placement a vidé une équipe ; #97 : un match commencé avec deux équipes peuplées se termine par forfait dès qu'une équipe n'a plus de joueur, à toute phase y compris la pause entre deux manches, manches de test en solo inchangées, 43 tests | Voir le forfait de #97 en jeu à deux clients |
 | C11 | #100 | Lecteur RPF7 de `scripts/ajouter_vehicule.py` durci : traversée de chemin, lectures hors bornes, cycles de répertoires, profondeur des `.rpf` imbriqués limitée à 8, bombe de décompression (512 Mo par fichier, 4 Go au total) ; 14 tests, dont un fuzz déterministe de 2 000 mutations (bibliothèque standard) ; 8 vrais packs extraits à l'identique de l'ancien code | Test de mutation, Hypothesis et atheris avec fuzz nocturne en CI (dépendance et CI à décider) |
 | C12 | #56, #95 | Ressource `gf_db` : migrations numérotées et table `gf_schema_version` ; preuve #95 : une base en version 2 (migrations 1 et 2) a migré au démarrage jusqu'à la version 4, avec sauvegarde, vérification et restauration en local sur piles jetables, serveur restauré en marche | La seule variante « en CI » de la preuve n'est pas automatisée |
@@ -636,9 +636,10 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 ## C28 — Règle de dégâts d'un mode non évaluable
 
 - **Constat** : le registre des modes (`gf_core/modes.lua`) autorise les
-  dégâts quand aucune définition n'est enregistrée pour le mode (l.91) ou
-  quand l'invocateur lève une erreur (l.96, comportement repris du code
-  d'avant l'extraction du registre). Pendant le `restart` de `gf_redzone`,
+  dégâts quand aucune définition n'est enregistrée pour le mode, ou quand
+  l'invocateur lève une erreur : depuis SEC-05 l'erreur est écrite en console
+  et `Config.ModeRuleErrorAction = 'refuser'` annule le dégât (`'accepter'` par
+  défaut). Pendant le `restart` de `gf_redzone`,
   la règle de zone n'existe donc plus : les tirs redeviennent libres. Le
   correctif du kill hors zone ferme le cas d'une victime non résolue tant que
   la définition est enregistrée (voir #`gf_core/server.lua`, branche
@@ -646,8 +647,8 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Faire** : au retrait d'un propriétaire, mémoriser la règle de dégâts de
   chaque mode retiré (`allowDamageExport`) et refuser les dégâts tant qu'un
   mode qui en portait une n'est pas réenregistré ; une erreur d'invocateur
-  refuse aussi pour ces modes. Mettre à jour le commentaire du module et
-  `tests/lua/core_modes_test.lua` (attentes « erreur d'export autorise »).
+  refuse aussi pour ces modes (passer le réglage à `'refuser'`). Mettre à jour
+  le commentaire du module et `tests/lua/core_modes_test.lua`.
 - **Matière brute** : `gf_core/modes.lua`, `gf_core/server_modes.lua`,
   journal d'un `restart gf_redzone` pendant un match.
 - **Outils** : tests Lua (`tests/lua/core_modes_test.lua`), scénarios console
