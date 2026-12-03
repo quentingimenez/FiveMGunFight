@@ -110,6 +110,8 @@ globals = {
   "TexteAdmin",
   "GfSanctions",
   "GfDroitsAdmin",
+  -- Victimes d'un weaponDamageEvent (gf_core/victimes.lua).
+  "Victimes",
 }
 
 -- Le code vendorisé de [cfx-default] provient des ressources Cfx par défaut.

@@ -50,6 +50,12 @@ end
 for _, composant in ipairs(Config.ShotValidation.headComponents) do
     composantsTete[composant] = true
 end
+-- Repli d'un fusil à pompe quand weaponDamage vaut 0 : Config.ShotValidation.degatsMeles
+-- (Damage x plombs x partPlombs, arrondi), indexé par hash comme les autres tables.
+local repliMelees = {}
+for nom, arme in pairs(Config.ShotValidation.degatsMeles) do
+    repliMelees[ShotValidation.joaat(nom)] = math.floor(arme.damage * arme.plombs * Config.ShotValidation.partPlombs + 0.5)
+end
 local REGLES_TIRS = {
     toujoursAutorisees = ShotValidation.ensembleArmes(Config.ShotValidation.alwaysAllowed),
     interdites = ShotValidation.ensembleArmes(Config.ShotValidation.forbidden),
@@ -627,7 +633,7 @@ local function handleDeath(victim, weapon, essai, entree)
             entree, now, Config.KillCreditWindow * 1000, memeMode, victim
         )
     end
-    weapon = weapon or armeDegat
+    weapon = armeDegat or weapon -- arme du tir enregistrée d'abord ; celle du client sinon
 
     -- Validation supplémentaire du tueur (sécurité en profondeur)
     if killer then
@@ -693,15 +699,9 @@ AddEventHandler('baseevents:onPlayerDied', function()
 end)
 
 -- ---------------------------------------------------------------- Anti friendly-fire
--- Exécuté par le serveur pour CHAQUE tir qui touche : on annule les dégâts
--- interdits (coéquipier, joueur protégé, modes différents, lobby).
-local function playerFromEntity(entity)
-    if not entity or entity == 0 or not DoesEntityExist(entity) or GetEntityType(entity) ~= 1 then return nil end
-    local owner = NetworkGetEntityOwner(entity)
-    if owner and owner > 0 and GetPlayerPed(owner) == entity then return owner end
-    return nil
-end
-
+-- Exécuté par le serveur pour CHAQUE tir qui touche. Refus du tir entier (tireur,
+-- arme, cadence) : tout est annulé. Victime interdite seule : tout est annulé et le
+-- dégât est rendu aux autres victimes permises (voir weaponDamageEvent).
 -- Journal local des touches : purement observatoire, aucun effet sur le jeu.
 -- Émet gf:hit avec le détail de la touche et le motif d'acceptation/refus.
 local function journaliserHit(sender, victim, data, accepted, reason)
@@ -714,97 +714,103 @@ local function journaliserHit(sender, victim, data, accepted, reason)
     })
 end
 
+-- Motif propre à UNE victime (mode, protégé, équipe, règle du mode, distance), ou nil si
+-- elle est permise. Second retour : motif en mode journal, signalé sans refuser.
+local function raisonVictime(sender, victim, sMode)
+    if sMode ~= Modes[victim] then return 'mode' end
+    if Proteges[victim] then return 'protege' end
+    if Equipes[sender] and Equipes[sender] == Equipes[victim] and sender ~= victim then return 'equipe' end
+    -- Règle propre au mode (ex. limites de zone) : allowDamage(sender, victim) -> false pour bloquer.
+    local autorise, erreurRegle = GfModeRegistre.allowDamage(sMode, sender, victim)
+    if autorise == false then return erreurRegle and 'regle-mode-erreur' or 'regle-mode' end -- Config.ModeRuleErrorAction
+    if sender == victim or not Config.ShotValidation.enabled then return nil end
+    return ShotValidation.verifierDistance(Validation.distanceJoueurs(sender, victim, GetPlayerPed, GetEntityCoords), REGLES_TIRS)
+end
+
+-- Contrôles du tir entier, faits une seule fois : explosion ou véhicule (jamais entre
+-- joueurs), puis validation (tireur vivant, loadout, plafond, cadence). Un tir accepté
+-- compte pour la cadence. Second retour : motif en mode journal.
+local function raisonDuTir(sender, data)
+    local typeArme = ShotValidation.normaliserHash(data.weaponType)
+    if typeArme and REGLES_TIRS.interdites[typeArme] then return 'arme-interdite' end
+    if not Config.ShotValidation.enabled then return nil end
+    local touche = { arme = data.weaponType, degat = data.weaponDamage, composant = data.hitComponent,
+        instant = data.damageTime or GetGameTimer(), maintenant = GetGameTimer() }
+    local regles = ShotValidation.reglesTireur(REGLES_TIRS, Armes[sender])
+    local ok, raison = ShotValidation.verifierTouche(etatTirs, sender, touche, regles)
+    if not ok then return raison end
+    return nil, raison ~= 'ok' and raison or nil
+end
+
+-- Dégât autorisé : seule preuve gardée par le serveur pour créditer un kill. `degat` :
+-- montant rendu par le serveur (tir mêlé), affiché au tireur ; sinon weaponDamage.
+local function crediterDegat(sender, victim, data, motif, degat)
+    journaliserHit(sender, victim, data, true, motif) -- 'ok', ou 'journal-…' (signalé sans refus)
+    lastDamager[victim] = { src = sender, at = GetGameTimer(), weapon = data.weaponType }
+    TriggerClientEvent('gf_ui:hit', sender, { -- marqueur de dégâts pour le tireur
+        damage = math.floor(tonumber(degat or data.weaponDamage) or 0),
+        fatal = data.willKill and true or false,
+    })
+end
+
 AddEventHandler('weaponDamageEvent', function(sender, data)
-    -- FXServer passe le tireur en CHAÎNE (std::to_string du netId), alors que
-    -- toutes nos tables (Modes, Proteges, Equipes, Armes) sont indexées par
-    -- nombre : sans conversion, Modes[sender] vaut nil et chaque tir entre
-    -- joueurs était annulé pour « modes différents », sans même être journalisé.
+    -- Le tireur arrive en CHAÎNE, nos tables sont indexées par nombre (docs/pieges-fivem.md § 2).
     sender = tonumber(sender)
     if not sender then return end
-    local netId = data.hitGlobalId
-    if (not netId or netId == 0) and data.hitGlobalIds then netId = data.hitGlobalIds[1] end
-
-    -- Victime non identifiée : aucune règle ne peut la juger ; un mode qui en
-    -- déclare une (redzone) refuse le dégât au lieu de le laisser passer (avant).
-    local victim; if netId and netId ~= 0 then victim = playerFromEntity(NetworkGetEntityFromNetworkId(netId)) end
-    if not victim then
-        local def = GfModeRegistre.def(Modes[sender])
-        if def and def.allowDamageExport then
-            if netId and netId ~= 0 then journaliserHit(sender, nil, data, false, 'victime-inconnue') end
-            CancelEvent()
+    local victimes, raison, entites, inconnue = Victimes.collecter(data, Config.ShotValidation.maxVictims, sender)
+    if raison then
+        journaliserHit(sender, victimes[1], data, false, raison) -- refus : cibles illisibles ou trop nombreuses
+        CancelEvent() return journaliserRefus(sender, 'weaponDamageEvent', raison)
+    end
+    -- Cible que le serveur ne reconnaît pas : aucune règle ne peut la juger ; un mode qui
+    -- en déclare une (redzone) refuse le dégât au lieu de le laisser passer.
+    local sMode = Modes[sender]
+    local regleMode = (GfModeRegistre.def(sMode) or {}).allowDamageExport
+    if regleMode and #victimes == 0 then
+        if entites > 0 then journaliserHit(sender, nil, data, false, 'victime-inconnue') end
+        CancelEvent() return
+    end
+    -- Tireur au lobby, sans mode ou protégé : refus du tir entier. Sinon, motif propre à
+    -- chaque victime. Les contrôles du tir tournent une seule fois, et seulement si une
+    -- victime permise n'est pas le tireur : un tir sans victime permise ne compte pas.
+    local raisonTir = (not sMode or sMode == 'lobby') and 'mode' or (Proteges[sender] and 'protege') or nil
+    local raisons, signaux, permise, signalTir = {}, {}, false, nil
+    if not raisonTir then
+        for _, victim in ipairs(victimes) do
+            raisons[victim], signaux[victim] = raisonVictime(sender, victim, sMode)
+            permise = permise or (not raisons[victim] and victim ~= sender)
         end
-        return
+        if permise then raisonTir, signalTir = raisonDuTir(sender, data) end
     end
+    local decision, permises, refusees, motif =
+        Victimes.trier(victimes, sender, raisons, raisonTir, regleMode and inconnue and 'victime-inconnue' or nil)
 
-    local sMode, vMode = Modes[sender], Modes[victim]
-    if sMode ~= vMode or sMode == 'lobby' or not sMode then
-        journaliserHit(sender, victim, data, false, 'mode') -- refus : modes différents ou lobby
-        CancelEvent() return
-    end
-
-    -- Protection et équipe lues dans les tables du serveur (S3), mêmes
-    -- conditions et mêmes motifs qu'avant l'utilisation des state bags.
-    if Proteges[victim] or Proteges[sender] then
-        journaliserHit(sender, victim, data, false, 'protege') -- refus : joueur protégé
-        CancelEvent() return
-    end
-    if Equipes[sender] and Equipes[sender] == Equipes[victim] and sender ~= victim then
-        journaliserHit(sender, victim, data, false, 'equipe') -- refus : tir sur un coéquipier
-        CancelEvent() return
-    end
-
-    -- Règle propre au mode (ex. limites de zone) : le mode enregistré fournit
-    -- allowDamage(sender, victim) -> false pour bloquer.
-    local autorise, erreurRegle = GfModeRegistre.allowDamage(sMode, sender, victim)
-    if autorise == false then -- refus : règle propre au mode, ou règle en erreur (Config.ModeRuleErrorAction)
-        journaliserHit(sender, victim, data, false, erreurRegle and 'regle-mode-erreur' or 'regle-mode')
-        CancelEvent() return
-    end
-
-    -- Explosions et chocs de véhicule : jamais de dégât entre joueurs, même
-    -- avec une arme du loadout (ex. arme explosive donnée par un tricheur).
-    local typeArme = ShotValidation.normaliserHash(data.weaponType)
-    if typeArme and REGLES_TIRS.interdites[typeArme] and sender ~= victim then
-        journaliserHit(sender, victim, data, false, 'arme-interdite') -- refus : explosion ou véhicule
+    if decision == 'annuler' then
+        if raisonTir then
+            -- Refus du tir : journalisé sur la première victime permise (hors tireur).
+            journaliserHit(sender, permises[1] or victimes[1], data, false, motif)
+        else
+            for _, r in ipairs(refusees) do journaliserHit(sender, r.victime, data, false, r.raison) end
+        end
         CancelEvent()
-        journaliserRefus(sender, 'weaponDamageEvent', 'arme-interdite')
+        if Victimes.refusJournalise(motif) then journaliserRefus(sender, 'weaponDamageEvent', motif) end
         return
     end
 
-    -- Validation des tirs : tireur vivant, distance, arme du loadout, plafonds
-    -- de dégâts et cadence. Après les contrôles existants, avant la preuve de dégât.
-    local motif = 'ok'
-    if Config.ShotValidation.enabled and sender ~= victim then
-        local touche = {
-            arme = data.weaponType,
-            degat = data.weaponDamage,
-            composant = data.hitComponent,
-            instant = data.damageTime or GetGameTimer(),
-            maintenant = GetGameTimer(),
-            distance = Validation.distanceJoueurs(sender, victim, GetPlayerPed, GetEntityCoords),
-        }
-        local regles = ShotValidation.reglesTireur(REGLES_TIRS, Armes[sender])
-        local ok, raison = ShotValidation.verifierTouche(etatTirs, sender, touche, regles)
-        if not ok then
-            journaliserHit(sender, victim, data, false, raison) -- refus : motif renvoyé par ShotValidation
-            CancelEvent()
-            journaliserRefus(sender, 'weaponDamageEvent', raison)
-            return
-        end
-        motif = raison -- 'ok', ou 'journal-…' pour un signalement sans refus
+    -- Tir mêlé : tout est annulé (CancelEvent vaut pour toutes les cibles), puis le dégât
+    -- est rendu par le serveur aux seules victimes permises. Tir sans mélange : inchangé.
+    local degat = nil
+    if decision == 'mixte' then
+        CancelEvent()
+        for _, r in ipairs(refusees) do journaliserHit(sender, r.victime, data, false, r.raison) end
+        local arme = ShotValidation.normaliserHash(data.weaponType)
+        local plafond = arme and plafondsTirs[arme] and plafondsTirs[arme].corps or nil
+        local repli = arme and repliMelees[arme] or Config.ShotValidation.degatRepli
+        degat = Victimes.montant(data.weaponDamage, repli, plafond, Config.ShotValidation.degatMax)
     end
-
-    -- Dégât autorisé : c'est la seule preuve que le serveur gardera pour
-    -- créditer un kill. `weaponType` est fourni par le serveur (data).
-    if sender ~= victim then
-        journaliserHit(sender, victim, data, true, motif) -- touche acceptée, preuve de dégât enregistrée
-        lastDamager[victim] = { src = sender, at = GetGameTimer(), weapon = data.weaponType }
-
-        -- Marqueur de dégâts pour le tireur
-        TriggerClientEvent('gf_ui:hit', sender, {
-            damage = math.floor(tonumber(data.weaponDamage) or 0),
-            fatal = data.willKill and true or false,
-        })
+    for _, victim in ipairs(permises) do
+        if degat then TriggerClientEvent('gf_core:degat', victim, degat) end
+        crediterDegat(sender, victim, data, signalTir or signaux[victim] or 'ok', degat)
     end
 end)
 

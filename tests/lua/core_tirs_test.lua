@@ -57,8 +57,9 @@ local function partie(options)
     sb.env._G = sb.env
     h.sb = sb
     sb:load(CORE .. 'config.lua')
+    sb:load(CORE .. 'config_degats.lua')
     if options.config then options.config(sb.env.Config) end
-    for _, fichier in ipairs({ 'validation', 'rate_limit', 'shot_validation', 'state_guard', 'modes',
+    for _, fichier in ipairs({ 'validation', 'rate_limit', 'shot_validation', 'victimes', 'state_guard', 'modes',
         'server_modes', 'apparition', 'server_apparition', 'server' }) do
         sb:load(CORE .. fichier .. '.lua')
     end

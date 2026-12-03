@@ -106,6 +106,24 @@ function ShotValidation.reglesTireur(communes, autorisees)
     return regles
 end
 
+-- Motif signalé sans refuser. Toute autre valeur, faute de frappe comprise, refuse.
+local function enJournal(regles, motif)
+    return type(regles.actions) == 'table' and regles.actions[motif] == 'journal'
+end
+
+--- Distance entre le tireur et UNE victime : un même tir peut en toucher plusieurs.
+--- `regles` = { distanceMax = mètres (nil = non contrôlée), actions }.
+--- Retourne (refus, signal) : ('distance', nil), (nil, 'journal-distance') ou (nil, nil).
+--- @param distance number|nil mètres ; inconnue ou invalide : pas de refus
+--- @param regles table
+--- @return string|nil, string|nil
+function ShotValidation.verifierDistance(distance, regles)
+    if not estNombreFini(regles.distanceMax) or not estNombreFini(distance) then return nil, nil end
+    if distance <= regles.distanceMax then return nil, nil end
+    if enJournal(regles, 'distance') then return nil, 'journal-distance' end
+    return 'distance', nil
+end
+
 --- Vérifie une touche d'arme.
 ---
 --- `touche` = {
@@ -114,7 +132,6 @@ end
 ---   composant = data.hitComponent,
 ---   instant = data.damageTime ou GetGameTimer() fourni par l'appelant,
 ---   maintenant = horloge du serveur (tireur mort), nil = non contrôlé,
----   distance = mètres entre les deux joueurs, nil = non contrôlée,
 --- }
 ---
 --- `regles` = {
@@ -126,7 +143,6 @@ end
 ---   cadences = { [hash] = millisecondes },
 ---   toleranceMs = n,
 ---   toleranceMortMs = n, nil = un tireur mort n'est pas contrôlé,
----   distanceMax = mètres, nil = distance non contrôlée,
 ---   actions = { [motif] = 'journal' } pour signaler sans refuser,
 --- }
 ---
@@ -136,8 +152,8 @@ end
 --- propre mémoire : alterner tir et poing ne remet aucune cadence à zéro.
 ---
 --- Retourne (ok, raison). Refus : 'arme-invalide', 'degat-invalide',
---- 'tireur-mort', 'distance', 'loadout-inconnu', 'arme-hors-loadout',
---- 'degat-plafond', 'cadence', 'poing-degat' ou 'poing-cadence'.
+--- 'tireur-mort', 'loadout-inconnu', 'arme-hors-loadout', 'degat-plafond',
+--- 'cadence', 'poing-degat' ou 'poing-cadence'.
 --- Accepté : 'ok', ou 'journal-<motif>' quand le motif est en mode journal.
 --- @param etat table
 --- @param tireur any
@@ -155,11 +171,10 @@ function ShotValidation.verifierTouche(etat, tireur, touche, regles)
 
     regles = type(regles) == 'table' and regles or {}
 
-    -- Un motif en mode journal est signalé sans refuser. Toute autre valeur,
-    -- faute de frappe comprise, refuse.
+    -- Seul le premier motif en mode journal est signalé.
     local signal = 'ok'
     local function refuse(motif)
-        if type(regles.actions) ~= 'table' or regles.actions[motif] ~= 'journal' then return true end
+        if not enJournal(regles, motif) then return true end
         if signal == 'ok' then signal = 'journal-' .. motif end
         return false
     end
@@ -171,11 +186,6 @@ function ShotValidation.verifierTouche(etat, tireur, touche, regles)
         and touche.maintenant - precedent.mort > regles.toleranceMortMs
         and refuse('tireur-mort') then
         return false, 'tireur-mort'
-    end
-
-    if estNombreFini(regles.distanceMax) and estNombreFini(touche.distance)
-        and touche.distance > regles.distanceMax and refuse('distance') then
-        return false, 'distance'
     end
 
     local libre = type(regles.toujoursAutorisees) == 'table' and regles.toujoursAutorisees[arme] or false
