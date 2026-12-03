@@ -55,6 +55,8 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C27 | Poids du pack de voitures pour les joueurs | moyenne | ⬜ | — | P1 |
 | C28 | Règle de dégâts d'un mode non évaluable | moyenne | ⬜ | — | S4, A1 |
 | C29 | Suite du pass de combat : quêtes et menu pause | basse | ⬜ | — | — |
+| C30 | Pile modale morte de la personnalisation du lobby (`customization.js`) | basse | ⬜ | — | — |
+| C31 | Motifs de débit de `gf_stats/trefles.lua` (verrou sans délai de garde, remboursement sans contrôle) | haute | ⬜ | — | — |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -649,3 +651,58 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Outils** : harnais Lua (C18), scénarios console (C19).
 - **Preuve** : une quête terminée crédite son XP en jeu ; la fenêtre F10
   affiche la même progression que le hub, vue par deux clients.
+
+## C30 — Pile modale morte de la personnalisation du lobby
+
+- **Constat** : `gf_lobby/html/js/customization.js` monte bien les cinq onglets
+  de `#main-nav` (`mount`, vivant). En revanche la pile de la fenêtre modale
+  (branche de `makeTab` pour les onglets non `hub`, `openModal`,
+  `buildModal`, `makeArt`, `closeModal`, `trapTab`) est inatteignable : tous
+  les onglets ont `action: 'hub'`, et `window.Customization` (`open`, `close`)
+  n'a aucun appelant dans le dépôt. La feuille
+  `gf_lobby/html/css/customization.css` garde les règles de cette modale
+  (`cust-dialog`, `cust-backdrop`, `cust-art`).
+- **Faire** : recenser les règles CSS de la modale, puis retirer la pile
+  modale, `window.Customization` et ces règles, sans toucher à `mount` ni aux
+  onglets. Si la personnalisation revient dans le lobby, la rebâtir sur une
+  vue du hub (`Hub.register`), pas sur une modale.
+- **Matière brute** : `gf_lobby/html/js/customization.js`,
+  `gf_lobby/html/css/customization.css`, la balise de chargement dans
+  `gf_lobby/html/index.html` et la liste des fichiers de
+  `gf_lobby/fxmanifest.lua`.
+- **Outils** : recherche de références dans le dépôt (`rg`) ; scénario
+  console (C19) et contrôle NUI (`python scripts/verifier_nui.py`) pour la
+  barre d'onglets.
+- **Preuve** : aucune référence restante à `window.Customization` ni aux
+  fonctions de la modale ; après retrait, la barre d'onglets s'ouvre dans le
+  lobby, sans erreur de script dans le journal client.
+
+## C31 — Motifs de débit de `gf_stats/trefles.lua`
+
+- **Constat** : `trefles.lua` porte les motifs que la boutique a corrigés (ADR
+  [0015](adr/0015-boutique-v1-sans-paiement-reel.md), `gf_stats/boutique.lua`).
+  Dans `openCrate`, le verrou `ouverture[src]` est posé avant le débit (l. 221),
+  et le `requete` local (l. 41-47) n'a pas de délai de garde : si la base ne
+  répond pas, le verrou ne se libère qu'à la déconnexion (`playerDropped`).
+  Une erreur synchrone du débit (`suite(nil)`) est annoncée « Pas assez de
+  trèfles pour cette ouverture » (l. 227-229). Le remboursement (l. 248-252)
+  n'est pas contrôlé : si son appel échoue, le joueur ne reçoit aucune réponse
+  et le prix reste débité sans objet remis, sans trace. L'écriture de
+  `gf_crate_openings` (l. 242-244) ignore aussi son échec. La remise
+  (`remettre`) bénéficie du correctif F7 de `gf_inventory:grantWeapon` sans
+  modification du module.
+- **Faire** : appliquer à `trefles.lua` les règles de `boutique.lua` : délai de
+  garde sur chaque requête, verrou par jeton, panne distinguée d'un solde
+  insuffisant, remboursement contrôlé avec alerte serveur en cas d'échec,
+  journal avec alerte. Une PR dédiée, avec un test de régression vu rouge sur
+  le code d'avant.
+- **Matière brute** : `gf_stats/trefles.lua` (`openCrate`, `remettre`, `fin`),
+  `gf_stats/boutique.lua` comme modèle, `gf_inventory/server.lua`
+  (`grantWeapon`).
+- **Outils** : tests Lua (`tests/lua/stats_trefles_exports_test.lua` à
+  étendre, harnais de `tests/lua/boutique_server_test.lua`).
+- **Preuve** : un test où la base ne répond pas pendant un débit de caisse
+  vérifie que le joueur reçoit une panne, que le verrou se libère après le
+  délai, et qu'aucun trèfle n'est perdu ni dupliqué ; en jeu, une caisse
+  ouverte pendant une coupure de base ne fait ni perdre ni dupliquer de
+  trèfles.

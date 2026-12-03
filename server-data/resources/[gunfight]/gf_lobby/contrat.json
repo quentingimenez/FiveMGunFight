@@ -25,6 +25,8 @@
     "gf_pass:claim",
     "gf_pass:pass",
     "gf_stats:addFriend",
+    "gf_stats:boutique",
+    "gf_stats:buyPack",
     "gf_stats:crates",
     "gf_stats:economy",
     "gf_stats:friends",

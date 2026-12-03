@@ -708,7 +708,8 @@ et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md),
 puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-graphique-nui.md)
 et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md),
 puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
-et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md).
+et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md),
+puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md).
 
 État réel à ne pas surinterpréter :
 

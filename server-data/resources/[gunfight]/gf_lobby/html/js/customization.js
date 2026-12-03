@@ -1,7 +1,7 @@
-/* Onglets du haut du lobby. INVENTAIRE, CAISSES, PASS DE COMBAT et
-   LEADERBOARD ouvrent les écrans de hub.js ; seule BOUTIQUE garde la modale
-   « bientôt disponible ». Le personnage s'édite depuis Inventaire > Personnage
-   (Creator.openEdit). ES5 strict, chargé après app.js. */
+/* Onglets du haut du lobby. INVENTAIRE, CAISSES, BOUTIQUE, PASS DE COMBAT et
+   LEADERBOARD ouvrent les écrans de hub.js ; aucun onglet n'ouvre plus la
+   modale « bientôt disponible ». Le personnage s'édite depuis Inventaire >
+   Personnage (Creator.openEdit). ES5 strict, chargé après app.js. */
 (function () {
   'use strict';
 
@@ -32,11 +32,9 @@
       id: 'shop',
       label: 'BOUTIQUE',
       icon: 'crown',
-      ariaLabel: 'Boutique — bientôt disponible',
-      title: 'Boutique',
-      description: 'Bientôt, des packs d’armes exclusifs achetables avec des coins, disponibles sur la boutique Tebex du serveur.',
-      art: 'weapon',
-      detail: 'COINS · PACKS EXCLUSIFS'
+      ariaLabel: 'Boutique : packs d’armes et de voitures à échanger contre des coins',
+      action: 'hub',
+      hub: 'boutique'
     },
     {
       id: 'pass',

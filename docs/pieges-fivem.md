@@ -224,3 +224,23 @@ essai**.
   ni la fonction.
 - **Même règle pour les callbacks de dégâts** : `allowDamageExport` remplace la
   fonction `allowDamage` du contrat.
+
+## 8. Base de données (oxmysql)
+
+- **Une requête oxmysql qui échoue n'appelle pas son rappel.** En mode rappel,
+  `logError` (`dist/build.js`) écrit l'erreur avec `console.error` sans appeler
+  le rappel : un code qui libère un verrou ou prévient le joueur seulement dans
+  le rappel reste bloqué. Seul le mode promesse reçoit l'erreur en second
+  argument, et les formes `.await` (`lib/MySQL.lua`) en font une erreur Lua : à
+  entourer de `pcall`. **`exports.oxmysql:execute` ne rend pas un nombre.**
+  Alias de `query`, il rend pour un INSERT, un UPDATE ou un DELETE la table
+  d'en-tête `{ affectedRows = n, ... }` : `tonumber` la ramène à `nil`, et
+  `(tonumber(r) or 0) < 1` prend chaque succès pour un échec. `update` rend le
+  nombre `affectedRows`. Les erreurs d'exécution de `query`, `execute`,
+  `single`, `scalar`, `update` et `insert` contiennent aussi les paramètres SQL.
+  Parade : `requete` (`gf_stats/boutique.lua`) répond `(nil, 'panne')` après
+  `DELAI_GARDE_SQL` (10 s) sans rappel et ignore un rappel tardif ; les comptes
+  de lignes passent par `update`. Bouchons fidèles :
+  `tests/lua/boutique_server_test.lua` (table d'en-tête, mode silence).
+  Trouvé par une relecture indépendante de la boutique v1 : remboursement réussi
+  annoncé comme échoué, verrou d'achat bloqué jusqu'à la déconnexion.

@@ -87,3 +87,4 @@ mots.
 | [0012](0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image | accepté (étapes 1 à 4) |
 | [0013](0013-classement-touche-tab.md) | classement sur TAB au lieu de Z/W | accepté |
 | [0014](0014-pass-de-combat-v1.md) | pass de combat v1 : 30 paliers saisonniers, XP de kills et de parties, piste premium à 5 000 trèfles | accepté |
+| [0015](0015-boutique-v1-sans-paiement-reel.md) | boutique v1 sans paiement réel : coins crédités par commande admin, aucun Tebex, aucune conversion avec les trèfles | accepté |

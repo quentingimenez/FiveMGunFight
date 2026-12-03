@@ -382,6 +382,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_pass:claim
   - gf_pass:pass
   - gf_stats:addFriend
+  - gf_stats:boutique
+  - gf_stats:buyPack
   - gf_stats:crates
   - gf_stats:economy
   - gf_stats:friends
@@ -587,6 +589,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - GagnerTrefles
   - GetPlayerStats
   - IdentifierOf
+  - OffrirCoins
   - OffrirTrefles
 - Exports consommés
   - gf_core:GetStarterWeapons
@@ -594,6 +597,8 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:IsAdmin
   - gf_core:Notify
   - gf_db:Pret
+  - gf_inventory:GetObtained
+  - gf_inventory:GetOwnedVehicles
   - gf_inventory:GiveVehicleToLocker
   - gf_inventory:GiveWeaponToLocker
   - gf_vehicles:GetVehicles

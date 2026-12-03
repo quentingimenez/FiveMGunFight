@@ -36,6 +36,8 @@ local events = {}                       -- { { name, target, data }, ... }
 local handlers, commands, eventHandlers, exported = {}, {}, {}, {}
 
 local clock = 0
+local hooks = {}                        -- actions jouées juste après une écriture (cas 12 à 15)
+local pannesColoris = false             -- vrai : manquants() des coloris lève une erreur (cas 14)
 
 local function registryOf(src)
     local id = licenses[src]
@@ -94,6 +96,12 @@ local env = setmetatable({
                 end
                 owned[params[2]] = true
             end
+            -- Le crochet s'exécute une fois la ligne écrite (départ ou changement d'identifiant).
+            if hooks.apresEcriture then
+                local action = hooks.apresEcriture
+                hooks.apresEcriture = nil
+                action()
+            end
         end },
     },
     GetPlayerName = function(src) return names[src] end,
@@ -106,6 +114,16 @@ local env = setmetatable({
     GetGameTimer = function() clock = clock + 1000; return clock end,
     GetPlayers = function() return {} end,
     GetCurrentResourceName = function() return 'gf_inventory' end,
+    -- Familles de coloris lues comme dans FXServer : une seule famille (WEAPON_CARBINE),
+    -- donc completerColoris est appelé sans jamais ajouter de coloris dans ces tests.
+    LoadResourceFile = function(_, chemin)
+        if chemin == 'html/data/coloris.json' then return '{"WEAPON_CARBINE":{"famille":"carabine"}}' end
+        return nil
+    end,
+    json = {
+        decode = function() return { WEAPON_CARBINE = { famille = 'carabine' } } end,
+        encode = function() return '{}' end,
+    },
     CreateThread = function() end,
     AddEventHandler = function(name, fn) eventHandlers[name] = fn end,
     RegisterNetEvent = function(name, fn) handlers[name] = fn end,
@@ -123,6 +141,15 @@ local env = setmetatable({
 }, { __index = _G })
 
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/coloris.lua', 't', env))()
+-- Les coloris peuvent lever une erreur après l'écriture (cas 14) : le bouchon ne lève qu'à ce moment.
+do
+    local coloris = env.GFInventaireColoris
+    local manquantsReels = coloris.manquants
+    coloris.manquants = function(...)
+        if pannesColoris then error('coloris indisponibles', 0) end
+        return manquantsReels(...)
+    end
+end
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/server.lua', 't', env))()
 
 local give = assert(commands.give, 'commande /give absente du serveur')
@@ -271,6 +298,93 @@ do
     local w = writes[#writes]
     check(w.params[1] == 'license:intrus' and w.params[2] == 'carbine' and w.params[3] == 'pass',
         'cas 11 : origine pass conservée (pas admin)')
+    ok = ok + 1
+end
+
+-- 12. Le joueur quitte pendant l'écriture : la ligne est écrite, la remise est acquise (pas « offline »).
+licenses[5] = 'license:depart'
+names[5] = 'Depart'
+do
+    local giveToLocker = assert(exported.GiveWeaponToLocker, 'export GiveWeaponToLocker absent')
+    local before = #writes
+    hooks.apresEcriture = function() names[5] = nil end
+    local result, status = giveToLocker(5, 'carbine', 'boutique')
+    check(#writes == before + 1, 'cas 12 : une écriture attendue')
+    check(writes[#writes].params[1] == 'license:depart', 'cas 12 : écriture pour l’identifiant de l’acheteur')
+    check(result == true and status == 'granted',
+        'cas 12 : remise granted attendue après le départ du joueur (obtenu ' .. tostring(result) .. ' / ' .. tostring(status) .. ')')
+    ok = ok + 1
+end
+
+-- 13. L'identifiant change pendant l'écriture : la remise reste acquise pour l'acheteur, et le
+-- cache de la source ne reçoit pas l'arme (elle appartient à quelqu'un d'autre désormais).
+licenses[6] = 'license:mute'
+names[6] = 'Mute'
+do
+    local giveToLocker = assert(exported.GiveWeaponToLocker, 'export GiveWeaponToLocker absent')
+    local before = #writes
+    hooks.apresEcriture = function()
+        licenses[6] = 'license:autre'
+        names[6] = 'Autre'
+    end
+    local result, status = giveToLocker(6, 'carbine', 'boutique')
+    check(#writes == before + 1, 'cas 13 : une écriture attendue')
+    check(writes[#writes].params[1] == 'license:mute', 'cas 13 : écriture pour l’acheteur, pas pour la source')
+    check(result == true and status == 'granted',
+        'cas 13 : remise granted attendue après le changement d’identifiant (obtenu ' .. tostring(result) .. ' / ' .. tostring(status) .. ')')
+    local trouve = false
+    for _, id in ipairs(exported.GetObtained(6)) do
+        if id == 'carbine' then trouve = true end
+    end
+    check(not trouve, 'cas 13 : arme de l’acheteur dans le cache de la source réattribuée')
+    ok = ok + 1
+end
+
+-- 14. Exception après l'écriture (coloris) : elle ne transforme pas la remise en échec.
+licenses[7] = 'license:coloris'
+names[7] = 'Coloris'
+do
+    local giveToLocker = assert(exported.GiveWeaponToLocker, 'export GiveWeaponToLocker absent')
+    local before, p = #writes, #prints
+    hooks.apresEcriture = function() pannesColoris = true end
+    local result, status = giveToLocker(7, 'carbine', 'boutique')
+    pannesColoris = false
+    check(#writes == before + 1, 'cas 14 : une écriture attendue')
+    check(result == true and status == 'granted',
+        'cas 14 : remise granted malgré l’exception des coloris (obtenu ' .. tostring(result) .. ' / ' .. tostring(status) .. ')')
+    local trace = false
+    for i = p + 1, #prints do
+        if prints[i]:find('coloris', 1, true) then trace = true end
+    end
+    check(trace, 'cas 14 : exception des coloris absente du journal')
+    ok = ok + 1
+end
+
+-- 15. /give vers un joueur qui quitte pendant l'écriture : le message garde le nom de la cible, et
+-- rien n'est envoyé à la cible partie.
+licenses[8] = 'license:partant'
+names[8] = 'Partant'
+do
+    local n = #notices
+    hooks.apresEcriture = function() names[8] = nil end
+    give(1, { '8', 'carbine' })
+    check(#notices == n + 1, 'cas 15 : une seule notification attendue (l’admin) ; rien pour le joueur parti')
+    check(noticeIs(n + 1, 1, 'Carbine ajoutée au Casier de Partant.'), 'cas 15 : message admin avec le nom de la cible')
+    ok = ok + 1
+end
+
+-- 16. Origine 'boutique' (pack acheté en coins) : écrite telle quelle, pas remplacée par 'admin'.
+licenses[9] = 'license:neuf'
+names[9] = 'Neuf'
+do
+    local giveToLocker = assert(exported.GiveWeaponToLocker, 'export GiveWeaponToLocker absent')
+    local before = #writes
+    local result, status = giveToLocker(9, 'carbine', 'boutique')
+    check(result == true and status == 'granted', 'cas 16 : remise granted attendue')
+    check(#writes == before + 1, 'cas 16 : une écriture attendue')
+    local w = writes[#writes]
+    check(w.params[1] == 'license:neuf' and w.params[2] == 'carbine' and w.params[3] == 'boutique',
+        'cas 16 : origine boutique conservée (pas admin)')
     ok = ok + 1
 end
 

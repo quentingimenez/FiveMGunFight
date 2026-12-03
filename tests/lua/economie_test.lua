@@ -127,5 +127,70 @@ verifier('tirages : n résultats pris dans le contenu', function()
     assert(#E.tirages({}, 5, math.random) == 0)
 end)
 
+-- Boutique du lobby (v1) : catalogue déterministe servi par gf_stats, décision
+-- d'achat pure ; le débit atomique reste dans boutique.lua.
+verifier('boutique : six packs, ids uniques, prix entiers > 0, kinds valides', function()
+    local packs = E.BOUTIQUE and E.BOUTIQUE.packs
+    assert(type(packs) == 'table' and #packs == 6, 'six packs attendus')
+    local vus, armes, vehicules, aVenir = {}, 0, 0, 0
+    for _, pack in ipairs(packs) do
+        assert(type(pack.id) == 'string' and #pack.id > 0, 'id manquant')
+        assert(vus[pack.id] == nil, 'id en double : ' .. pack.id)
+        vus[pack.id] = true
+        assert(pack.kind == 'arme' or pack.kind == 'vehicule', 'kind invalide : ' .. tostring(pack.kind))
+        if pack.kind == 'arme' then
+            armes = armes + 1
+            assert(type(pack.content.name) == 'string' and #pack.content.name > 0, 'content.name manquant pour ' .. pack.id)
+        else
+            vehicules = vehicules + 1
+            assert(type(pack.content.model) == 'string' and #pack.content.model > 0, 'content.model manquant pour ' .. pack.id)
+        end
+        assert(math.type(pack.price) == 'integer' and pack.price > 0, 'prix non entier pour ' .. pack.id)
+        assert(type(pack.label) == 'string' and #pack.label > 0, 'label manquant pour ' .. pack.id)
+        assert(type(pack.description) == 'string' and #pack.description > 0, 'description manquante pour ' .. pack.id)
+        if pack.soon then aVenir = aVenir + 1 end
+    end
+    assert(armes == 3 and vehicules == 3, 'trois armes et trois véhicules attendus')
+    assert(aVenir == 1, 'un seul pack à venir attendu')
+end)
+
+verifier('boutique : prix arrêtés (armes 800/1500/600, véhicules 1000/3000/1200)', function()
+    local armes, vehicules = {}, {}
+    for _, pack in ipairs(E.BOUTIQUE.packs) do
+        local cible = pack.kind == 'arme' and armes or vehicules
+        cible[#cible + 1] = pack.price
+    end
+    table.sort(armes)
+    table.sort(vehicules)
+    assert(armes[1] == 600 and armes[2] == 800 and armes[3] == 1500, 'prix des armes non conformes')
+    assert(vehicules[1] == 1000 and vehicules[2] == 1200 and vehicules[3] == 3000, 'prix des véhicules non conformes')
+end)
+
+verifier('boutique : packParId trouve chaque pack, nil sinon', function()
+    for _, pack in ipairs(E.BOUTIQUE.packs) do
+        assert(E.packParId(pack.id) == pack, 'pack introuvable : ' .. pack.id)
+    end
+    assert(E.packParId('pack_inconnu') == nil and E.packParId(nil) == nil)
+end)
+
+verifier('boutique : achat ok au prix exact, funds un coin en dessous', function()
+    local pack = E.BOUTIQUE.packs[1]
+    assert(E.achat(pack, pack.price, false) == 'ok', 'achat au prix exact refusé')
+    assert(E.achat(pack, pack.price - 1, false) == 'funds', 'achat à un coin près accepté')
+    assert(E.achat(pack, 0, false) == 'funds' and E.achat(pack, nil, false) == 'funds', 'solde nul ou inconnu accepté')
+    assert(E.achat(pack, pack.price + 999999, false) == 'ok', 'solde confortable refusé')
+end)
+
+verifier('boutique : achat refusé si possédé, à venir ou inconnu', function()
+    local pack = E.BOUTIQUE.packs[1]
+    assert(E.achat(pack, pack.price, true) == 'owned', 'achat d\'un pack possédé accepté')
+    local futur = nil
+    for _, p in ipairs(E.BOUTIQUE.packs) do if p.soon then futur = p end end
+    assert(futur, 'aucun pack à venir dans le catalogue')
+    assert(E.achat(futur, math.huge, false) == 'soon', 'achat d\'un pack à venir accepté')
+    assert(E.achat(futur, math.huge, true) == 'soon', 'à venir passe avant possédé')
+    assert(E.achat(nil, math.huge, false) == 'unknown', 'pack inconnu accepté')
+end)
+
 print(('Économie : %d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))
 if echecs > 0 then os.exit(1) end

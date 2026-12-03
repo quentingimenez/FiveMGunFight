@@ -5,9 +5,11 @@
 --      photos de gf_thumbs ;
 --    - Leaderboard, Amis : gf_stats (social.lua) ;
 --    - Trèfles (solde, multiplicateur) et Caisses : gf_stats (trefles.lua) ;
---    - Pass de combat : gf_pass (XP, paliers, piste premium, récompenses).
+--    - Pass de combat : gf_pass (XP, paliers, piste premium, récompenses) ;
+--    - Boutique (packs payés en coins) : gf_stats (boutique.lua).
 --  Messages vers la page : hubLocker, hubLeaderboard, hubFriends, hubSearch,
 --  hubEconomy, hubCrates, hubCrateResult, hubPass, hubClaim, hubPremium,
+--  hubBoutique, hubBoutiqueResult,
 --  hubError.
 -- =============================================================================
 
@@ -151,6 +153,19 @@ RegisterNUICallback('hubCrates', function(_, cb)
     repondre(cb)
 end)
 
+-- Boutique (gf_stats/boutique.lua) : catalogue, solde, états possédés.
+RegisterNUICallback('hubBoutique', function(_, cb)
+    TriggerServerEvent('gf_stats:boutique')
+    repondre(cb)
+end)
+
+-- Achat d'un pack payé en coins (le serveur valide le pack et le solde).
+RegisterNUICallback('hubBuyPack', function(data, cb)
+    local id = type(data) == 'table' and type(data.id) == 'string' and data.id:sub(1, 32)
+    if id then TriggerServerEvent('gf_stats:buyPack', id) end
+    repondre(cb)
+end)
+
 -- Ouverture d'une caisse, par 1 ou par 5 (le serveur valide le nombre).
 RegisterNUICallback('hubOpenCrate', function(data, cb)
     local id = type(data) == 'table' and type(data.id) == 'string' and data.id:sub(1, 32)
@@ -216,6 +231,7 @@ end
 local TYPES = {
     leaderboard = 'hubLeaderboard', friends = 'hubFriends', search = 'hubSearch', error = 'hubError',
     economy = 'hubEconomy', crateResult = 'hubCrateResult',
+    boutique = 'hubBoutique', boutiqueResult = 'hubBoutiqueResult',
 }
 RegisterNetEvent('gf_stats:hub', function(kind, donnees)
     if kind == 'crates' and type(donnees) == 'table' then
@@ -227,6 +243,28 @@ RegisterNetEvent('gf_stats:hub', function(kind, donnees)
         end
         return avecPhotos(items, function(photos)
             SendNUIMessage({ type = 'hubCrates', data = { crates = donnees, photos = photos } })
+        end)
+    end
+    if kind == 'boutique' and type(donnees) == 'table' and type(donnees.packs) == 'table' then
+        -- Chaque pack porte son contenu (name d'arme ou modèle de véhicule) :
+        -- il sert à chercher la photo, puis ne part pas au client.
+        local items = {}
+        for _, pack in ipairs(donnees.packs) do
+            if type(pack) == 'table' and type(pack.content) == 'table' then
+                items[#items + 1] = {
+                    kind = pack.kind,
+                    name = pack.kind == 'vehicule' and pack.content.model or pack.content.name,
+                }
+            end
+        end
+        return avecPhotos(items, function(photos)
+            for _, pack in ipairs(donnees.packs) do
+                if type(pack) == 'table' and type(pack.content) == 'table' then
+                    pack.photo = photos[pack.kind == 'vehicule' and pack.content.model or pack.content.name]
+                    pack.content = nil
+                end
+            end
+            SendNUIMessage({ type = 'hubBoutique', data = donnees })
         end)
     end
     local cible = TYPES[kind]

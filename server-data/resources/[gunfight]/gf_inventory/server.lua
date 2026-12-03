@@ -110,9 +110,10 @@ local function adminData(src)
     return list
 end
 
--- origin : 'admin' (commande, catalogue admin), 'crate' (caisse de trèfles) ou
--- 'pass' (récompense du pass de combat, gf_pass). Toute autre valeur devient 'admin'.
-local ORIGINES = { admin = true, crate = true, pass = true }
+-- origin : 'admin' (commande, catalogue admin), 'crate' (caisse de trèfles),
+-- 'pass' (récompense du pass de combat, gf_pass) ou 'boutique' (pack payé en
+-- coins, gf_stats/boutique.lua). Toute autre valeur devient 'admin'.
+local ORIGINES = { admin = true, crate = true, pass = true, boutique = true }
 
 local function grantWeapon(target, weaponId, origin)
     origin = ORIGINES[origin] and origin or 'admin'
@@ -128,9 +129,17 @@ local function grantWeapon(target, weaponId, origin)
     if core:OwnsWeapon(target, weaponId) then return true, 'already', chosen end
     MySQL.prepare.await('INSERT IGNORE INTO gf_player_weapons (identifier, weapon_id, origin) VALUES (?, ?, ?)',
         { entry.id, weaponId, origin })
-    if not GetPlayerName(target) or identifierOf(target) ~= entry.id then return false, 'offline' end
-    entry.obtained[weaponId] = true
-    completerColoris(entry)
+    -- La ligne est écrite : la remise est acquise, même si le joueur est parti ou
+    -- a changé d'identifiant pendant l'écriture. Seul le cache du joueur encore
+    -- connecté avec cet identifiant est mis à jour. Une panne des coloris ne défait
+    -- pas la remise : le rattrapage de load les complète au prochain chargement.
+    if GetPlayerName(target) and identifierOf(target) == entry.id then
+        entry.obtained[weaponId] = true
+        local okColoris, erreur = pcall(completerColoris, entry)
+        if not okColoris then
+            print(('[gf_inventory] coloris non complétés après une remise : %s'):format(tostring(erreur)))
+        end
+    end
     return true, 'granted', chosen
 end
 
@@ -391,6 +400,8 @@ RegisterCommand('give', function(src, args)
         reply('Usage : give <id joueur> <arme> (ex. give 12 carbine).')
         return
     end
+    -- Nom lu avant la remise : la cible peut partir pendant l'écriture.
+    local nom = GetPlayerName(target) or args[1]
     local ok, result, status, chosen = pcall(grantWeapon, target, weaponId)
     if not ok then
         print(('[gf_inventory] %s'):format(tostring(result)))
@@ -409,13 +420,14 @@ RegisterCommand('give', function(src, args)
         reply('Inventaire indisponible. Réessaie dans un instant.')
         return
     end
-    local nom = GetPlayerName(target)
     if status == 'already' then
         reply(('%s possède déjà %s.'):format(nom, chosen.label))
         return
     end
     reply(('%s ajoutée au Casier de %s.'):format(chosen.label, nom))
-    core:Notify(target, ('%s ajoutée à ton Casier par un administrateur.'):format(chosen.label))
+    if GetPlayerName(target) then
+        core:Notify(target, ('%s ajoutée à ton Casier par un administrateur.'):format(chosen.label))
+    end
     local auteur = src == 0 and 'console' or GetPlayerName(src)
     print(('[gf_inventory] %s a donné %s à %s'):format(auteur, weaponId, nom))
     if GetResourceState('gf_admin') == 'started' then
