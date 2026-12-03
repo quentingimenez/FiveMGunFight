@@ -29,6 +29,7 @@
   var KILL_MS_SIMPLE = 1600;
   var KILL_MS_MULTI = 2600;
   var NOTIF_MAX = 5;
+  var TREFLES_MAX = 3;
   var NOTIF_MS_DEFAUT = 5000;
   var NOTIF_MS_MIN = 1500;
   var NOTIF_MS_MAX = 15000;
@@ -361,6 +362,14 @@
       if (change) revision += 1;
     }
 
+    /* Comme la page : cinq notifications et trois cartes de trefles, comptees
+       a part. La plus vieille du meme genre tombe. */
+    function limiterNotifs(trefles) {
+      var meme = etat.notifs.filter(function (n) { return (n.clovers >= 1) === trefles; });
+      if (meme.length <= (trefles ? TREFLES_MAX : NOTIF_MAX)) return;
+      etat.notifs.splice(etat.notifs.indexOf(meme[0]), 1);
+    }
+
     /* Un message valide met a jour l etat et rend true. Un message inconnu ou
        mal forme rend false sans rien toucher. Toute lecture hostile (Proxy,
        getter qui leve) est absorbee ici. */
@@ -470,7 +479,7 @@
             valeur.expiresAt = temps + valeur.duration;
             /* Comme la page : la plus recente en bas, la plus vieille tombe. */
             etat.notifs.push(valeur);
-            if (etat.notifs.length > NOTIF_MAX) etat.notifs.shift();
+            limiterNotifs(valeur.clovers >= 1);
             revision += 1;
             return true;
 

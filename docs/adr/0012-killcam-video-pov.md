@@ -157,6 +157,20 @@ Conséquences :
   `RespawnDelay`) réapparaît de force, et sa lecture se ferme avec elle : elle ne
   rejoue jamais sous la killcam. Le cas normal se ferme à la fin du clip.
 
+## HUD identique à celui du jeu (2026-12-03)
+
+Décision de l'utilisateur : le HUD de la killcam doit être le même que celui du
+jeu. Il remplace la copie simplifiée de l'étape 1.
+
+- Le HUD reste redessiné sur un canvas. Transformer la page du jeu en image à
+  chaque changement (SVG `foreignObject`) est écarté : trop lourd, et le canvas
+  risquerait de devenir illisible, ce qui couperait la capture.
+- `gf_ui` relaie aussi les photos d'armes (`weapon_photos`, et `photos` dans
+  `GetHudState`).
+- Les polices sont copiées dans `gf_killcam/html/fonts`.
+- Conséquence : un changement visuel de `gf_ui/html` se reporte à la main dans
+  `gf_killcam/html/hud_*.js`.
+
 ## Références
 
 - [`docs/killcam.md`](../killcam.md) : fonctionnement actuel de la killcam,

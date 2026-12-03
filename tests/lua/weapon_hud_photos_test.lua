@@ -1,5 +1,6 @@
 -- La réception des photos ne bloque pas les munitions et ne répète pas la requête.
 local handlers, messages, calls, timers = {}, {}, {}, {}
+local relais, reponse = {}, nil
 local available, loading = true, true
 local env = setmetatable({
     joaat = function() return 1 end,
@@ -11,7 +12,9 @@ local env = setmetatable({
     SetNuiFocus = function() end,
     SetNuiFocusKeepInput = function() end,
     SendNUIMessage = function(message) messages[#messages + 1] = message end,
-    TriggerEvent = function() end,
+    TriggerEvent = function(nom, msg)
+        if nom == 'gf_ui:hudMessage' then relais[#relais + 1] = { msg = msg, nui = #messages } end
+    end,
     GetResourceState = function() return available and 'started' or 'stopped' end,
     CreateThread = function(fn) if not loading then fn() end end,
     SetTimeout = function(_, fn) timers[#timers + 1] = fn end,
@@ -24,7 +27,7 @@ setmetatable(env.exports, {
 })
 env.exports.gf_thumbs = { Get = function(_, kind, names)
     calls[#calls + 1] = { kind = kind, names = names }
-    return { WEAPON_GHOSTFAIR = 'data:image/png;base64,photo' }
+    return reponse or { WEAPON_GHOSTFAIR = 'data:image/png;base64,photo' }
 end }
 
 local root = os.getenv('GF_ROOT') or '.'
@@ -42,12 +45,22 @@ local weapons = {
 handlers['gf_ui:weapons'](weapons)
 assert(#calls == 1 and #calls[1].names == 2)
 assert(messages[1].type == 'weapons' and messages[2].type == 'weapon_photos')
+-- La vidéo de killcam reçoit la même photo, après la page du jeu.
+assert(relais[2].msg == messages[2] and relais[2].nui == 2)
+local photos = provided.GetHudState().photos
+assert(photos.WEAPON_GHOSTFAIR == 'data:image/png;base64,photo')
+photos.WEAPON_GHOSTFAIR = nil
+assert(provided.GetHudState().photos.WEAPON_GHOSTFAIR, 'copie indépendante')
 weapons[1].clip = 29
 handlers['gf_ui:weapons'](weapons)
 assert(#calls == 1 and messages[#messages].data[1].clip == 29)
+reponse = { WEAPON_GHOSTFAIR = false, WEAPON_PISTOL = 'data:image/png;base64,pistolet' }
 handlers['gf_thumbs:updated']('weapons', 'WEAPON_GHOSTFAIR')
 timers[#timers]()
 assert(#calls == 2 and calls[2].names[1] == 'WEAPON_GHOSTFAIR')
+photos = provided.GetHudState().photos
+assert(photos.WEAPON_GHOSTFAIR == nil and photos.WEAPON_PISTOL == 'data:image/png;base64,pistolet')
+reponse = nil
 handlers['gf_ui:weapons'](nil)
 available = false
 handlers['gf_ui:weapons']({ { name = 'WEAPON_SMG' } })

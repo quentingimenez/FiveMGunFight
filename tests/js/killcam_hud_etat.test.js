@@ -248,11 +248,17 @@ test('notify : 5 maximum, textes bornes, duree bornee et clovers', () => {
   for (let i = 1; i <= 7; i += 1) {
     assert.equal(etat.appliquer({ type: 'notify', data: { text: 'n' + i } }, 0), true);
   }
-  assert.equal(etat.vue(0).notifs.length, 5);
-  assert.equal(etat.vue(0).notifs[4].text, 'n7');
-  assert.equal(etat.vue(0).notifs[0].text, 'n3');
+  /* Les trefles comptent a part : trois cartes, cinq notifications. */
+  assert.deepEqual(etat.vue(0).notifs.map(n => n.text).slice(1), ['n3', 'n4', 'n5', 'n6', 'n7']);
+  assert.equal(etat.vue(0).notifs[0].clovers, 25);
+  for (let i = 1; i <= 4; i += 1) {
+    etat.appliquer({ type: 'notify', data: { text: 'g', clovers: i } }, 0);
+  }
+  const gains = etat.vue(0).notifs.filter(n => n.clovers > 0).map(n => n.clovers);
+  assert.deepEqual(gains, [2, 3, 4]);
+  assert.equal(etat.vue(0).notifs.length, 8);
 
-  assert.equal(etat.vue(4999).notifs.length, 5);
+  assert.equal(etat.vue(4999).notifs.length, 8);
   assert.equal(etat.vue(5000).notifs.length, 0);
 });
 

@@ -17,7 +17,8 @@
     return erreur && erreur.message ? String(erreur.message) : String(erreur);
   }
 
-  /* options : { HudEtat, HudDessin, Timecode, maintenantMs, onError } */
+  /* options : { HudEtat, HudDessin, Timecode, Photos, fetch, createImageBitmap,
+     maintenantMs, onError } ; Photos est facultatif. */
   function creer(options) {
     var HudEtat = options.HudEtat;
     var HudDessin = options.HudDessin;
@@ -31,6 +32,15 @@
     var nom = '';
     var id = '';
     var signalees = {};
+    var photos = options.Photos && typeof options.Photos.creer === 'function'
+      ? options.Photos.creer({
+        fetch: options.fetch,
+        createImageBitmap: options.createImageBitmap,
+        onChange: redessiner
+      }) : null;
+
+    /* Force le redessin du calque HUD (photo ou police arrivee). */
+    function redessiner() { version = null; }
 
     function signaler(origine, raison) {
       if (signalees[origine]) return;
@@ -50,6 +60,10 @@
 
     function hud(message) {
       try {
+        if (message && message.type === 'weapon_photos') {
+          if (photos) photos.charger(message.data);
+          return;
+        }
         var courant = obtenirEtat();
         if (courant) courant.appliquer(message, maintenantMs());
       } catch (e) {
@@ -59,6 +73,7 @@
 
     function hudEtat(valeur) {
       try {
+        if (photos && valeur) photos.charger(valeur.photos);
         var courant = obtenirEtat();
         if (courant) courant.charger(valeur, maintenantMs());
       } catch (e) {
@@ -87,7 +102,8 @@
       var nouvelle = courant.version(tMs);
       if (version === null || nouvelle !== version) {
         c.ctxHud.clearRect(0, 0, c.largeur, c.hauteur);
-        HudDessin.dessiner(c.ctxHud, courant.vue(tMs), c.largeur, c.hauteur);
+        HudDessin.dessiner(c.ctxHud, courant.vue(tMs), c.largeur, c.hauteur,
+          photos ? photos.obtenir : null);
         version = nouvelle;
       }
       c.ctx2d.drawImage(c.canvasHud, 0, 0);
@@ -138,6 +154,7 @@
       horloge: horloge,
       identite: identite,
       composer: composer,
+      redessiner: redessiner,
       reinitialiser: reinitialiser,
       oublier: oublier
     };
