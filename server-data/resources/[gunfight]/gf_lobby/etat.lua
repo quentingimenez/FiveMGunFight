@@ -248,25 +248,28 @@ local function defaultModeId()
     return Config.DefaultMode
 end
 
+-- Joueurs dans le mode, puis nombre de places (nil : pas de plafond).
 local function countModePlayers(mode)
     if not isModeAvailable(mode) then return 0 end
-    local ok, list = pcall(function()
+    local ok, list, maxPlayers = pcall(function()
         return exports.gf_core:GetPlayersInMode(mode.id)
     end)
-    if ok and type(list) == 'table' then return #list end
+    if ok and type(list) == 'table' then return #list, maxPlayers end
     return 0
 end
 
 local function modesForState()
     local modes = {}
     for _, mode in ipairs(Config.Modes) do
+        local players, maxPlayers = countModePlayers(mode)
         modes[#modes + 1] = {
             id = mode.id,
             label = mode.label,
             short = mode.short,
             description = mode.description,
             icon = mode.icon,
-            players = countModePlayers(mode),
+            players = players,
+            maxPlayers = maxPlayers,
             minPlayers = mode.minPlayers or 1,
             available = isModeAvailable(mode),
             placeholder = mode.placeholder == true,

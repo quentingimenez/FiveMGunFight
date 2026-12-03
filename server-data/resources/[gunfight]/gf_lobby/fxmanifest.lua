@@ -47,6 +47,7 @@ files {
   'html/js/nui.js',
   'html/js/avatar.js',
   'html/js/app.js',
+  'html/js/places.js',
   'html/js/modes.js',
   'html/js/votes.js',
   'html/js/squad.js',

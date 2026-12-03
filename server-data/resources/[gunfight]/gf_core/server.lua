@@ -16,6 +16,7 @@ local GardeEtat = _G.GardeEtat
 local GfModeRegistre = _G.GfModeRegistre
 
 local Modes = {}        -- [src] = 'lobby' | mode enregistré
+GfModeRegistre.suivre(Modes)
 -- Vérités serveur pour les state bags : aucune décision ne lit Player(src).state.
 -- Règle d'ordre absolue : affecter la table AVANT le state:set correspondant,
 -- sinon le garde verrait un écart entre la valeur reçue et la valeur serveur.
@@ -146,7 +147,7 @@ local function playersInMode(mode)
     for src, m in pairs(Modes) do
         if m == mode then list[#list + 1] = src end
     end
-    return list
+    return list, GfModeRegistre.capacite(mode)
 end
 
 local function isAdmin(src)
@@ -241,6 +242,7 @@ local function setMode(src, mode)
 
     local old = Modes[src]
     if old == mode then return false end
+    local refus = GfModeRegistre.refusPlaces(mode, { src }) if refus then notify(src, refus) journaliserRefus(src, 'SetMode', refus) return false end
 
     if old then TriggerEvent('gf:modeLeft', src, old) end
     deleteVehicle(src)
@@ -886,11 +888,8 @@ RegisterCommand('setmode', function(src, args)
         if src > 0 then notify(src, 'Utilisation : /setmode [id] [lobby|attack|redzone]') else print('setmode [id] [lobby|attack|redzone]') end
         return
     end
-    if not GfModeRegistre.canJoin(mode) then
-        if src > 0 then notify(src, 'Le match est déjà en cours ou complet.')
-        else print('Le match est déjà en cours ou complet.') end
-        return
-    end
+    local refus = GfModeRegistre.refusEntree(mode, target)
+    if refus then if src > 0 then notify(src, refus) else print(refus) end return end
     local change = setMode(target, mode)
     if change then
         if GetResourceState('gf_admin') == 'started' then

@@ -48,6 +48,9 @@ function GfModes.register(registry, name, def, owner)
         or not def.allowDamageExport:match('^[%a_][%w_]*$')) then
         return false, 'allowDamageExport invalide'
     end
+    if def.maxPlayers ~= nil and not estNombreEntier(def.maxPlayers) then
+        return false, 'maxPlayers invalide'
+    end
     if def.loadout ~= nil and not validateLoadout(def.loadout) then
         return false, 'loadout invalide'
     end
@@ -84,6 +87,34 @@ function GfModes.canJoin(registry, name, invoquer)
     local ok, result = pcall(invoquer, def)
     if not ok then return false end
     return result
+end
+
+-- Places d'un mode (maxPlayers, facultatif). `occupation` = [src] = mode, la
+-- table tenue par gf_core. Renvoie nil si tous ces joueurs peuvent entrer
+-- ensemble, sinon le message de refus. Un joueur déjà dans le mode ne demande
+-- pas de place : il n'est jamais refusé.
+function GfModes.refusPlaces(registry, name, occupation, joueurs)
+    local def = GfModes.get(registry, name)
+    if not def or not def.maxPlayers then return nil end
+
+    local presents = 0
+    for _, mode in pairs(occupation) do
+        if mode == name then presents = presents + 1 end
+    end
+    local entrants, vus = 0, {}
+    for _, src in ipairs(joueurs) do
+        if occupation[src] ~= name and not vus[src] then
+            vus[src] = true
+            entrants = entrants + 1
+        end
+    end
+
+    if entrants == 0 or presents + entrants <= def.maxPlayers then return nil end
+    if presents >= def.maxPlayers then
+        return ('%s pleine (%d/%d).'):format(def.label, presents, def.maxPlayers)
+    end
+    return ('%s : pas assez de places pour ton escouade (%d/%d, il en faut %d).')
+        :format(def.label, presents, def.maxPlayers, entrants)
 end
 
 function GfModes.allowDamage(registry, name, sender, victim, invoquer)

@@ -128,6 +128,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 
 - Exports fournis
   - BuildWeaponList
+  - CheckModePlaces
   - DeleteModeVehicle
   - DeleteVehicle
   - Freeze
@@ -373,6 +374,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_attack:GetMapChoices
   - gf_attack:RegisterSquads
   - gf_attack:SetNextMap
+  - gf_core:CheckModePlaces
   - gf_core:GetMode
   - gf_core:GetPlayersInMode
   - gf_core:SetMode

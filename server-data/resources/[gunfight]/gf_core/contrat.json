@@ -2,6 +2,7 @@
   "ressource": "gf_core",
   "exports": [
     "BuildWeaponList",
+    "CheckModePlaces",
     "DeleteModeVehicle",
     "DeleteVehicle",
     "Freeze",

@@ -34,7 +34,10 @@ La liste des joueurs affiche, pour chacun : **id**, **nom**, **mode**, **équipe
 et **ping**. Les actions disponibles sur un joueur sont :
 
 - donner une arme au **Casier** (commande `give`) ;
-- changer son **mode** (`setmode`) ou son **équipe** (`setteam`) ;
+- changer son **mode** (`setmode`) ou son **équipe** (`setteam`). `setmode` vers
+  une Redzone pleine est refusé, même pour un admin : il lit « Redzone pleine
+  (100/100). » et le joueur visé ne bouge pas. Pour le faire entrer, libérer
+  d'abord une place (`setmode <autre joueur> lobby`) ;
 - **réinitialiser le personnage** (`resetchar`) ;
 - **expulser** le joueur (`kick <id> [raison...]`) : la raison est nettoyée, avec
   « aucune raison » par défaut ; impossible de s'expulser soi-même ;

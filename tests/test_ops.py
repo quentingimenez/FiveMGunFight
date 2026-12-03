@@ -51,6 +51,7 @@ ADR = (
     "0004-architecture-cible",
     "0005-charte-graphique-nui",
     "0006-killcam-video",
+    "0016-redzone-100-places",
 )
 
 MOTIFS_SECRETS_CONNUS = (

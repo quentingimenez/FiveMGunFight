@@ -184,7 +184,7 @@ modifiées, démarrées avant nos ressources.
 | `gf_discord` | accès au serveur réservé aux membres du serveur Discord : à la connexion (`playerConnecting`, report), l'identifiant `discord:` est vérifié auprès de l'API Discord avec le jeton du bot ; refus avec le lien d'invitation, accès laissé ouvert si Discord est en panne, admins exemptés ; coupé sans jeton ni serveur configurés. Voir [`discord.md`](discord.md) | `acces.lua` (module pur, `tests/lua/discord_acces_test.lua`), `server.lua` |
 | `gf_maps` | éditeur de maps en jeu (`/editor`), liste (`/maps`), stockage `data/maps.json` ; caméra orbitale (cap et inclinaison) dans le module pur `camera.lua`, réglages dans `config.lua` | `html/`, `config.lua`, `camera.lua`, `server.lua`, `client.lua` |
 | `gf_attack` | mode Attaque de zone : deux équipes, manches en 3 phases (choix des armes, placement, combat), voitures, spectateur sur les alliés | `config.lua`, `server.lua`, `client.lua` |
-| `gf_redzone` | mode Redzone : zone libre, prise de véhicule, voiture et corps retirés à la mort, podium | `config.lua`, `regles.lua` (règle de dégâts partagée serveur / client), `tableau.lua` (qui reçoit le tableau des scores et quand, module pur), `server.lua`, `client.lua` |
+| `gf_redzone` | mode Redzone : 100 joueurs au plus, zone libre, prise de véhicule, voiture et corps retirés à la mort, podium | `config.lua`, `regles.lua` (règle de dégâts partagée serveur / client), `tableau.lua` (qui reçoit le tableau des scores et quand, module pur), `server.lua`, `client.lua` |
 | `gf_audit` | audit passif : soins et touches mortelles incohérents journalisés comme anomalies, sans sanction | `config.lua`, `audit.lua`, `server.lua` (+ `@gf_core/validation.lua`) ; dépend de `gf_core` |
 | `gf_stats` | statistiques persistantes (MariaDB via `oxmysql`), export `GetPlayerStats` ; classement par victoires en attaque de zone et liste d'amis du lobby ; trèfles (monnaie du jeu, multiplicateur selon le temps de jeu, caisses) | `server.lua`, `social.lua`, `economie.lua` (règles pures), `trefles.lua` (débit et crédit de trèfles exportés : `GagnerTrefles`, `DepenserTrefles`) |
 | `gf_pass` | pass de combat saisonnier (mois civil, ADR 0014) : XP d'éliminations et de parties (`gf:modeKill`, `gf:matchEnded`), 30 paliers, piste gratuite et piste premium (5 000 trèfles), récompenses trèfles, armes et véhicules remises par `gf_stats` et `gf_inventory` | `config.lua`, `regles.lua` (règles pures), `server.lua` ; dépend de `gf_db`, `gf_stats` et `oxmysql` |
@@ -232,7 +232,11 @@ Le client ne décide jamais de ce qui compte :
   serveur ;
 - les tirs sur un coéquipier ou un joueur protégé sont annulés côté serveur ;
 - chaque mode a son propre **routing bucket** : lobby, Attaque et Redzone ne se
-  voient pas.
+  voient pas ;
+- un mode peut avoir un **nombre de places** (`maxPlayers` dans
+  `RegisterMode`) : `gf_core` le vérifie dans `setMode`, par où passent toutes
+  les entrées (lobby, commande, `setmode` admin). Seule la Redzone en a un
+  ([ADR 0016](adr/0016-redzone-100-places.md)).
 
 Toute nouvelle fonctionnalité doit respecter cette séparation : une valeur
 envoyée par le client est une *proposition*, jamais une vérité.

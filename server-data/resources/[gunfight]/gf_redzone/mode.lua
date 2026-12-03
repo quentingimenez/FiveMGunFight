@@ -5,6 +5,7 @@ local function enregistrer()
     exports.gf_core:RegisterMode('redzone', {
         label = 'Redzone',
         bucket = 2,
+        maxPlayers = Config.MaxPlayers,
         loadout = Config.Loadout,
         allowDamageExport = 'AllowDamage',
     })

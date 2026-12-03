@@ -24,7 +24,9 @@ Deux modes de jeu :
   Utiliser un objet prend quelques secondes (animation, on peut marcher mais pas tirer).
   Chaque kill sur un ennemi rapporte **1 kevlar** (2 kevlars au maximum : un kill à 2 n'en rapporte pas).
   Les quantités s'affichent sous les barres de vie, avec la touche à utiliser.
-- **Redzone** (`/redzone`) : chacun pour soi. Une seule partie à la fois (10 min).
+- **Redzone** (`/redzone`) : chacun pour soi. Une seule partie à la fois (10 min), **100 joueurs au
+  plus** ; pleine, le lobby affiche **PLEINE** et l'on attend qu'une place se libère. Une escouade
+  entre entière ou pas du tout.
   On apparaît **à pied** près de la zone, on va au **point véhicule** (marqueur bleu) et on
   appuie sur **E** pour monter dans sa voiture, on roule jusqu'à la zone rouge, on appuie sur
   **F** : la voiture disparaît et on se bat. On ne peut tirer et être touché **que dans la zone**.
@@ -142,7 +144,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 |---|---|---|
 | `lobby` | tous | retour au lobby |
 | `attack` | tous | ramène au lobby pour lancer la recherche d’Attaque de zone |
-| `redzone` | tous | rejoindre la Redzone |
+| `redzone` | tous | rejoindre la Redzone (refusé si elle est pleine : « Redzone pleine (100/100). ») |
 | `pos` | tous | affiche ta position (pour créer de nouvelles zones) |
 | `lobbyui` | tous | réaffiche l'interface du lobby si elle a disparu |
 | touche **TAB** (maintenue) | tous | classement |
@@ -155,7 +157,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 | `setteam [id] [A\|B]` | admin | change l'équipe d'un joueur |
 | `endgame` | admin | termine la partie Redzone en cours (podium puis map suivante) |
 | `nextmap` | admin | relance une partie Redzone sur la map suivante |
-| `setmode [id] [lobby\|attack\|redzone]` | admin | déplace un joueur |
+| `setmode [id] [lobby\|attack\|redzone]` | admin | déplace un joueur ; refusé vers une Redzone pleine, comme pour un joueur ([ADR 0016](docs/adr/0016-redzone-100-places.md)) |
 | `whoami` | tous | affiche si tu es admin et tes identifiants à mettre dans ADMIN_IDENTIFIERS |
 | `editor` ou `maps` | admin | éditeur et liste des maps (voir ci-dessous) |
 | `resetchar [id]` | admin | efface le personnage d'un joueur pour retester la création |
@@ -228,7 +230,7 @@ Les autres réglages sont dans les fichiers `config.lua` :
 | `server-data/resources/[gunfight]/gf_core/config.lua` | lobby, catalogue d'armes et armes de départ (choix des 2 armes), gilet, régénération, délai des multi-kills |
 | `server-data/resources/[gunfight]/gf_lobby/config.lua` | scène et caméra du lobby, taille d'escouade, catalogue des modes, apparence |
 | `server-data/resources/[gunfight]/gf_attack/config.lua` | durées (choix, placement, combat), voiture, manches gagnantes, couleurs d'équipes, opacité de la zone sur la carte, zones de secours |
-| `server-data/resources/[gunfight]/gf_redzone/config.lua` | durée de partie, véhicule, délai de réapparition, zones de secours |
+| `server-data/resources/[gunfight]/gf_redzone/config.lua` | nombre de places (`MaxPlayers`), durée de partie, véhicule, délai de réapparition, zones de secours |
 | `server-data/resources/[gunfight]/gf_vehicles/` | modèles 3D (`stream/`) et réglages (`data/*.meta`) des véhicules ajoutés ; changer de véhicule de base = `Config.Vehicle` dans `gf_attack` et `gf_redzone` (un véhicule ajouté demande un redémarrage complet du serveur) |
 
 Le volume des sons de touche et de kill se règle en haut de
@@ -709,7 +711,8 @@ puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-gra
 et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md),
 puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
 et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md),
-puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md).
+puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md)
+et [ADR 0016 — redzone à 100 places](docs/adr/0016-redzone-100-places.md).
 
 État réel à ne pas surinterpréter :
 
