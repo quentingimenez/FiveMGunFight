@@ -385,6 +385,16 @@ RegisterNetEvent('gf_core:setProtected', function(on)
     setProtected(on)
 end)
 
+-- Dégât rendu par le serveur pour un tir mêlé (server.lua, weaponDamageEvent). Le
+-- montant est fixé par le serveur ; rien n'est appliqué si le joueur est mort,
+-- protégé ou spectateur.
+RegisterNetEvent('gf_core:degat', function(degat)
+    local ped = PlayerPedId()
+    if protected or spectator or IsEntityDead(ped) then return end
+    if math.type(degat) ~= 'integer' or degat < 1 then return end
+    ApplyDamageToPed(ped, degat, true)
+end)
+
 RegisterNetEvent('gf_core:modeChanged', function()
     if modeVehicle and DoesEntityExist(modeVehicle) then
         SetEntityAsMissionEntity(modeVehicle, true, true)

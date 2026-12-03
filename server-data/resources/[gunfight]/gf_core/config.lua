@@ -413,6 +413,20 @@ Config.SelectionArmour = 100
 --   ARMES À FEU : LAISSE VIDE, même raison.
 -- headComponents : composants GTA comptés comme « tête ». À confirmer en jeu.
 -- networkToleranceMs : tolérance sur l'horodatage réseau des tirs.
+-- maxVictims : entités différentes qu'un seul weaponDamageEvent peut toucher.
+--   Au-delà, tout l'événement est refusé. Une cartouche de gf_weapons a 8 plombs
+--   au plus (BulletsInBatch de weapons.meta) : 16 en laisse le double.
+-- Dégât rendu à une victime permise d'un tir mêlé (un joueur permis, un refusé).
+--   Cas normal : weaponDamage positif, rendu tel quel, borné au plafond de l'arme
+--   (damageCaps) ou à degatMax. Une touche mortelle annonce 484 à 730 (relevé en
+--   production) : degatMax vaut la vie et le gilet pleins, donc 200 tue.
+--   Exception, seulement si weaponDamage vaut 0 ou n'est pas valide : degatsMeles
+--   pour un fusil à pompe, sinon degatRepli.
+-- degatMax : borne haute du dégât rendu, vie et gilet pleins.
+-- degatRepli : dégât rendu à une arme absente de degatsMeles quand weaponDamage vaut
+--   0. 30 : valeur de Damage la plus courante dans les weapons.meta.
+-- partPlombs : part des plombs d'un fusil à pompe reçue par chaque joueur touché.
+-- degatsMeles : fusils à pompe, dans config_degats.lua.
 -- ---------------------------------------------------------------------------
 Config.ShotValidation = {
     enabled = true,
@@ -448,6 +462,10 @@ Config.ShotValidation = {
         ['poing-degat'] = 'journal',
         ['poing-cadence'] = 'journal',
     },
+    maxVictims = 16,
+    degatMax = 200,
+    degatRepli = 30,
+    partPlombs = 0.5,
 }
 
 -- ---------------------------------------------------------------------------

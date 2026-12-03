@@ -419,33 +419,43 @@ verifier('marquerMort : état ou instant invalide sans effet', function()
 end)
 
 -- ---------------------------------------------------------------- distance (SEC-05)
-verifier('distance : à la limite accepté, au-delà refusé', function()
+-- Propre à chaque victime : verifierDistance rend (refus, signal).
+local function distance(metres, regles)
+    local refus, signal = ShotValidation.verifierDistance(metres, regles)
+    return tostring(refus) .. '/' .. tostring(signal)
+end
+
+verifier('distance : à la limite acceptée, au-delà refusée', function()
     local regles = reglesSimples({ distanceMax = 700 })
-    vrai(ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = 700 }), regles), 'à la limite')
-    local etat = {}
-    local ok, raison = ShotValidation.verifierTouche(etat, 1, toucheA(0, { distance = 700.1 }), regles)
-    egal(false, ok, 'au-delà')
-    egal('distance', raison, 'raison')
-    egal(nil, etat[1], 'état inchangé')
+    egal('nil/nil', distance(700, regles), 'à la limite')
+    egal('distance/nil', distance(700.1, regles), 'au-delà')
 end)
 
 verifier('distance : inconnue ou invalide, pas de refus', function()
     local regles = reglesSimples({ distanceMax = 700 })
-    vrai(ShotValidation.verifierTouche({}, 1, touche(PISTOL, 10, 0, 1000), regles), 'absente')
-    for _, distance in ipairs({ 'loin', 0 / 0, math.huge }) do
-        vrai(ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = distance }), regles), tostring(distance))
+    egal('nil/nil', distance(nil, regles), 'absente')
+    for _, metres in ipairs({ 'loin', 0 / 0, math.huge }) do
+        egal('nil/nil', distance(metres, regles), tostring(metres))
     end
 end)
 
 verifier('distance : sans maximum réglé, pas de contrôle', function()
-    vrai(ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = 99999 }), reglesSimples()), 'règle éteinte')
+    egal('nil/nil', distance(99999, reglesSimples()), 'règle éteinte')
 end)
 
-verifier('distance : vaut aussi pour les poings', function()
-    local regles = reglesSimples({ distanceMax = 700, toujoursAutorisees = { [UNARMED] = true } })
-    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0, { arme = UNARMED, distance = 701 }), regles)
-    egal(false, ok, 'poing à 701 m')
-    egal('distance', raison, 'raison')
+verifier('distance : signalée en mode journal, refusée pour toute autre action', function()
+    local function regles(action) return reglesSimples({ distanceMax = 700, actions = { distance = action } }) end
+    egal('nil/journal-distance', distance(701, regles('journal')), 'journal')
+    egal('nil/nil', distance(700, regles('journal')), 'journal, à la limite')
+    egal('distance/nil', distance(701, regles('refuser')), 'refuser')
+    egal('distance/nil', distance(701, regles('jounral')), 'action inconnue')
+end)
+
+verifier('distance : un tir ne la contrôle pas, elle dépend de la victime', function()
+    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = 99999 }),
+        reglesSimples({ distanceMax = 700 }))
+    egal(true, ok, 'ok')
+    egal('ok', raison, 'raison')
 end)
 
 -- ---------------------------------------------------------------- loadout inconnu (SEC-05)
@@ -528,7 +538,6 @@ end)
 verifier('actions : en mode journal, chaque motif laisse passer et se signale', function()
     local cas = {
         { 'tireur-mort', reglesSimples({ toleranceMortMs = 0 }), toucheA(10001) },
-        { 'distance', reglesSimples({ distanceMax = 700 }), toucheA(0, { distance = 701 }) },
         { 'loadout-inconnu', reglesSimples({ exigerLoadout = true }), toucheA(0) },
         { 'arme-hors-loadout', reglesSimples({ autorisees = {} }), toucheA(0) },
         { 'degat-plafond', reglesSimples({ plafonds = { [PISTOL] = { corps = 5 } } }), toucheA(0) },
@@ -561,30 +570,34 @@ verifier('actions : en mode journal, chaque motif laisse passer et se signale', 
 end)
 
 verifier('actions : un motif en journal n\'empêche pas un autre refus', function()
-    local regles = reglesSimples({ autorisees = {}, distanceMax = 700, actions = { distance = 'journal' } })
-    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = 701 }), regles)
+    local regles = reglesSimples({
+        autorisees = {}, plafonds = { [PISTOL] = { corps = 5 } }, actions = { ['degat-plafond'] = 'journal' },
+    })
+    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0), regles)
     egal(false, ok, 'ok')
     egal('arme-hors-loadout', raison, 'raison')
 end)
 
 verifier('actions : deux motifs en journal, le premier est signalé', function()
     local regles = reglesSimples({
-        autorisees = {}, distanceMax = 700,
-        actions = { distance = 'journal', ['arme-hors-loadout'] = 'journal' },
+        autorisees = {}, plafonds = { [PISTOL] = { corps = 5 } },
+        actions = { ['arme-hors-loadout'] = 'journal', ['degat-plafond'] = 'journal' },
     })
-    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0, { distance = 701 }), regles)
+    local ok, raison = ShotValidation.verifierTouche({}, 1, toucheA(0), regles)
     egal(true, ok, 'ok')
-    egal('journal-distance', raison, 'raison')
+    egal('journal-arme-hors-loadout', raison, 'raison')
 end)
 
 verifier('actions : le signalement survit aux sorties anticipées (horloge)', function()
-    local regles = reglesSimples({ distanceMax = 700, cadences = { [PISTOL] = 200 }, actions = { distance = 'journal' } })
+    local regles = reglesSimples({
+        autorisees = {}, cadences = { [PISTOL] = 200 }, actions = { ['arme-hors-loadout'] = 'journal' },
+    })
     local etat = {}
     vrai(ShotValidation.verifierTouche(etat, 1, touche(PISTOL, 10, 0, 1000), regles), '1re touche')
     for _, instant in ipairs({ 900, 'abc' }) do
-        local ok, raison = ShotValidation.verifierTouche(etat, 1, toucheA(0, { distance = 701, instant = instant }), regles)
+        local ok, raison = ShotValidation.verifierTouche(etat, 1, toucheA(0, { instant = instant }), regles)
         egal(true, ok, 'instant ' .. tostring(instant))
-        egal('journal-distance', raison, 'instant ' .. tostring(instant))
+        egal('journal-arme-hors-loadout', raison, 'instant ' .. tostring(instant))
     end
 end)
 

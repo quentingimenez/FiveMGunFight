@@ -110,6 +110,13 @@ essai**.
   `resources/`). `Config.ShotValidation.maxDistance` (700 m) laisse une marge
   au-dessus : c'est une déduction du code, non mesurée en jeu. Si la portée
   OneSync change, revoir aussi `Config.MaxKillDistance`.
+- **`weaponDamageEvent` peut viser plusieurs joueurs** (`hitGlobalIds`).
+  D'après la documentation FiveM de l'événement (code FXServer non relu, à
+  confirmer en jeu) : `hitGlobalId` est la première entité touchée,
+  `hitGlobalIds` la liste de toutes. Vérifier seulement `hitGlobalId` laisse
+  passer les autres. La liste vient du client du tireur : une valeur
+  qui n'est pas un entier fait refuser tout l'événement, elle n'est jamais
+  ignorée.
 
 ## 3. Textures et fond de scène
 
@@ -175,6 +182,9 @@ essai**.
   sur le jeu du tireur : `SetEntityCanBeDamaged(pedDistant, false)` là où le
   serveur refuserait, avec une marge plus stricte que la sienne
   (`gf_redzone/regles.lua`, `tests/lua/redzone_regles_test.lua`).
+  Dans un tir mêlé (une victime permise, une interdite), le serveur rend le
+  dégât aux seules victimes permises (`gf_core:degat`) : voir
+  `docs/evenements-serveur.md`.
 - **`SetEntityNoCollisionEntity(ped, vehicule)` rend le véhicule transparent
   aux balles de ce ped**, occupants compris (symptôme constaté en redzone :
   un joueur en véhicule ne prenait aucun dégât). L'anti-écrasement ne coupe

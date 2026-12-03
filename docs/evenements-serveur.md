@@ -182,6 +182,23 @@ Désormais :
    `CancelEvent()`**, donc uniquement pour un dégât autorisé, il enregistre
    `lastDamager[victime] = { src = tireur, at = GetGameTimer(), weapon = ... }`
    si le tireur n'est pas la victime.
+   Un seul événement peut viser plusieurs joueurs (`hitGlobalIds`) : ils sont
+   **tous** vérifiés (`gf_core/victimes.lua`). `CancelEvent()` vaut pour toutes
+   les cibles : un tir **mêlé** (une victime permise et une interdite) est donc
+   annulé en entier, puis le serveur rend le dégât à chaque victime permise par
+   `gf_core:degat` (une fois, avec crédit et marqueur). La victime interdite ne
+   reçoit rien et n'est pas créditée ; le tireur n'est jamais une victime permise.
+   Un refus du tir entier (tireur au lobby, sans mode ou protégé, arme, cadence,
+   identifiant invalide, trop de victimes) annule tout sans rien rendre. Seul ce
+   refus du tir s'écrit sur la console : les refus propres à une victime (mode,
+   protégé, équipe, règle du mode) ne s'y écrivent jamais, `gf:hit` les garde.
+   Le dégât rendu vaut `weaponDamage` quand il est positif : c'est le cas normal
+   (une touche non mortelle annonce 31 à 50, une touche mortelle 484 à 730, relevé
+   en production). Il est borné au plafond de l'arme (`damageCaps`) ou à
+   `Config.ShotValidation.degatMax` (200, vie et gilet pleins). Seulement si
+   `weaponDamage` vaut 0 (exception), le repli est rendu : `degatsMeles` pour un
+   fusil à pompe (Damage x plombs x `partPlombs`, borné à `degatMax`), sinon
+   `degatRepli`. La cadence compte un tir, pas une victime.
 2. `handleDeath` ignore totalement le tueur fourni par le client. Il lit
    `lastDamager[victime]`, efface l'entrée, puis crédite le tireur seulement si
    le dégât a moins de `Config.KillCreditWindow` secondes (10 par défaut) et si
@@ -209,25 +226,33 @@ mort par chute, noyade ou autre source sans `weaponDamageEvent` a donc
 
 ### Contrôle de chaque tir
 
-`gf_core` contrôle chaque tir dans cet ordre. Le premier refus arrête tout : le
-dégât est annulé et le motif part dans `gf:hit`.
+`gf_core` contrôle chaque tir. Le motif d'un refus part dans `gf:hit`.
 
-- `mode` : les deux joueurs ne sont pas dans le même mode, ou sont au lobby. Réglage : aucun.
-- `protege` : le tireur ou la victime est protégé (spectateur, début de manche). Réglage : aucun.
+Refus propres à **une** victime : elle ne prend aucun dégât, les autres victimes
+permises du même tir le prennent (tir mêlé, `gf_core:degat`).
+
+- `mode` : la victime n'est pas dans le mode du tireur. Réglage : aucun.
+- `protege` : la victime est protégée (spectateur, début de manche). Réglage : aucun.
 - `equipe` : la victime est un coéquipier. Réglage : aucun.
 - `regle-mode` : le mode refuse ce tir (`AllowDamage`). Réglage : aucun.
 - `regle-mode-erreur` : la règle du mode plante et le réglage demande un refus. Réglage : `ModeRuleErrorAction` (`'accepter'` par défaut).
+- `distance` : les deux joueurs sont à plus de `maxDistance` (700 m) l'un de l'autre. Réglage : `maxDistance`.
+- `victime-inconnue` : le serveur ne reconnaît pas la cible, dans un mode qui a une règle (`AllowDamage`). Réglage : aucun.
+
+Refus du tir **entier** : personne ne prend de dégât. Le premier motif arrête tout.
+
+- `identifiant-invalide` et `trop-de-victimes` : la liste des cibles est illisible, ou dépasse `maxVictims` (16). Réglage : `maxVictims`.
+- `mode` et `protege` : le tireur est au lobby, sans mode, ou protégé. Réglage : aucun.
 - `arme-interdite` : c'est une explosion ou un choc de véhicule. Réglage : `forbidden`.
 - `arme-invalide` et `degat-invalide` : l'arme ou le dégât reçu n'est pas un nombre valable. Réglage : aucun.
 - `tireur-mort` : le tireur est mort depuis plus de `deadShooterGraceMs` (1,5 s) et n'est pas réapparu. Réglage : `deadShooterGraceMs`.
-- `distance` : les deux joueurs sont à plus de `maxDistance` (700 m) l'un de l'autre. Réglage : `maxDistance`.
 - `loadout-inconnu` : le tireur n'est jamais apparu dans ce mode. Réglage : `requireLoadout`.
 - `arme-hors-loadout` : l'arme n'a pas été donnée par le serveur. Réglage : aucun.
 - `degat-plafond` et `cadence` : le dégât est trop fort, ou le tir trop rapide. Réglage : `damageCaps`, `fireIntervals`.
 - `poing-degat` et `poing-cadence` : pareil, pour les armes toujours permises (poings). Réglage : `damageCaps`, `fireIntervals`.
 
-Les motifs de `tireur-mort` à `poing-cadence` se règlent un par un dans
-`Config.ShotValidation.actions` :
+Le motif `distance` et ceux de `tireur-mort` à `poing-cadence` se règlent un par un
+dans `Config.ShotValidation.actions` :
 
 - `'refuser'` annule le dégât ;
 - `'journal'` laisse passer le tir et écrit `journal-<motif>` dans `gf:hit`.
@@ -285,6 +310,7 @@ surface client → serveur, mais ils sont documentés pour la cohérence.
 | `gf:modeLeft` | `gf_core/server.lua` (`setMode`, `playerDropped`) | interne, jamais reçu du réseau | aucun | non | Permet aux modes de nettoyer leurs équipes et scores, et à `gf_inventory` d'oublier le menu CUSTOM. |
 | `gf:playerKilled` | `gf_core/server.lua` (`handleDeath`) | tueur déjà validé ou `nil` | aucun | non | Consommé par les modes pour les scores ; l'arme peut être `nil`. |
 | `weaponDamageEvent` | FiveM (serveur) | event serveur natif, non déclenché par un client | aucun | non | Sert de source de vérité pour `lastDamager` après les annulations de dégâts. Explosions et chocs de véhicule (`Config.ShotValidation.forbidden`) sont toujours refusés entre joueurs (`arme-interdite`). Tous les motifs : « Contrôle de chaque tir ». |
+| `gf_core:degat` | `gf_core/server.lua` (`weaponDamageEvent`, tir mêlé) : serveur vers le joueur visé seulement | entier positif (montant fixé par le serveur) | aucun | non | Le client applique `ApplyDamageToPed(ped, degat, true)` seulement si le joueur est vivant, ni protégé ni spectateur. Aucun événement n'est envoyé du client au serveur. |
 | `explosionEvent` | FiveM (serveur), à chaque explosion créée par un client | toujours annulé (`CancelEvent`) : aucune arme explosive ni véhicule destructible dans le jeu | refus journalisé au plus 1/min/joueur | non | Empêche un tricheur de tuer avec une arme explosive donnée ; les véhicules de mode sont indestructibles (`gf_core/client.lua`). |
 | `giveWeaponEvent`, `removeWeaponEvent`, `removeAllWeaponsEvent`, `clearPedTasksEvent`, `ptFxEvent`, `fireEvent` | FiveM (serveur), quand un client agit sur un personnage | annulés (`gf_core/server_net_guard.lua`) seulement si le personnage visé a pour propriétaire un autre joueur ; ses propres actions, les personnages inconnus du serveur et les effets sans entité passent | refus journalisé au plus 1/min/joueur/événement | non | Retour arrière : la ligne de `Config.NetGuard` à `false`. Non vérifié en jeu : qu'un joueur ne déclenche jamais ces événements pour son propre personnage (équipement d'apparition, réanimation, aperçu du Casier). Le garde les laisse passer dans tous les cas. |
 | `startProjectileEvent` | FiveM (serveur), à chaque projectile tiré par un client | annulé seulement si le tireur est un personnage d'un autre joueur ; les tirs du joueur et les armes de véhicule passent | refus journalisé au plus 1/min/joueur | non | Un projectile tiré au nom d'un autre joueur n'est pas relayé. Les dégâts restent refusés par `explosionEvent` (toujours annulé) et par la validation de `weaponDamageEvent`. |
