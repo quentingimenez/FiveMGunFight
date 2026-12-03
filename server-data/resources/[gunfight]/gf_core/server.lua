@@ -6,7 +6,7 @@
 --  Événements émis (pour les modes de jeu, côté serveur) :
 --    gf:modeJoined (src, mode)          un joueur entre dans un mode
 --    gf:modeLeft   (src, mode)          un joueur quitte un mode (ou se déconnecte)
---    gf:playerKilled (victim, killer, weaponHash, mode)   killer peut être nil
+--    gf:playerKilled (victim, killer, weaponHash, mode, depart)   killer peut être nil ; depart = départ voulu (ADR 0019)
 -- =============================================================================
 
 local Validation = _G.Validation
@@ -205,7 +205,7 @@ local function spawn(src, opts)
     Spawning[src] = true
     GfApparition.ordonner(src, opts)
     Vies[src] = Validation.nouvelleVie(Vies[src], GetGameTimer(), opts.spectator)
-    DeathPending[src] = nil -- une annonce de la vie d'avant ne compte plus
+    lastDamager[src], DeathPending[src] = nil, nil -- dégât et annonce de la vie d'avant ne comptent plus
     SetTimeout(3000, function()
         Spawning[src] = nil
         GfApparition.observer(src)
@@ -237,8 +237,9 @@ local function spawnLobby(src)
     })
 end
 
---- Change le mode d'un joueur. Retourne true si le changement a eu lieu.
-local function setMode(src, mode)
+local quitterCombat -- définie plus bas (départ voulu compté comme une mort, SEC-21)
+--- Change le mode d'un joueur. Retourne true si le changement a eu lieu. raison = 'volontaire' : départ voulu.
+local function setMode(src, mode, raison)
     local def = GfModeRegistre.def(mode)
     if not def then return false end
     if def.resource and GetResourceState(def.resource) ~= 'started' then
@@ -250,6 +251,7 @@ local function setMode(src, mode)
     if old == mode then return false end
     local refus = GfModeRegistre.refusPlaces(mode, { src }) if refus then notify(src, refus) journaliserRefus(src, 'SetMode', refus) return false end
 
+    if old and raison then quitterCombat(src, old, raison) end -- avant la sortie du mode
     if old then TriggerEvent('gf:modeLeft', src, old) end
     deleteVehicle(src)
     Multi[src] = nil
@@ -582,27 +584,17 @@ local function tireurCreditable(victim, now, mode)
         entree ~= nil and Modes[entree.src] == mode, victim)
 end
 
--- Mort retenue, annoncée ou constatée par le serveur : une seule fois par vie.
+local CONTROLE_TUEUR = { nom = GetPlayerName, ped = GetPlayerPed, coords = GetEntityCoords, portee = Config.MaxKillDistance }
+-- Mort retenue, annoncée, constatée par le serveur ou départ voulu : une fois par vie.
 -- C'est ici, et seulement ici, que la preuve de dégât est consommée.
-local function traiterMort(victim, mode, killer, armeDegat, armeClient, constatee)
+local function traiterMort(victim, mode, tueur, armeDegat, armeClient, constatee, depart)
     local now = GetGameTimer()
-    lastDeath[victim], lastDamager[victim] = now, nil
+    lastDeath[victim], lastDamager[victim], DeathPending[victim] = now, nil, nil
     ShotValidation.marquerMort(etatTirs, victim, now) -- ses tirs seront refusés jusqu'à l'apparition
     Vies[victim] = Validation.cloreVie(Vies[victim], now, constatee and Config.DeathWatch.lateAnnounceMs)
     local weapon = Validation.armeDuKill(armeDegat, armeClient, ARMES_CONNUES)
-
-    -- Validation supplémentaire du tueur (sécurité en profondeur)
-    if killer then
-        if killer == victim or Modes[killer] ~= mode or not GetPlayerName(killer) then
-            killer = nil
-        else
-            local kp, vp = GetPlayerPed(killer), GetPlayerPed(victim)
-            if kp ~= 0 and vp ~= 0 and #(GetEntityCoords(kp) - GetEntityCoords(vp)) > Config.MaxKillDistance then
-                print(('[gf_core] Kill refusé (distance) : %s -> %s'):format(GetPlayerName(killer), GetPlayerName(victim)))
-                killer = nil
-            end
-        end
-    end
+    local killer, tropLoin = Validation.tueurValide(tueur, victim, mode, Modes, CONTROLE_TUEUR)
+    if tropLoin then print(('[gf_core] Kill refusé (distance) : %s -> %s'):format(GetPlayerName(tueur), GetPlayerName(victim))) end
 
     if mode == 'lobby' then
         SetTimeout(2000, function()
@@ -611,20 +603,14 @@ local function traiterMort(victim, mode, killer, armeDegat, armeClient, constate
         return
     end
 
-    TriggerEvent('gf:playerKilled', victim, killer, weapon, mode)
+    TriggerEvent('gf:playerKilled', victim, killer, weapon, mode, depart)
+    if depart then notify(victim, 'Tu as quitté un combat : compté comme une mort.') end
 
     -- Multi-kills (DOUBLÉ, TRIPLÉ, ...) : kills enchaînés sans mourir
     Multi[victim] = nil
     if killer then
-        local m = Multi[killer]
-        if m and now - m.last <= Config.MultiKillWindow * 1000 then
-            m.count = m.count + 1
-            m.last = now
-        else
-            m = { count = 1, last = now }
-            Multi[killer] = m
-        end
-        TriggerClientEvent('gf_ui:kill', killer, { victim = GetPlayerName(victim), count = m.count })
+        local serie = Validation.compterSerie(Multi, killer, now, Config.MultiKillWindow * 1000)
+        TriggerClientEvent('gf_ui:kill', killer, { victim = GetPlayerName(victim), count = serie })
     end
 
     -- Kill feed pour tous les joueurs du même mode : équipes lues dans la
@@ -670,6 +656,18 @@ local function handleDeath(victim, armeClient, attente)
         if suite ~= 'mort' then journaliserRefus(victim, 'annonce de mort', suite .. ' (' .. raison .. ')') return end
     end
     traiterMort(victim, mode, attente.tueur, attente.arme, armeClient, false)
+end
+
+-- Départ voulu en combat : compté comme une mort, au crédit du dernier tireur (ADR 0019).
+-- Vie à 0 sans mort traitée : compte aussi, sinon partir effacerait cette mort.
+function quitterCombat(src, mode, raison)
+    local vie, attente = Vies[src], DeathPending[src]
+    local joueur = { actif = Config.CombatLeaveIsDeath, mode = mode, protege = Proteges[src], mort = vie and vie.mort }
+    if not DepartCombat.examiner(raison, joueur) then return end
+    local killer, arme = tireurCreditable(src, GetGameTimer(), mode)
+    if attente and attente.mode == mode and attente.tueur then killer, arme = attente.tueur, attente.arme end
+    if not Validation.tueurValide(killer, src, mode, Modes, CONTROLE_TUEUR) then return end -- sans tueur, rien ne compte
+    traiterMort(src, mode, killer, arme, nil, not attente and (mortConfirmee(src)), true)
 end
 
 -- Morts que le client n'annonce pas : le serveur lit la vie des joueurs en partie.
@@ -828,7 +826,7 @@ end)
 
 -- ---------------------------------------------------------------- Commandes
 RegisterCommand('lobby', function(src)
-    if src > 0 then setMode(src, 'lobby') end
+    if src > 0 then setMode(src, 'lobby', DepartCombat.VOLONTAIRE) end
 end, false)
 
 -- /attack : la recherche de partie se lance depuis le lobby (file serveur de
@@ -839,12 +837,12 @@ RegisterCommand('attack', function(src)
     if not def or (def.resource and GetResourceState(def.resource) ~= 'started') then
         return notify(src, 'Le mode Attaque de zone est indisponible pour le moment.')
     end
-    if getMode(src) ~= 'lobby' then setMode(src, 'lobby') end
+    if getMode(src) ~= 'lobby' then setMode(src, 'lobby', DepartCombat.VOLONTAIRE) end
     notify(src, 'Choisis Attaque de zone dans le lobby puis JOUER pour lancer la recherche.')
 end, false)
 
 RegisterCommand('redzone', function(src)
-    if src > 0 then setMode(src, 'redzone') end
+    if src > 0 then setMode(src, 'redzone', DepartCombat.VOLONTAIRE) end
 end, false)
 
 -- /whoami : aide un joueur à trouver l'identifiant à mettre dans ADMIN_IDENTIFIERS.

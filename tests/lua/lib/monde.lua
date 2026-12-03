@@ -187,7 +187,11 @@ function M.nouveau(ressources, options)
             return j.sante
         end
         env.GetPedArmour = function(ped) return entite(ped) and 0 end
-        env.GetEntityCoords = function(ped) return entite(ped).pos end
+        env.GetEntityCoords = function(ped)
+            local j = entite(ped)
+            if j.positionEnErreur then error('Tried to access invalid entity', 2) end
+            return j.pos
+        end
         env.GetVehiclePedIsIn = function() return 0 end
         env.DoesEntityExist = function(ped) return (pcall(entite, ped)) end
         env.GetEntityType = function() return 1 end

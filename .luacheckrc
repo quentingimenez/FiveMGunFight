@@ -97,6 +97,8 @@ globals = {
   "MySQL",
   "RateLimit",
   "Validation",
+  -- Règle pure du départ en combat et du crédit du tueur (gf_core/depart_combat.lua, SEC-21).
+  "DepartCombat",
   "WeaponAccessories",
   "ShotValidation",
   -- Droits et bannissements (gf_core : droits.lua, bans_pur.lua, roles.lua, bans.lua).

@@ -91,3 +91,4 @@ mots.
 | [0016](0016-redzone-100-places.md) | redzone à 100 places, une seule redzone (`Config.MaxPlayers`) | accepté |
 | [0017](0017-personnages-en-base.md) | personnages du lobby en base, une ligne par joueur | proposé |
 | [0018](0018-roles-et-bannissements.md) | rôles d'administration (helper, modérateur, admin) donnés par le fondateur, droits en une table, bannissements, journal sans identifiant | accepté |
+| [0019](0019-quitter-un-combat.md) | quitter un combat compte comme une mort, le dernier tireur gagne le kill (`Config.CombatLeaveIsDeath`) | accepté |

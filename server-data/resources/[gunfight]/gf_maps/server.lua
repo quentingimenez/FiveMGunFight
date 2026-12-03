@@ -121,7 +121,7 @@ local function openEditor(src)
     if not core:Peut(src, 'maps.editer') then
         return core:Notify(src, 'Réservé aux administrateurs.')
     end
-    core:SetMode(src, 'lobby')
+    core:SetMode(src, 'lobby', 'volontaire')
     TriggerClientEvent('gf_maps:open', src, Maps)
 end
 RegisterCommand('editor', openEditor, false)

@@ -164,7 +164,8 @@ end)
 -- Au kill : un ticket est ouvert et le tueur reçoit la demande de clip. La
 -- victime attend au plus WaitMs ; passé ce délai sans clip complet, le ticket
 -- est abandonné.
-AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode)
+AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode, depart)
+    if depart then return end -- départ voulu : aucun clip demandé au tueur (SEC-21)
     if not Config.Enabled or Config.Video.Enabled ~= true or Store == nil then return end
     if type(mode) ~= 'string' or Config.Modes[mode] ~= true then return end
     local id = entier(victime)

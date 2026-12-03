@@ -83,6 +83,12 @@ Config.StateGuard = { reportIntervalMs = 5000 }
 -- n'est crédité (le client ne peut pas fournir lui-même un tueur).
 Config.KillCreditWindow = 10
 
+-- Quitter un combat (lobby, redzone, attack, changement de mode voulu par le
+-- joueur) compte comme une mort ; le dernier tireur gagne le kill (SEC-21,
+-- ADR 0019). Un changement décidé par le jeu ne compte jamais. false rétablit
+-- l'ancien comportement : le départ n'a aucune conséquence.
+Config.CombatLeaveIsDeath = true
+
 -- Vérifie côté serveur que la victime est bien morte (santé <= 0) avant de
 -- traiter une mort. Passe à false si des morts légitimes sont rejetées sur ton
 -- serveur (voir docs/evenements-serveur.md).
