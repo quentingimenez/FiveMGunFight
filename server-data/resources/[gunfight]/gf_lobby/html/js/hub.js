@@ -12,7 +12,7 @@
   var el = Lobby.el;
 
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 13.5a7.8 7.8 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.8 7.8 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4-2-1.6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
-  var ORDER = ['Fusil d\'assaut', 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision', 'Spéciale'];
+  var ORDER = ['Fusil d\'assaut', 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision'];
   var HEX = /^#[0-9a-f]{6}$/i;
   var TITLES = { inventory: 'INVENTAIRE', leaderboard: 'LEADERBOARD', friends: 'AMIS', settings: 'PARAMÈTRES' };
 

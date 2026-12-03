@@ -13,7 +13,7 @@
   var chosen = {};  // famille -> arme choisie
   var filters = {}; // écran (casier / armes) -> { text, category }
   var HEX = /^#[0-9a-f]{6}$/i;
-  var ORDER = ['Fusil d\'assaut', 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision', 'Spéciale'];
+  var ORDER = ['Fusil d\'assaut', 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision'];
 
   fetch('data/coloris.json')
     .then(function (response) { return response.json(); })

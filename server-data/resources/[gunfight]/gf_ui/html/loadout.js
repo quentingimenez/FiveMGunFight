@@ -6,7 +6,7 @@
 //  Familles de coloris : gf_menu/html/data/coloris.json, lu par client.lua.
 // =============================================================================
 const LoadoutGrid = (() => {
-    const ORDER = ["Fusil d'assaut", 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision', 'Spéciale'];
+    const ORDER = ["Fusil d'assaut", 'Mitraillette', 'Fusil à pompe', 'Pistolet', 'Précision'];
     const HEX = /^#[0-9a-f]{6}$/i;
     let coloris = {};
     let weapons = [];
