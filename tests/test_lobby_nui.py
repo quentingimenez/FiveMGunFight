@@ -74,6 +74,35 @@ class TopbarTabs(unittest.TestCase):
                 )
 
 
+class NarrowLobby(unittest.TestCase):
+    """Below 1400 px (4:3 screens included) the modes bar stays low and never covers the panels."""
+
+    @staticmethod
+    def step(width: int) -> str:
+        css = (LOBBY_JS.parent / "css" / "finitions.css").read_text(encoding="utf-8")
+        pattern = rf"^@media \(max-width: {width}px\) \{{(.*?)^\}}"
+        found = re.search(pattern, css, re.MULTILINE | re.DOTALL)
+        return found.group(1) if found else ""
+
+    def test_modes_stay_on_one_row(self) -> None:
+        # In a column, the width of .modes-actions (flex-basis) became its height.
+        block = self.step(1399)
+        self.assertRegex(block, r"\.modes-layout \{[^}]*flex-direction: row;")
+        self.assertRegex(block, r"\.modes-actions \{[^}]*flex-direction: column;")
+
+    def test_margins_and_tabs_shrink(self) -> None:
+        for width in (1399, 1100, 900):
+            with self.subTest(width=width):
+                self.assertRegex(self.step(width), r":root \{ --gf-margin: \d+px; \}")
+        self.assertRegex(self.step(1100), r"\.status-pill")
+        self.assertRegex(self.step(900), r"#main-nav \.cust-tab \{")
+
+    def test_no_layout_rule_puts_the_bar_back_in_a_column(self) -> None:
+        css = (LOBBY_JS.parent / "css" / "modes.css").read_text(encoding="utf-8")
+        for body in re.findall(r"\.modes-layout \{([^}]*)\}", css):
+            self.assertNotIn("flex-direction: column", body)
+
+
 BASE_RESSOURCES = ROOT / "server-data" / "resources"
 RESSOURCES = BASE_RESSOURCES / "[gunfight]"
 

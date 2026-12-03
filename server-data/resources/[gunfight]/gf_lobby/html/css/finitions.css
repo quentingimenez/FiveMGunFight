@@ -260,3 +260,64 @@ body[data-hub] #main-nav .cust-tab[data-hub] .cust-tab-icon { color: var(--gf-ac
   #main-nav { padding: 0 10px; }
   #main-nav .cust-tab { padding: 0 8px; font-size: 15px; }
 }
+
+/* Écrans étroits, 4/3 compris (1366 à 800 px) : la barre des modes reste
+   sur une ligne et basse ; en colonne, elle remontait sur les panneaux. */
+@media (max-width: 1399px) {
+  :root { --gf-margin: 28px; }
+  #profile-panel { width: 280px; padding: 18px; }
+  #modes-bar { min-height: 0; padding-top: 8px; padding-bottom: 18px; }
+  /* S'arrête au-dessus de la barre des modes, qui capterait ses clics. */
+  #squad-panel { width: 322px; min-height: 0; max-height: calc(100vh - 88px - 268px); }
+  #map-vote { bottom: 276px; width: calc(100vw - 732px); }
+  .modes-layout { flex-direction: row; gap: 12px; }
+  .modes-grid { grid-auto-columns: minmax(150px, 1fr); gap: 10px; }
+  .mode-card { padding: 14px 14px 12px; }
+  .mode-card-name { font-size: 22px; }
+  .modes-actions { flex: 0 0 220px; flex-direction: column; }
+  .mode-play { padding: 0 20px; }
+  .mode-play-label { font-size: 44px; }
+}
+@media (max-width: 1100px) {
+  :root { --gf-margin: 20px; }
+  .status-pill,
+  .lobby-volume-range { display: none; }
+  .lobby-volume { padding-right: 4px; }
+  .modes-actions { flex-basis: 180px; }
+  .mode-card-name { font-size: 19px; }
+  .mode-card-desc { font-size: 14px; }
+  .mode-play-label { font-size: 36px; }
+}
+@media (max-width: 900px) {
+  :root { --gf-margin: 14px; }
+  .online-chip { display: none; }
+  #map-vote { left: calc(50% - 21px); width: calc(100vw - 646px); padding: 8px; }
+  #main-nav .cust-tab { padding: 0 5px; font-size: 13px; }
+  .brand-mark,
+  .brand-mark .sol-logo { height: 38px; }
+  .trefle-pill { padding: 0 8px; font-size: 14px; }
+  .modes-title { font-size: 26px; }
+  .modes-grid { grid-auto-columns: minmax(120px, 1fr); gap: 8px; }
+  .mode-card { padding: 10px; }
+  .mode-card-name { font-size: 17px; white-space: normal; }
+  .modes-actions { flex-basis: 150px; }
+  .mode-play { padding: 0 14px; }
+  .mode-play-label { font-size: 30px; }
+}
+@media (max-width: 1399px) and (max-height: 700px) {
+  #profile-panel,
+  #squad-panel { top: 76px; }
+  #squad-panel { max-height: calc(100vh - 76px - 216px); }
+  #map-vote { bottom: 216px; }
+  .profile-rule,
+  .profile-foot,
+  .squad-subtitle,
+  .mode-card-icon,
+  .mode-card-desc { display: none; }
+  .mode-play { min-height: 80px; }
+  /* « QUITTER LA FILE » tient sur deux lignes sans agrandir la barre. */
+  .mode-play .mode-play-icon { display: none; }
+  .mode-play-label { font-size: 26px; }
+  .mode-play-sub { font-size: 11px; letter-spacing: 0; }
+  .modes-hint { white-space: nowrap; font-size: 10px; letter-spacing: 0; }
+}
