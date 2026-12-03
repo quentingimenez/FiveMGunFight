@@ -261,6 +261,19 @@ do
     ok = ok + 1
 end
 
+-- 11. Récompense du pass de combat : l'origine 'pass' est écrite telle quelle, pas remplacée par 'admin' (B2).
+do
+    local giveToLocker = assert(exported.GiveWeaponToLocker, 'export GiveWeaponToLocker absent')
+    local before = #writes
+    local result, status = giveToLocker(2, 'carbine', 'pass')
+    check(result == true and status == 'granted', 'cas 11 : remise granted attendue')
+    check(#writes == before + 1, 'cas 11 : une écriture attendue')
+    local w = writes[#writes]
+    check(w.params[1] == 'license:intrus' and w.params[2] == 'carbine' and w.params[3] == 'pass',
+        'cas 11 : origine pass conservée (pas admin)')
+    ok = ok + 1
+end
+
 -- Sécurité finale : aucun identifiant ne fuite dans les messages ou les logs.
 for _, notice in ipairs(notices) do
     check(not (notice.message:find('license:', 1, true) or notice.message:find('ip:', 1, true)),

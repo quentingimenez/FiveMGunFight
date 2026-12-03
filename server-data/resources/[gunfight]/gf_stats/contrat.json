@@ -1,7 +1,10 @@
 {
   "ressource": "gf_stats",
   "exports": [
+    "DepenserTrefles",
+    "GagnerTrefles",
     "GetPlayerStats",
+    "IdentifierOf",
     "OffrirTrefles"
   ],
   "consomme": [

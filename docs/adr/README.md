@@ -86,3 +86,4 @@ mots.
 | [0011](0011-sans-degats-de-chute.md) | pas de dégâts de chute dans les modes (`Config.FallDamage`) | accepté |
 | [0012](0012-killcam-video-pov.md) | killcam : vraie vidéo du joueur, HUD et heure dans l'image | accepté (étapes 1 à 4) |
 | [0013](0013-classement-touche-tab.md) | classement sur TAB au lieu de Z/W | accepté |
+| [0014](0014-pass-de-combat-v1.md) | pass de combat v1 : 30 paliers saisonniers, XP de kills et de parties, piste premium à 5 000 trèfles | accepté |

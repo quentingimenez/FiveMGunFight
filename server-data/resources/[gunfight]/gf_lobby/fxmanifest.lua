@@ -39,6 +39,7 @@ files {
   'html/css/customization.css',
   'html/css/hub.css',
   'html/css/economy.css',
+  'html/css/pass.css',
   'html/css/finitions.css',
   'html/img/sol-logo.png',
   'html/js/nui.js',
@@ -54,6 +55,7 @@ files {
   'html/js/trefle.js',
   'html/js/economy.js',
   'html/js/crates.js',
+  'html/js/pass.js',
   'html/js/musique.js',
   -- Musique du lobby : html/audio/lobby.mp3, hors Git (droits d auteur, pas d apostrophe ici : le test lit les chaines entre apostrophes) ;
   -- .gitkeep garde le dossier et le motif valides sans morceau.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -118,6 +119,51 @@ def scripts_client(manifeste: Path) -> set[str]:
             for simple, double in re.findall(r"'([^']+)'|\"([^\"]+)\"", trouve.group(1)):
                 chemins.add(simple or double)
     return chemins
+
+
+# Page NUI : chemins locaux cités par script src et link href. Les URL
+# (nui://, https://, data:, //) et les chemins absolus ne sont pas des fichiers
+# de la ressource et sont ignorés.
+MOTIF_UI_PAGE = re.compile(r"\bui_page\s+['\"]([^'\"]+)['\"]")
+MOTIF_BLOC_FILES = re.compile(r"\bfiles\s*\{([^}]*)\}", re.DOTALL)
+MOTIF_REF_PAGE = re.compile(
+    r"<(?:script|link)\b[^>]*?\b(?:src|href)\s*=\s*[\"']([^\"']+)[\"']",
+    re.IGNORECASE,
+)
+MOTIF_NON_LOCAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|/)", re.IGNORECASE)
+
+
+def fichiers_files_declares(manifeste: Path) -> list[str]:
+    """Entrées des blocs files { } du fxmanifest, commentaires Lua retirés."""
+    texte = re.sub(r"--[^\n]*", "", lire(manifeste))
+    entrees: list[str] = []
+    for bloc in MOTIF_BLOC_FILES.findall(texte):
+        for simple, double in re.findall(r"'([^']+)'|\"([^\"]+)\"", bloc):
+            entrees.append(simple or double)
+    return entrees
+
+
+def refs_locales_de_page(page: Path) -> list[str]:
+    """Chemins relatifs cités par la page, sans requête ni ancre."""
+    refs: list[str] = []
+    for ref in MOTIF_REF_PAGE.findall(lire(page)):
+        if MOTIF_NON_LOCAL.match(ref):
+            continue
+        refs.append(ref.split("?", 1)[0].split("#", 1)[0])
+    return refs
+
+
+def couvert_par_files(rel: str, entrees: list[str], ressource: Path) -> bool:
+    """Le chemin relatif est une entrée exacte de files, ou un motif qui le désigne."""
+    for entree in entrees:
+        if entree == rel:
+            return True
+        if "*" in entree and any(
+            p.is_file() and p.relative_to(ressource).as_posix() == rel
+            for p in ressource.glob(entree)
+        ):
+            return True
+    return False
 
 
 def cles_env(chemin: Path) -> dict[str, str]:
@@ -255,6 +301,40 @@ class ManifestesFiveM(unittest.TestCase):
         for ressource in RESSOURCES_GUNFIGHT:
             with self.subTest(ressource=ressource):
                 self.assertIn(ressource, noms)
+
+    def test_pages_nui_referencent_des_fichiers_declares(self) -> None:
+        # Régression (D7 du pass de combat) : gf_lobby chargeait html/css/pass.css
+        # et html/js/pass.js sans les déclarer dans files { } ; FiveM ne sert à la
+        # NUI que les fichiers déclarés, donc l'onglet ne pouvait pas fonctionner
+        # en jeu. Pour toute ressource dont la page ui_page charge un fichier local,
+        # ce fichier doit exister sur le disque ET être couvert par files { }.
+        for manifeste in manifestes():
+            # [standalone] : ressource tierce vendorisée, hors contrôle du dépôt.
+            if manifeste.parent.parent.name == "[standalone]":
+                continue
+            ressource = manifeste.parent
+            ui = MOTIF_UI_PAGE.search(lire(manifeste))
+            if ui is None:
+                continue
+            page = ressource / ui.group(1)
+            with self.subTest(ressource=ressource.name, page=ui.group(1)):
+                self.assertTrue(page.is_file(), f"page ui_page introuvable : {ui.group(1)}")
+            if not page.is_file():
+                continue
+            entrees = fichiers_files_declares(manifeste)
+            for ref in refs_locales_de_page(page):
+                chemin = Path(os.path.normpath(page.parent / ref))
+                with self.subTest(ressource=ressource.name, reference=ref, controle="chemin"):
+                    self.assertTrue(chemin.is_relative_to(ressource),
+                                    f"référence hors de la ressource : {ref}")
+                    if not chemin.is_relative_to(ressource):
+                        continue
+                rel = chemin.relative_to(ressource).as_posix()
+                with self.subTest(ressource=ressource.name, reference=ref, controle="disque"):
+                    self.assertTrue(chemin.is_file(), f"fichier référencé par la page absent du disque : {rel}")
+                with self.subTest(ressource=ressource.name, reference=ref, controle="files"):
+                    self.assertTrue(couvert_par_files(rel, entrees, ressource),
+                                    f"fichier référencé par la page non déclaré dans files {{}} : {rel}")
 
 
 class ConfigurationServeur(unittest.TestCase):

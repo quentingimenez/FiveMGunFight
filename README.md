@@ -295,6 +295,7 @@ server-data/
     gf_weapons  armes ajoutées (stream/, data/<ARME>/*.meta), via scripts/ajouter_arme.py
     gf_inventory armes possédées et équipées par joueur
     gf_stats    statistiques persistantes (MariaDB via oxmysql)
+    gf_pass     pass de combat : XP de kills et de parties, 30 paliers saisonniers, piste premium (ADR 0014)
     gf_journal  journal brut des matchs (table gf_match_events : morts, tueurs, résultats)
     gf_audit    audit passif de la vie et des soins (anomalies journalisées, sans sanction)
     gf_thumbs   photos des menus prises en jeu (armes, véhicules)
@@ -706,7 +707,8 @@ Décisions consignées : [ADR 0001 — protection de branche](docs/adr/0001-prot
 et [ADR 0004 — architecture cible](docs/adr/0004-architecture-cible.md),
 puis [ADR 0005 — charte graphique des interfaces NUI](docs/adr/0005-charte-graphique-nui.md)
 et [ADR 0006 — killcam vidéo](docs/adr/0006-killcam-video.md), remplacé par [ADR 0012 — killcam : vraie vidéo du joueur](docs/adr/0012-killcam-video-pov.md),
-puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md).
+puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
+et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md).
 
 État réel à ne pas surinterpréter :
 
@@ -742,4 +744,8 @@ puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md).
 - `gf_stats` : statistiques permanentes (kills, victoires) dans MariaDB avec **oxmysql**
   — la base est déjà prête dans `docker-compose.yml`, la chaîne de connexion
   (`mysql_connection_string`) est déjà générée par `docker/entrypoint.sh`.
+- `gf_pass` : pass de combat saisonnier (mois civil) — XP d'éliminations et de
+  parties (`gf:modeKill` / `gf:matchEnded`), 30 paliers, piste gratuite et piste
+  premium à 5 000 trèfles, récompenses trèfles, armes et véhicules (ADR 0014,
+  onglet « PASS DE COMBAT » du lobby).
 - Un anti-cheat dédié est conseillé avant d'ouvrir au grand public.

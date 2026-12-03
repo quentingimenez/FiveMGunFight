@@ -4,9 +4,11 @@
 --    - Inventaire > Armes : casier de gf_inventory (armes possédées, emplacements),
 --      photos de gf_thumbs ;
 --    - Leaderboard, Amis : gf_stats (social.lua) ;
---    - Trèfles (solde, multiplicateur) et Caisses : gf_stats (trefles.lua).
+--    - Trèfles (solde, multiplicateur) et Caisses : gf_stats (trefles.lua) ;
+--    - Pass de combat : gf_pass (XP, paliers, piste premium, récompenses).
 --  Messages vers la page : hubLocker, hubLeaderboard, hubFriends, hubSearch,
---  hubEconomy, hubCrates, hubCrateResult, hubError.
+--  hubEconomy, hubCrates, hubCrateResult, hubPass, hubClaim, hubPremium,
+--  hubError.
 -- =============================================================================
 
 local lockerOuvert = false -- la page attend le casier (onglet Armes affiché)
@@ -157,6 +159,29 @@ RegisterNUICallback('hubOpenCrate', function(data, cb)
     repondre(cb)
 end)
 
+-- Pass de combat (gf_pass) : ouverture de l'onglet, réclamation d'une
+-- récompense, achat de la piste premium. Le serveur revalide tout.
+RegisterNUICallback('hubPass', function(_, cb)
+    TriggerServerEvent('gf_pass:pass')
+    repondre(cb)
+end)
+
+-- Réclamation : niveau entier dans 1..30 (nombre de paliers du pass, ADR 0014)
+-- et piste connue ; sinon la demande est ignorée, sans requête serveur.
+RegisterNUICallback('hubClaim', function(data, cb)
+    local niveau = type(data) == 'table' and math.tointeger(tonumber(data.level))
+    local piste = type(data) == 'table' and (data.track == 'free' or data.track == 'premium') and data.track or nil
+    if niveau and niveau >= 1 and niveau <= 30 and piste then
+        TriggerServerEvent('gf_pass:claim', niveau, piste)
+    end
+    repondre(cb)
+end)
+
+RegisterNUICallback('hubBuyPremium', function(_, cb)
+    TriggerServerEvent('gf_pass:buyPremium')
+    repondre(cb)
+end)
+
 -- Solde à jour au retour au lobby (les gains arrivent aussi pendant les parties).
 RegisterNetEvent('gf_core:modeChanged', function(mode)
     if mode == 'lobby' then TriggerServerEvent('gf_stats:economy') end
@@ -205,5 +230,30 @@ RegisterNetEvent('gf_stats:hub', function(kind, donnees)
         end)
     end
     local cible = TYPES[kind]
+    if cible then SendNUIMessage({ type = cible, data = donnees }) end
+end)
+
+-- Pass de combat : gf_pass répond par gf_pass:hub (kind, données). Les photos
+-- des armes et véhicules des 60 récompenses sont ajoutées avant l'envoi. gf_thumbs
+-- les range par nom GTA (armes, champ `gta`) ou par modèle (véhicules) : la page
+-- les reçoit indexées par identifiant de récompense, comme pass.js les lit.
+RegisterNetEvent('gf_pass:hub', function(kind, donnees)
+    if kind == 'pass' and type(donnees) == 'table' then
+        local items = {}
+        for _, recompense in ipairs(type(donnees.rewards) == 'table' and donnees.rewards or {}) do
+            if type(recompense) == 'table' and (recompense.kind == 'arme' or recompense.kind == 'vehicule')
+                and type(recompense.id) == 'string' then
+                items[#items + 1] = { id = recompense.id, name = recompense.gta or recompense.id, kind = recompense.kind }
+            end
+        end
+        return avecPhotos(items, function(photos)
+            local parId = {}
+            for _, item in ipairs(items) do parId[item.id] = photos[item.name] end
+            SendNUIMessage({ type = 'hubPass', data = { pass = donnees, photos = parId } })
+        end)
+    end
+    local cible = kind == 'claim' and 'hubClaim'
+        or kind == 'premium' and 'hubPremium'
+        or kind == 'error' and 'hubError'
     if cible then SendNUIMessage({ type = cible, data = donnees }) end
 end)

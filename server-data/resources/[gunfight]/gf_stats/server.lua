@@ -58,6 +58,9 @@ end
 -- Partagés avec social.lua (classement et amis).
 GFStats = { identifierOf = identifierOf, nameOf = nameOf, attendreSchema = attendreSchema }
 
+-- Exporté pour les ressources serveur qui ont besoin du même identifiant stable (gf_pass) : la règle d'identification reste possédée par gf_stats.
+exports('IdentifierOf', function(src) return identifierOf(src) end)
+
 local SQL_DEATH = [[
 INSERT INTO gf_stats_players (identifier, display_name, deaths)
 VALUES (?, ?, 1)

@@ -1,7 +1,7 @@
-/* Onglets du haut du lobby. INVENTAIRE et LEADERBOARD ouvrent les écrans de
-   hub.js ; CAISSES, BOUTIQUE et PASS DE COMBAT la modale « bientôt disponible ».
-   Le personnage s'édite depuis Inventaire > Personnage (Creator.openEdit).
-   ES5 strict, chargé après app.js. */
+/* Onglets du haut du lobby. INVENTAIRE, CAISSES, PASS DE COMBAT et
+   LEADERBOARD ouvrent les écrans de hub.js ; seule BOUTIQUE garde la modale
+   « bientôt disponible ». Le personnage s'édite depuis Inventaire > Personnage
+   (Creator.openEdit). ES5 strict, chargé après app.js. */
 (function () {
   'use strict';
 
@@ -42,11 +42,9 @@
       id: 'pass',
       label: 'PASS DE COMBAT',
       icon: 'target',
-      ariaLabel: 'Pass de combat — bientôt disponible',
-      title: 'Pass de combat',
-      description: 'Bientôt, 75 paliers à débloquer grâce à des quêtes qui changent chaque jour, avec une version gratuite et une version premium plus généreuse.',
-      art: 'weapon',
-      detail: '75 PALIERS · QUÊTES DU JOUR · GRATUIT / PREMIUM'
+      ariaLabel: 'Pass de combat : paliers de la saison, pistes gratuite et premium',
+      action: 'hub',
+      hub: 'pass'
     },
     {
       id: 'leaderboard',
