@@ -321,7 +321,7 @@ end
 --- Offre `montant` coins à chaque joueur de `cibles` (liste d'ids serveur).
 --- suite(nbCredites) quand toutes les écritures sont faites.
 exports('OffrirCoins', function(cibles, montant, suite)
-    suite = type(suite) == 'function' and suite or function() end
+    suite = GFStats.estAppelable(suite) and suite or function() end
     local liste = type(cibles) == 'table' and cibles or {}
     if #liste == 0 or not GFEconomie.montantOffert(montant) then return suite(0) end
     local restants, credites = #liste, 0

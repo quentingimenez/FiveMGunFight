@@ -28,8 +28,17 @@ local function lireColoris()
     return coloris
 end
 
+-- FiveM transmet le callback NUI comme référence de fonction : une table avec
+-- un métaméthode __call, pas une fonction Lua (même aide que client.lua).
+-- Tester seulement type(cb) laissait chaque requête de la page sans réponse.
+local function estAppelable(valeur)
+    if type(valeur) == 'function' then return true end
+    local meta = getmetatable(valeur)
+    return type(meta) == 'table' and rawget(meta, '__call') ~= nil
+end
+
 local function repondre(cb, donnees)
-    if type(cb) == 'function' then cb(donnees or { ok = true }) end
+    if estAppelable(cb) then cb(donnees or { ok = true }) end
 end
 
 -- Casier : la page le demande, gf_inventory répond par gf_inventory:locker

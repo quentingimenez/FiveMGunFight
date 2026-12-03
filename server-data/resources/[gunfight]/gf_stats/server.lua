@@ -55,8 +55,20 @@ local function nameOf(src)
     return (GetPlayerName(src) or '?'):sub(1, 60)
 end
 
--- Partagés avec social.lua (classement et amis).
-GFStats = { identifierOf = identifierOf, nameOf = nameOf, attendreSchema = attendreSchema }
+-- Une fonction passée à un export par une autre ressource arrive comme une
+-- référence de fonction FiveM : une table avec __call, pas une fonction Lua.
+-- Tester seulement type(rappel) laissait l'appelant sans réponse.
+local function estAppelable(valeur)
+    if type(valeur) == 'function' then return true end
+    local meta = getmetatable(valeur)
+    return type(meta) == 'table' and rawget(meta, '__call') ~= nil
+end
+
+-- Partagés avec social.lua (classement et amis) et trefles.lua.
+GFStats = {
+    identifierOf = identifierOf, nameOf = nameOf, attendreSchema = attendreSchema,
+    estAppelable = estAppelable,
+}
 
 -- Exporté pour les ressources serveur qui ont besoin du même identifiant stable (gf_pass) : la règle d'identification reste possédée par gf_stats.
 exports('IdentifierOf', function(src) return identifierOf(src) end)
@@ -127,7 +139,7 @@ end)
 --- stats = { kills, deaths, matches, wins, memberSince } ou nil si inconnu.
 --- L'identifiant complet ne sort jamais de cette ressource ni des logs.
 exports('GetPlayerStats', function(src, callback)
-    if type(callback) ~= 'function' then return end
+    if not estAppelable(callback) then return end
 
     local function livrer(stats)
         callback(stats)
