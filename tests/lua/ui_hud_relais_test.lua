@@ -21,13 +21,14 @@ local UI = 'server-data/resources/[gunfight]/gf_ui/'
 
 -- Commandes enregistrees par gf_ui (raccourci du classement).
 local commandes = {}
+local raccourcis = {}
 
 local sb = F.sandbox({
     resource = 'gf_ui',
     globals = {
         joaat = function() return 1 end,
         RegisterCommand = function(nom, fn) commandes[nom] = fn end,
-        RegisterKeyMapping = function() end,
+        RegisterKeyMapping = function(commande, libelle, mapper, touche) raccourcis[commande] = touche end,
         SetNuiFocusKeepInput = function() end,
         LocalPlayer = { state = { gf_mode = 'lobby' } },
         PlayerId = function() return 1 end,
@@ -204,6 +205,12 @@ commandes['-gf_scoreboard']()
 T.equal(#journal, 4, 'commande - : NUI puis relais')
 T.deepEqual(journal[3].msg, { type = 'scoreboard_visible', visible = false }, 'commande - : NUI')
 T.deepEqual(journal[4].msg, { type = 'scoreboard_visible', visible = false }, 'commande - : relais')
+
+-- Raccourci par défaut : TAB (l'ancien défaut Z est la touche physique W en
+-- AZERTY). Aucun conflit avec la roue d'armes de GTA : gf_core coupe déjà le
+-- contrôle 37 en permanence, et un mapping FiveM reste indépendant des
+-- contrôles GTA désactivés (comme les touches 1 à 4 des items).
+T.equal(raccourcis['+gf_scoreboard'], 'TAB', 'raccourci classement : TAB par défaut')
 
 -- ------------------------------------------------------- Thread vitals relaye
 

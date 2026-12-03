@@ -225,15 +225,16 @@ RegisterNetEvent('gf_ui:scoreboard', function(d)
     afficher({ type = 'scoreboard', data = d })
 end)
 
--- Classement : maintenir la touche (Z par défaut, modifiable dans
--- Paramètres > Raccourcis clavier > FiveM)
+-- Classement : maintenir la touche (TAB par défaut, modifiable dans
+-- Paramètres > Raccourcis clavier > FiveM). TAB est libre ici : gf_core coupe
+-- déjà en permanence le contrôle GTA de la roue d'armes (37).
 RegisterCommand('+gf_scoreboard', function()
     afficher({ type = 'scoreboard_visible', visible = true })
 end, false)
 RegisterCommand('-gf_scoreboard', function()
     afficher({ type = 'scoreboard_visible', visible = false })
 end, false)
-RegisterKeyMapping('+gf_scoreboard', 'Gunfight : afficher le classement', 'keyboard', 'Z')
+RegisterKeyMapping('+gf_scoreboard', 'Gunfight : afficher le classement', 'keyboard', 'TAB')
 
 -- Résultat du match, conservé à l'écran jusqu'au changement de mode.
 RegisterNetEvent('gf_ui:match_results', function(data)
@@ -296,8 +297,8 @@ end)
 -- notre HUD : le mode « 3 » du scaleform minimap les masque. GTA le réinitialise
 -- parfois (respawn, changement de taille), d'où l'envoi à chaque image.
 -- La grande carte (radar étendu) reste fermée : GTA l'ouvre avec la touche Z,
--- qui sert ici au classement, et la laissait parfois ouverte après la bascule
--- de démarrage (carte géante en bas à gauche).
+-- qui ne sert plus au classement, et la laissait parfois ouverte après la
+-- bascule de démarrage (carte géante en bas à gauche).
 CreateThread(function()
     local minimap = RequestScaleformMovie('minimap')
     while not HasScaleformMovieLoaded(minimap) do Wait(0) end
