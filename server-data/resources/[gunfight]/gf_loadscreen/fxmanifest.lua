@@ -24,6 +24,7 @@ files {
     'html/music/theme.mp3',
     'html/fonts/saira-condensed-500.woff2',
     'html/fonts/saira-condensed-800.woff2',
+    'html/fonts/gunfight-display-800-italic.woff2',
     'html/fonts/jetbrains-mono-500.woff2',
     'html/fonts/OFL-saira-condensed.txt',
     'html/fonts/OFL-jetbrains-mono.txt',

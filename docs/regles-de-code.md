@@ -163,6 +163,11 @@ au serveur, qui applique S2. *Doit. Revue.*
 ressource, sans CDN : l'interface marche sans accès extérieur et n'expose pas
 l'adresse IP des joueurs à un tiers. *Doit. Revue.*
 
+**N5 — Un texte penché utilise la fonte penchée.** Une page qui embarque Saira
+Condensed embarque aussi `gunfight-display-800-italic.woff2` et interdit au navigateur
+de pencher une fonte droite (`font-synthesis-style: none`), sinon la dernière
+lettre est coupée. *Doit. Test JS (`tests/js/fonte_penchee.test.js`).*
+
 ## 5. Données et base
 
 **D1 — Requêtes paramétrées.** Des `?` et un tableau de paramètres

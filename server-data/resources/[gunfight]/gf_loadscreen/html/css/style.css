@@ -2,6 +2,9 @@
    Jetons : docs/front-end/ (ADR 0005) — accent vert, angles vifs, polices embarquées. */
 @font-face { font-family: 'Saira Condensed'; font-weight: 500; src: url('../fonts/saira-condensed-500.woff2') format('woff2'); }
 @font-face { font-family: 'Saira Condensed'; font-weight: 800; src: url('../fonts/saira-condensed-800.woff2') format('woff2'); }
+/* Un futur texte penché garde sa dernière lettre (docs/front-end/charte-graphique.md). */
+@font-face { font-family: 'Saira Condensed'; font-weight: 800; font-style: italic; src: url('../fonts/gunfight-display-800-italic.woff2') format('woff2'); }
+:root { font-synthesis-style: none; }
 @font-face { font-family: 'JetBrains Mono'; font-weight: 500; src: url('../fonts/jetbrains-mono-500.woff2') format('woff2'); }
 
 :root {

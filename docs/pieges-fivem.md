@@ -159,6 +159,11 @@ essai**.
 - **Un `SendNUIMessage` envoyé avant le chargement de la page est perdu**
   (journal : « has no UI frame »). La page annonce qu'elle est prête, et le Lua
   renvoie alors ce qui compte.
+- **`font-style: italic` sans fonte italique coupe la dernière lettre.** Le
+  navigateur penche les lettres droites (14°) sans élargir la boîte du texte :
+  en 28 px, le « E » d'« ESCOUADE » dépasse de 5,1 px, et `overflow: hidden` les
+  masque (mesuré en jeu, Chromium 144). La fonte penchée du dépôt porte cette
+  place ([charte](front-end/charte-graphique.md#embarquement-des-polices)).
 
 ## 4. Ped et caméra
 

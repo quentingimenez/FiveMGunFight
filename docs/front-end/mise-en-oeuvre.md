@@ -23,8 +23,8 @@ propre PR et sa décision produit.
    [Saira Condensed](https://fonts.google.com/specimen/Saira+Condensed) et
    [JetBrains Mono](https://www.jetbrains.com/lp/mono/). Le dépôt n'embarque
    que des fichiers `.woff2` déjà convertis et sous-ensemblés au latin.
-   Saira Condensed n'ayant pas de fonte italique publiée, les titres sont
-   penchés par le moteur de rendu — voir
+   Saira Condensed n'ayant pas d'italique publiée, les titres penchés ont une
+   fonte fabriquée pour ce dépôt — voir
    [§ Embarquement](charte-graphique.md#embarquement-des-polices).
 2. Déposer dans la ressource, avec les deux licences :
 
@@ -32,13 +32,14 @@ propre PR et sa décision produit.
    html/fonts/saira-condensed-400.woff2
    html/fonts/saira-condensed-500.woff2
    html/fonts/saira-condensed-800.woff2
+   html/fonts/gunfight-display-800-italic.woff2
    html/fonts/jetbrains-mono-500.woff2
    html/fonts/jetbrains-mono-700.woff2
    html/fonts/OFL-saira-condensed.txt
    html/fonts/OFL-jetbrains-mono.txt
    ```
 
-   Ces cinq fontes pèsent 97 928 octets, soit environ 96 Ko.
+   Ces six fontes pèsent 115 252 octets, soit environ 112 Ko.
 3. **Déclarer chaque fichier dans `files {}` du `fxmanifest.lua`.** Un fichier
    présent dans `html/` mais absent de `files {}` n'est pas servi à la page, et
    `tests/test_depot.py` refuse cet écart.
@@ -240,6 +241,8 @@ vaut mieux qu'un avis ; il ne remplace pas la lecture de la capture.
   noir : il ne revient pas.
 - **Texte sur l'accent en blanc = illisible** (contraste 1,3:1) : noir
   `--gf-text-ink`.
+- **Un texte penché par le navigateur perd sa dernière lettre.** La fonte penchée
+  l'évite : voir [§ Embarquement](charte-graphique.md#embarquement-des-polices).
 - **Une police absente retombe en `Arial Narrow`** sans avertissement visible :
   vérifier la capture, pas la console.
 - **Deux `<style>` qui définissent `:root`** : la dernière gagne en silence. Le
