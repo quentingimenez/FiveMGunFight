@@ -48,6 +48,17 @@ local function makeComparator(orders)
     end
 end
 
+-- Une escouade est prête si elle a au moins un membre, n'est pas en train de
+-- lancer, et si tous ses membres sont éligibles.
+local function isReady(party, isEligible)
+    local members = party.members
+    if type(members) ~= 'table' or #members < 1 or party.launching == true then return false end
+    for _, src in ipairs(members) do
+        if not isEligible(src) then return false end
+    end
+    return true
+end
+
 -- Liste des escouades prêtes, triées par ordre croissant. Chaque élément est
 -- { partyId = id, members = { src... } } avec une copie des membres : ni
 -- parties ni les listes de membres ne sont modifiées. Une escouade est prête
@@ -68,24 +79,14 @@ function Q.ready(q, parties, isEligible)
         if type(party) ~= 'table' then
             stale[#stale + 1] = partyId
         else
-            local members = party.members
-            if type(members) == 'table' and #members >= 1 and party.launching ~= true then
-                local eligible = true
-                for _, src in ipairs(members) do
-                    if not isEligible(src) then
-                        eligible = false
-                        break
-                    end
-                end
-                if eligible then
-                    local copied = {}
-                    for i, src in ipairs(members) do copied[i] = src end
-                    ready[#ready + 1] = {
-                        partyId = partyId,
-                        members = copied,
-                    }
-                    orders[partyId] = entry.order
-                end
+            if isReady(party, isEligible) then
+                local copied = {}
+                for i, src in ipairs(party.members) do copied[i] = src end
+                ready[#ready + 1] = {
+                    partyId = partyId,
+                    members = copied,
+                }
+                orders[partyId] = entry.order
             end
         end
     end
@@ -198,4 +199,26 @@ function Q.tally(votes, voters, choices, aleatoire)
     end
 
     return tied[index], counts
+end
+
+-- Résumé de la file pour l'affichage, en un seul parcours, sans copie ni tri.
+-- Renvoie le nombre de joueurs prêts, le nombre d'escouades prêtes et les voix
+-- par carte. Votent les membres éligibles de toutes les escouades inscrites,
+-- même si un coéquipier absent empêche l'escouade d'être prête.
+function Q.summary(q, parties, isEligible, votes, choices)
+    local size, squads, voters = 0, 0, {}
+    for partyId in pairs(q.entries) do
+        local party = parties[partyId]
+        if type(party) == 'table' then
+            if isReady(party, isEligible) then
+                size = size + #party.members
+                squads = squads + 1
+            end
+            for _, src in ipairs(party.members or {}) do
+                if isEligible(src) then voters[#voters + 1] = src end
+            end
+        end
+    end
+    local _, counts = Q.tally(votes, voters, choices)
+    return size, squads, counts
 end

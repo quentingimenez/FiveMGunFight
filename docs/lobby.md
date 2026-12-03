@@ -146,10 +146,10 @@ Le personnage existe : le lobby s'affiche directement, sans écran de création.
    fait que notifier « Ton escouade est déjà dans la file (N/MIN joueurs). »
    sans la retirer. Sinon, tous les membres doivent être dans le lobby et avoir
    un personnage ; l'inscription est alors enregistrée avec la notification
-   « Escouade inscrite dans la file : N/MIN joueurs. ». Le serveur diffuse
-   `state.queue = { mode = 'attack', size = N, min = 20, max = 30,
-   joined = true|false, parties = <nombre d'escouades prêtes> }` à tout le
-   lobby. `size` est le total des joueurs des escouades prêtes ; une escouade est
+   « Escouade inscrite dans la file : N/MIN joueurs. ». Le serveur envoie
+   `queue = { mode = 'attack', size = N, min = 20, max = 30,
+   joined = true|false, parties = <nombre d'escouades prêtes> }` : tout de suite
+   à l'escouade, puis à tout le lobby (§6.4). `size` est le total des joueurs des escouades prêtes ; une escouade est
    prête si elle existe, a au moins un membre, n'est pas en cours de lancement
    et que tous ses membres sont éligibles (dans le lobby + personnage). La file
    est **par escouade**, persistante et visible par tous : il n'y a plus
@@ -159,7 +159,8 @@ Le personnage existe : le lobby s'affiche directement, sans écran de création.
      telle quelle au serveur, contrairement à `play` qui ne garde que `mode`.
      Messages : « Seul le chef peut retirer l'escouade de la file. », « Ton
      escouade n'est pas dans la file. » ou « Escouade retirée de la file. ».
-     L'état NUI est rediffusé, la NUI n'est jamais fermée pendant l'attente.
+     L'escouade voit le retrait tout de suite, la NUI n'est jamais fermée
+     pendant l'attente.
    - L'inscription ne disparaît **que** par annulation du chef, lancement d'un
      autre mode (l'escouade quitte la file en entrant en Redzone ; refusée faute
      de place, elle y reste) ou disparition de
@@ -175,7 +176,8 @@ Le personnage existe : le lobby s'affiche directement, sans écran de création.
      `launching = true`, reçoit `gf_lobby:launching`, puis un `SetTimeout(700)`
      appelle `exports.gf_core:SetMode` pour chaque membre encore éligible, en
      sautant ceux déjà dans le mode. `launching = false` est remis sur toutes
-     les escouades retenues, `launchPending = false`, et l'état est diffusé.
+     les escouades retenues, `launchPending = false`, et la file est diffusée.
+     Un membre resté au lobby (lancement raté) reçoit l'état de son escouade.
      En cas d'échec partiel ou total, le chef concerné reçoit « Impossible de
      lancer la partie. » ou « Partie lancée pour X/Y joueurs. ». Le nombre de
      joueurs et d'escouades lancés est journalisé. `PlayersToStart = attackMin`
@@ -245,8 +247,14 @@ server-data/resources/[gunfight]/gf_lobby/
 ├── appearance.lua             # client : génération/applica. apparence déterministe
 ├── scene.lua                  # module pur : refaire ou non la scène (GFLobbyScene)
 ├── client.lua                 # caméra, focus, placement, protocole NUI
+├── file_client.lua            # petit message de file, sans refaire la scène
 ├── queue.lua                  # module pur de la file par escouade (LobbyQueue)
-├── server.lua                 # escouades, invitations, persistance, autorité
+├── diffusion.lua              # module pur : quand diffuser (LobbyDiffusion)
+├── etat.lua                   # joueurs, escouades, état complet
+├── fichier.lua                # file, votes, diffusion du petit message
+├── escouade.lua               # escouades et invitations
+├── lancement.lua              # seuil et lancement
+├── server.lua                 # événements NUI, persistance, autorité
 ├── data/
 │   ├── .gitkeep
 │   └── characters.json        # généré à l'exécution, jamais versionné
@@ -258,6 +266,7 @@ server-data/resources/[gunfight]/gf_lobby/
     ├── css/creator.css
     ├── css/customization.css
     ├── js/nui.js              # transport fetch vers les callbacks Lua
+    ├── js/file.js             # module pur : fusion du petit message de file
     ├── js/app.js              # état global, shell, profil, toasts, routage
     ├── js/places.js           # places d'un mode (« 100/100 joueurs », carte pleine)
     ├── js/modes.js            # barre de modes + bouton Jouer
@@ -268,8 +277,9 @@ server-data/resources/[gunfight]/gf_lobby/
     └── data/tattoos.json      # catalogue vanilla compact (généré par script)
 ```
 
-`queue.lua` et `scene.lua` sont des modules purs, testés hors jeu par
-`tests/lua/lobby_queue_test.lua` et `tests/lua/lobby_scene_test.lua`.
+`queue.lua`, `scene.lua` et `diffusion.lua` sont des modules purs, testés hors jeu par
+`tests/lua/lobby_queue_test.lua`, `tests/lua/lobby_scene_test.lua` et
+`tests/lua/lobby_diffusion_test.lua`.
 
 Ordre de démarrage : `gf_ui`, `gf_core`, `gf_lobby`, `gf_maps`, `gf_attack`,
 `gf_redzone`. `gf_lobby` dépend de `gf_core` (manifeste + `server.cfg`).
@@ -383,6 +393,20 @@ ni effacer `player.partyId` ; `joinLobby` réutilise l'escouade existante. Seuls
 vidée est retirée de la file. Tous les membres présents partagent le même lobby,
 donc `slot` est toujours présent.
 
+#### `queue`
+
+Petit message de file. La page l'ajoute à l'état qu'elle a déjà (`js/file.js`)
+et ne redessine que les compteurs, le bouton JOUER / QUITTER LA FILE et les
+votes. Le personnage, l'escouade et la scène ne bougent pas.
+
+```lua
+{
+  online = 128,                              -- joueurs connectés
+  modes = { attack = 30, redzone = false },  -- joueurs par mode ; false : mode arrêté
+  queue = { ... },                           -- même forme que state.queue ; false : pas de file
+}
+```
+
 #### `creatorCatalog`
 
 Envoyé à l'ouverture du créateur et après un changement de genre. La NUI ne
@@ -470,7 +494,8 @@ serveur.
 
 | Événement | Charge utile |
 |---|---|
-| `gf_lobby:state` | état complet (§5.2) |
+| `gf_lobby:state` | état complet (§5.2) : arrivée, demande, changement de SON escouade ou de SON personnage |
+| `gf_lobby:queue` | petit message de file (§5.2, §6.4) : tout le lobby, regroupé |
 | `gf_lobby:invite` | invitation (§5.2) |
 | `gf_lobby:inviteResult` | résultat d'invitation |
 | `gf_lobby:players` | liste des joueurs invitables |
@@ -481,8 +506,8 @@ serveur.
 ### 5.5 Hooks `gf_core` utilisés
 
 - serveur : `gf:modeJoined`, `gf:modeLeft`, `playerDropped`,
-  `exports.gf_core:SetMode`, `GetMode`, `GetPlayersInMode` (joueurs, puis
-  nombre de places), `CheckModePlaces`, `IsAdmin` ;
+  `exports.gf_core:SetMode`, `GetMode`, `CountPlayersInMode` (nombre de joueurs,
+  puis nombre de places), `CheckModePlaces`, `IsAdmin` ;
 - client : `gf_core:modeChanged`, `gf_core:spawned`,
   `LocalPlayer.state.gf_mode`.
 
@@ -585,6 +610,31 @@ joueur n'est pas au lobby.
   réapplique l'état complet 200 ms plus tard. Sans ce regel immédiat, le ped
   tombait pendant ces 200 ms, la scène n'ayant pas de sol (0,2 m mesuré, avec
   l'animation de chute).
+
+### 6.4 Qui reçoit quoi, et quand
+
+Avant, chaque changement renvoyait l'état complet à tout le lobby : un lancement
+de 30 joueurs avec 300 personnes au lobby fabriquait 8 805 états et bloquait le
+serveur plusieurs secondes. Depuis, il y a deux messages.
+
+- **État complet** (`gf_lobby:state`) : seulement au joueur concerné et à son
+  escouade (arrivée, départ d'un membre, choix du mode, personnage, photo).
+  `broadcastParty` attend le tick suivant : plusieurs changements dans la même
+  escouade font un seul envoi par membre. `sendState` part tout de suite.
+- **Petit message** (`gf_lobby:queue`) : à tout le lobby, au plus une fois par
+  `Config.QueueBroadcastMs` (500 ms). Le premier changement après un calme part
+  au tick suivant. Le contenu est lu au moment de l'envoi : le dernier état
+  arrive toujours.
+- Le calcul commun (file, votes, joueurs par mode, nombre en ligne) est fait une
+  fois, puis réutilisé. Seuls `joined` et `myVote` changent d'un joueur à
+  l'autre : il y a au plus deux messages différents, plus un par carte votée.
+- Rejoindre ou quitter la file et voter : le joueur (et son escouade pour la
+  file) reçoit le petit message tout de suite, sans attendre la diffusion.
+- Le client qui reçoit un petit message sans avoir d'état redemande l'état
+  complet (au plus 8 essais, toutes les 2 s).
+
+Règle pour la suite : une nouvelle donnée visible par tout le lobby va dans le
+petit message, jamais dans un état complet envoyé à tous.
 
 ## 7. Création et édition de personnage
 
@@ -870,6 +920,8 @@ Lobby.releaseScreen()       // rend le routage à l'état serveur
 ```
 
 - `state` est mis à jour **avant** la diffusion du message `state` aux modules.
+  Le message `queue` complète ce même `state`, puis prévient les modules inscrits
+  avec `Lobby.on('queue', ...)` (`modes.js`, `votes.js`).
 - `setScreen` pose un `screenOverride` : les états suivants ne changent plus
   l'écran tant que `releaseScreen` n'a pas rendu la main au routage automatique
   (`creator` si `me.character` est nul, `lobby` sinon).
@@ -905,6 +957,8 @@ sont ajoutés par `addEventListener`, pas par attribut HTML.
 - `gf_core:modeChanged` non-lobby → fermeture. `gf_lobby:close` → fermeture.
 - `gf_lobby:state` → présentation + mise à jour NUI. Si `character` est nil, la
   NUI affiche la création ; sinon le lobby.
+- `gf_lobby:queue` (`file_client.lua`) → complète l'état gardé et l'envoie à la
+  page. Jamais de ped, d'apparence ni de caméra.
 - `onResourceStop` → nettoyage complet.
 - `/lobbyui` → réouverture manuelle (secours).
 
@@ -913,7 +967,7 @@ sont ajoutés par `addEventListener`, pas par attribut HTML.
 Statique (CI) :
 
 - `luac -p` sur `config.lua`, `appearance_schema.lua`, `appearance.lua`,
-  `scene.lua`, `client.lua`, `queue.lua`, `server.lua` ;
+  `scene.lua`, `client.lua`, `file_client.lua`, `queue.lua`, `diffusion.lua`, `server.lua` ;
 - `tests/lua/lobby_scene_test.lua` : décisions de `scene.lua`, puis vrais scripts
   client dans un faux FiveM (état sans changement, place, escouade, nouveau ped,
   spawn de `gf_core`, retour de match, redémarrage, créateur, ped invisible,
@@ -923,6 +977,11 @@ Statique (CI) :
   `LobbyQueue.tally` est testé pour le décompte des votes (un vote par joueur,
   votes comptés seulement pour les joueurs de la file, égalité départagée au
   hasard, aucun vote → rotation actuelle) ;
+- `tests/lua/lobby_diffusion_test.lua` : nombre d'états et de petits messages au
+  lancement, en fin de match et lors d'une déconnexion massive, regroupement,
+  réponses immédiates, escouades ;
+- `tests/lua/lobby_file_client_test.lua` et `tests/js/lobby_file.test.js` : le
+  petit message met à jour le client et la page sans refaire la scène ;
 - `node --check` sur les scripts JS de la NUI ;
 - tests `tests/test_depot.py` : `gf_lobby` dans la liste des ressources, chaque
   fichier du manifeste existe, ressource citée dans `server.cfg` et `README`,

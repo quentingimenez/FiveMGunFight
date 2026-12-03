@@ -15,6 +15,7 @@ T.equal(type(M.unregisterOwner), 'function', 'GfModes.unregisterOwner existe')
 T.equal(type(M.canJoin), 'function', 'GfModes.canJoin existe')
 T.equal(type(M.allowDamage), 'function', 'GfModes.allowDamage existe')
 T.equal(type(M.all), 'function', 'GfModes.all existe')
+T.equal(type(M.countInMode), 'function', 'GfModes.countInMode existe')
 
 local function registre()
     local r = M.new()
@@ -171,6 +172,19 @@ do
     end), true, 'arguments transmis')
     T.equal(sender, 7, 'sender enregistré')
     T.equal(victim, 9, 'victim enregistré')
+end
+
+-- ------------------------------------------------------------- countInMode
+-- Nombre de joueurs par mode, sans copier de liste (gf_lobby, audit PS-01).
+do
+    local joueurs = { [1] = 'attack', [2] = 'attack', [7] = 'redzone', [9] = 'lobby' }
+    T.equal(M.countInMode(joueurs, 'attack'), 2, 'deux joueurs en attaque')
+    T.equal(M.countInMode(joueurs, 'redzone'), 1, 'un joueur en redzone')
+    T.equal(M.countInMode(joueurs, 'inconnu'), 0, 'mode inconnu : zéro')
+    T.equal(M.countInMode({}, 'attack'), 0, 'table vide : zéro')
+    T.equal(M.countInMode(nil, 'attack'), 0, 'table absente : zéro')
+    T.equal(M.countInMode(joueurs, nil), 0, 'mode absent : zéro')
+    T.equal(joueurs[1], 'attack', 'la table n est pas modifiée')
 end
 
 T.finish('Registre des modes')

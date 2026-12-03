@@ -816,6 +816,9 @@ RegisterNetEvent('gf_lobby:state', function(data)
     end
 end)
 
+-- Pour file_client.lua : état affiché, relance s'il manque, envoi à la page.
+GFLobbyClient = { etat = function() return inLobby and state or nil end, redemander = startStateRetry, envoyer = sendUi }
+
 -- ---------------------------------------------------------------- NUI → Lua
 -- Chaque callback répond via sa fonction cb, y compris en erreur.
 -- FiveM passes the NUI result callback as a function reference: a table with a

@@ -251,6 +251,7 @@
 
   ensureShell();
   Lobby.on('state', onState);
+  Lobby.on('queue', onState);
   Lobby.on('close', onClose);
   render();
 })();

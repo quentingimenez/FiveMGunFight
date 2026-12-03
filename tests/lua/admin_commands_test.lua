@@ -525,6 +525,22 @@ end)
 --  dans l'ordre, sous les identifiants secours_1, secours_2, secours_3.
 -- ---------------------------------------------------------------------------
 
+check('4d2. CountPlayersInMode compte sans liste (lobby, audit PS-01)', function()
+    local h = newHarness(true)
+    local compter = h.exportsByName.CountPlayersInMode
+    eq('function', type(compter), 'export présent')
+    eq(0, compter('attack'), 'personne au départ')
+    h.exportsByName.RegisterMode('attack', { label = 'Attaque', bucket = 1 })
+    h.exportsByName.RegisterMode('redzone', { label = 'Redzone', bucket = 2 })
+    h.exportsByName.SetMode(5, 'attack')
+    h.exportsByName.SetMode(6, 'attack')
+    h.exportsByName.SetMode(7, 'redzone')
+    eq(2, compter('attack'), 'deux joueurs en attaque')
+    eq(1, compter('redzone'), 'un joueur en redzone')
+    eq(0, compter('inconnu'), 'mode inconnu')
+    eq(#h.exportsByName.GetPlayersInMode('attack'), compter('attack'), 'même nombre que la liste')
+end)
+
 check('4e. GetMapChoices sans maps gf_maps renvoie les 3 zones de secours', function()
     local h = newHarness(false)
     local choices = h.exportsByName.GetMapChoices()

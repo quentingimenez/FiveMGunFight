@@ -13,8 +13,8 @@
     "gf_attack:RegisterSquads",
     "gf_attack:SetNextMap",
     "gf_core:CheckModePlaces",
+    "gf_core:CountPlayersInMode",
     "gf_core:GetMode",
-    "gf_core:GetPlayersInMode",
     "gf_core:SetMode",
     "gf_thumbs:Get"
   ],

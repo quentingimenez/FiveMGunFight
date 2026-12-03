@@ -361,6 +361,13 @@
       applyState(payload);
       return;
     }
+    /* Compteurs et votes seulement : ni écran, ni profil, ni escouade. */
+    if (message.type === 'queue') {
+      if (!window.GFFile.appliquer(state, payload)) return;
+      renderStatus();
+      dispatch('queue', state);
+      return;
+    }
     if (message.type === 'close') {
       closeLobby();
       return;

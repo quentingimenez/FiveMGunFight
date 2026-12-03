@@ -141,4 +141,15 @@ function GfModes.all(registry)
     return list
 end
 
+-- Nombre de joueurs dans un mode, sans liste : `playerModes` est [src] = mode.
+-- Le lobby le demande à chaque diffusion (gf_lobby, audit PS-01).
+function GfModes.countInMode(playerModes, mode)
+    local n = 0
+    if type(playerModes) ~= 'table' then return n end
+    for _, m in pairs(playerModes) do
+        if m == mode then n = n + 1 end
+    end
+    return n
+end
+
 _G.GfModes = GfModes

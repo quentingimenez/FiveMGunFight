@@ -63,13 +63,14 @@ function M.refusEntree(mode, src)
     return M.refusPlaces(mode, { src })
 end
 
--- Nombre de places du mode (second retour de GetPlayersInMode), nil sans plafond.
+-- Nombre de places du mode (second retour de CountPlayersInMode), nil sans plafond.
 function M.capacite(mode)
     local def = M.def(mode)
     return def and def.maxPlayers
 end
 
 exports('CheckModePlaces', M.refusPlaces)
+exports('CountPlayersInMode', function(mode) return GfModes.countInMode(occupation, mode), M.capacite(mode) end)
 
 function M.allowDamage(mode, sender, victim)
     return GfModes.allowDamage(registre, mode, sender, victim, function(def, source, cible)

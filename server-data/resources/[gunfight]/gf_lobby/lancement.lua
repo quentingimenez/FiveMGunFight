@@ -22,6 +22,7 @@ local joinQueue = Fichier.joinQueue
 local queueMin = Fichier.queueMin
 local queueMax = Fichier.queueMax
 local broadcastQueueState = Fichier.broadcastQueueState
+local changementFile = Fichier.changementFile
 
 -- True pendant le lancement d'un match issu de la file : le thread ne reprend
 -- pas de nouvelle sélection tant que le SetTimeout n'est pas terminé.
@@ -143,6 +144,7 @@ local function launchQueuedSquads(picked, mode)
                 -- L'escouade reste inscrite : elle est de nouveau comptée au
                 -- retour au lobby. On libère seulement son drapeau de lancement.
                 current.launching = false
+                broadcastParty(squad.partyId)
                 if launched < expected and GetPlayerName(current.leader) then
                     if launched == 0 then
                         notify(current.leader, 'Impossible de lancer la partie.', 'error')
@@ -271,7 +273,7 @@ local function launchParty(src, modeId)
         -- L'escouade part : elle quitte la file d'Attaque.
         if LobbyQueue.leave(Queue, partyId) then
             for _, member in ipairs(members) do Votes[member] = nil end
-            broadcastQueueState()
+            changementFile(members)
         end
 
         local launched = 0

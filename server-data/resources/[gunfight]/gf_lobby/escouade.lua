@@ -120,6 +120,7 @@ local function leaveLobby(src)
     -- L'escouade est conservée pendant le match : seul inLobby change, la
     -- partyId reste pour retrouver l'escouade au retour dans le lobby.
     player.inLobby = false
+    broadcastParty(player.partyId)
     broadcastQueueState()
     TriggerClientEvent('gf_lobby:close', src)
 end

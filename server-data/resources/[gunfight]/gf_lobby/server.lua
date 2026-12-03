@@ -37,6 +37,7 @@ local clearExpiredInvite = Escouade.clearExpiredInvite
 local cancelQueue = Fichier.cancelQueue
 local mapChoices = Fichier.mapChoices
 local broadcastQueueState = Fichier.broadcastQueueState
+local changementFile = Fichier.changementFile
 local launchParty = Lancement.launchParty
 
 -- ---------------------------------------------------------------------------
@@ -78,8 +79,9 @@ RegisterNetEvent('gf_lobby:createCharacter', function(payload)
 
     TriggerClientEvent('gf_lobby:createResult', src, { ok = true })
     notify(src, 'Personnage créé. Bienvenue dans le lobby.', 'success')
-    sendState(src)
+    -- L'escouade d'abord : l'état immédiat du joueur annule alors son envoi groupé.
     if player.partyId then broadcastParty(player.partyId) end
+    sendState(src)
     broadcastQueueState()
 end)
 
@@ -138,8 +140,8 @@ RegisterNetEvent('gf_lobby:updateAppearance', function(payload)
 
     TriggerClientEvent('gf_lobby:appearanceResult', src, { ok = true })
     notify(src, 'Apparence enregistrée.', 'success')
-    sendState(src)
     if player.partyId then broadcastParty(player.partyId) end
+    sendState(src)
 end)
 
 RegisterNetEvent('gf_lobby:requestState', function()
@@ -360,7 +362,7 @@ RegisterNetEvent('gf_lobby:voteMap', function(payload)
         end
         Votes[src] = id
     end
-    broadcastQueueState()
+    changementFile({ src })
 end)
 -- ---------------------------------------------------------------------------
 --  Cycle de vie
@@ -440,7 +442,11 @@ RegisterCommand('resetchar', function(src, args)
         Store[player.identifier] = nil
         player.character = nil
         saveCharacters()
-        if player.inLobby then sendState(target) end
+        if player.inLobby then
+            if player.partyId then broadcastParty(player.partyId) end
+            sendState(target)
+            broadcastQueueState()
+        end
         notify(target, 'Ton personnage a été réinitialisé.', 'info')
     else
         local identifier = findIdentifier(target)

@@ -244,7 +244,7 @@ local function newServer()
     local states = {}          -- [src] = dernier gf_lobby:state
     local notices = {}         -- [src] = liste de messages
     local launching = {}       -- liste de { target, data }
-    local timers = {}          -- liste de fonctions SetTimeout
+    local timers = {}          -- liste de { ms, fn } SetTimeout
     local threads = {}         -- liste de coroutines CreateThread
     local setModeCalls = {}    -- liste de { src, mode }
     -- Journal commun : SetMode et RegisterSquads y sont consignés dans l'ordre
@@ -299,6 +299,7 @@ local function newServer()
         table.sort(list)
         return list
     end
+    env.GetNumPlayerIndices = function() return #env.GetPlayers() end
     env.GetPlayerName = function(src)
         if online[tonumber(src)] then return ('Joueur%d'):format(tonumber(src)) end
         return nil
@@ -325,8 +326,8 @@ local function newServer()
         threads[#threads + 1] = coroutine.create(fn)
     end
     env.Wait = function() return coroutine.yield() end
-    env.SetTimeout = function(_ms, fn)
-        timers[#timers + 1] = fn
+    env.SetTimeout = function(ms, fn)
+        timers[#timers + 1] = { ms = ms, fn = fn }
     end
 
     env.exports = setmetatable({
@@ -339,7 +340,7 @@ local function newServer()
                 journal[#journal + 1] = { kind = 'SetMode', call = call }
                 return true
             end,
-            GetPlayersInMode = function() return {} end,
+            CountPlayersInMode = function() return 0 end,
         },
         gf_attack = {
             CanJoin = function() return canJoin end,
@@ -362,9 +363,20 @@ local function newServer()
         end,
     })
 
+    -- Comme msgpack : un message déjà parti ne change plus.
+    local function copy(value)
+        if type(value) ~= 'table' then return value end
+        local out = {}
+        for k, v in pairs(value) do out[k] = copy(v) end
+        return out
+    end
+
     env.TriggerClientEvent = function(name, target, data)
         if name == 'gf_lobby:state' then
-            states[target] = data
+            states[target] = copy(data)
+        elseif name == 'gf_lobby:queue' then
+            -- Le client complète son état (file_client.lua).
+            if states[target] then states[target].queue = copy(data).queue or nil end
         elseif name == 'gf_lobby:notice' then
             notices[target] = notices[target] or {}
             notices[target][#notices[target] + 1] = data and data.message or ''
@@ -378,6 +390,7 @@ local function newServer()
     for _, file in ipairs({
         'config.lua',
         'queue.lua',
+        'diffusion.lua',
         'etat.lua',
         'fichier.lua',
         'escouade.lua',
@@ -402,7 +415,21 @@ local function newServer()
     local function flushTimers()
         local pending = timers
         timers = {}
-        for _, fn in ipairs(pending) do fn() end
+        for _, timer in ipairs(pending) do timer.fn() end
+    end
+
+    -- Laisse passer l'intervalle de diffusion : les envois regroupés partent,
+    -- les minuteries plus longues (lancement, invitations) restent en attente.
+    local function laisserDiffuser()
+        local i = 1
+        while timers[i] do
+            if timers[i].ms <= env.Config.QueueBroadcastMs then
+                table.remove(timers, i).fn()
+                i = 1
+            else
+                i = i + 1
+            end
+        end
     end
 
     local function callNet(name, src, payload)
@@ -429,6 +456,7 @@ local function newServer()
     end
 
     local function stateOf(src)
+        laisserDiffuser()
         return assert(states[src], 'aucun state pour ' .. tostring(src))
     end
 
@@ -986,6 +1014,36 @@ check('t. tally : sans fonction aléatoire, premier candidat gagne', function()
     equal('a', winner, 'gagnant par défaut en égalité')
     equal(1, counts.a, 'voix pour a')
     equal(1, counts.b, 'voix pour b')
+end)
+
+check('t2. summary : joueurs et escouades prêts, voix de tous les inscrits éligibles', function()
+    local q = Q.new()
+    Q.join(q, 1)
+    Q.join(q, 2)
+    Q.join(q, 3)
+    Q.join(q, 5)
+    Q.join(q, 99) -- escouade disparue : ignorée
+    local parties = {
+        [1] = { id = 1, members = { 1, 2 } },
+        [2] = { id = 2, members = { 3 } },
+        [3] = { id = 3, members = { 4, 5 } },
+        [4] = { id = 4, members = { 6 } },
+        [5] = { id = 5, members = { 7 }, launching = true },
+    }
+    -- 5 est absent : l'escouade 3 n'est pas prête mais 4 vote quand même.
+    local eligible = function(src) return src ~= 5 end
+    local votes = { [1] = 'a', [3] = 'b', [4] = 'a', [5] = 'b', [6] = 'a', [2] = 'z' }
+    local size, nombre, counts = Q.summary(q, parties, eligible, votes, choicesVote)
+    equal(3, size, 'joueurs prêts')
+    equal(2, nombre, 'escouades prêtes')
+    equal(2, counts.a, 'voix pour a : 1 et 4')
+    equal(1, counts.b, 'voix pour b : 3 seulement')
+    equal(nil, counts.z, 'carte inconnue non comptée')
+    equal('b', votes[5], 'votes inchangés')
+    local vide, aucune, rien = Q.summary(Q.new(), {}, eligible, {}, choicesVote)
+    equal(0, vide, 'file vide')
+    equal(0, aucune, 'aucune escouade')
+    equal(nil, next(rien), 'aucune voix')
 end)
 
 check('u. vote : un joueur non inscrit reçoit une erreur', function()
