@@ -56,6 +56,13 @@ Config.VehicleRateLimit = { max = 5, window = 10000 }
 Config.VehicleGoneRateLimit = { max = 5, window = 10000 }
 Config.ReadyRateLimit = { max = 1, window = 5000 }
 
+-- Apparition confirmée : le serveur a vu le personnage à cette distance au plus
+-- (mètres) du point ordonné. Il n'a alors plus droit au rejeu d'une apparition
+-- ratée (gf_core:ready). Valeur choisie, non mesurée : assez large pour une
+-- voiture partie depuis 3 s, bien plus petite que l'écart avec la scène du lobby
+-- (à 1000 m d'altitude).
+Config.SpawnConfirmDistance = 100.0
+
 -- Journalisation des refus : au plus un message par joueur et par fenêtre,
 -- pour qu'un client qui insiste ne remplisse pas la console.
 Config.RefusLogRateLimit = { max = 1, window = 60000 }

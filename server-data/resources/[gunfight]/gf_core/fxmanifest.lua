@@ -27,6 +27,9 @@ server_script 'server_net_guard.lua'
 -- et reçoit les enregistrements. Les deux précèdent server.lua.
 server_script 'modes.lua'
 server_script 'server_modes.lua'
+-- Rejeu d'une apparition ratée : règle pure, puis sa coque serveur.
+server_script 'apparition.lua'
+server_script 'server_apparition.lua'
 server_script 'server.lua'
 client_scripts { 'crash_marker.lua', 'ecrasement.lua', 'vehicule_mode.lua', 'chute.lua', 'client.lua' }
 
