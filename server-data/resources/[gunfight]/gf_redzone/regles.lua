@@ -33,6 +33,14 @@ GFRedzoneRegles.LATENCE = 0.30
 GFRedzoneRegles.MARGE_TIREUR_SERVEUR = 1.0
 GFRedzoneRegles.MARGE_TIREUR_CLIENT = 0.0
 
+--- Borne (m/s) de la vitesse radiale échantillonnée côté serveur. Elle ne sert
+--- qu'à filtrer les sauts de position (apparition, téléportation) : au-delà,
+--- la position vue est de toute façon en retard de vitesse x LATENCE, marge
+--- que franchissement() calcule exactement. Elle doit donc dépasser la vitesse
+--- d'un véhicule qui sort de la zone, sinon un passager roulant hors zone à
+--- 30 m/s restait touchable plusieurs mètres au-delà de la ligne.
+GFRedzoneRegles.VITESSE_MAX = 40.0
+
 --- Distance au bord (m) qu'une victime doit avoir au plus pour être touchable.
 --- Négative : il faut être DEDANS. vitesseRadiale : m/s, positive quand la
 --- victime s'éloigne du centre. Immobile, il faut être à SEUIL à l'intérieur ;
