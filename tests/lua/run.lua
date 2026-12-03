@@ -432,5 +432,45 @@ verifier('arme : le serveur gagne, celle du client doit être connue', function(
     egal(nil, Validation.armeDuKill(nil, nil, connues), 'aucune arme')
 end)
 
+-- ------------------------------------------------ dernier contrôle du tueur
+local function tueurValide(surcharges)
+    local c = { tueur = 7, victime = 8, modes = { [7] = 'redzone', [8] = 'redzone' }, distance = 10, pedAbsent = {} }
+    for cle, valeur in pairs(surcharges or {}) do c[cle] = valeur end
+    local tueur, tropLoin = Validation.tueurValide(c.tueur, c.victime, 'redzone', c.modes, {
+        nom = function(src) return src ~= c.sansNom and 'J' .. src or nil end,
+        ped = function(src) return c.pedAbsent[src] and 0 or 100 + src end,
+        coords = function(ped)
+            if ped == 0 then error('Tried to access invalid entity: 0') end
+            return { x = ped == 108 and c.distance or 0, y = 0, z = 0 }
+        end,
+        portee = 600,
+    })
+    return tostring(tueur) .. '/' .. tostring(tropLoin)
+end
+
+verifier('tueurValide : connecté, même mode, à portée', function()
+    egal('7/false', tueurValide(), 'tueur correct')
+    egal('7/false', tueurValide({ distance = 600 }), 'à la limite')
+    egal('nil/true', tueurValide({ distance = 600.5 }), 'trop loin')
+    egal('nil/false', tueurValide({ tueur = false }), 'aucun tueur')
+    egal('nil/false', tueurValide({ tueur = 8 }), 'soi-même')
+    egal('nil/false', tueurValide({ modes = { [7] = 'attack', [8] = 'redzone' } }), 'autre mode')
+    egal('nil/false', tueurValide({ modes = { [8] = 'redzone' } }), 'tueur sans mode')
+    egal('nil/false', tueurValide({ sansNom = 7 }), 'tueur déconnecté')
+    egal('7/false', tueurValide({ pedAbsent = { [7] = true }, distance = 9999 }), 'tueur sans personnage')
+    egal('7/false', tueurValide({ pedAbsent = { [8] = true }, distance = 9999 }), 'victime sans personnage')
+end)
+
+verifier('compterSerie : kills enchaînés dans la fenêtre', function()
+    local series = {}
+    egal(1, Validation.compterSerie(series, 7, 1000, 8000), 'premier kill')
+    egal(2, Validation.compterSerie(series, 7, 9000, 8000), 'à la limite de la fenêtre')
+    egal(3, Validation.compterSerie(series, 7, 10000, 8000), 'la fenêtre repart du dernier kill')
+    egal(1, Validation.compterSerie(series, 8, 10000, 8000), 'un autre joueur a sa propre série')
+    egal(1, Validation.compterSerie(series, 7, 18001, 8000), 'fenêtre dépassée')
+    series[7] = nil
+    egal(1, Validation.compterSerie(series, 7, 18002, 8000), 'série effacée (mort)')
+end)
+
 print(('\n%d test(s) réussi(s), %d échec(s)'):format(reussis, echecs))
 if echecs > 0 then os.exit(1) end

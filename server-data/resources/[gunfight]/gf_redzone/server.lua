@@ -394,7 +394,7 @@ AddEventHandler('gf:modeLeft', function(src, mode)
     if next(S.players) == nil then goIdle() end
 end)
 
-AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode)
+AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode, depart)
     if mode ~= 'redzone' then return end
     local v = S.players[victim]
     if not v then return end
@@ -423,6 +423,8 @@ AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode)
     end
     TriggerEvent('gf:modeKill', { mode = 'redzone', victim = victim, killer = credited and killer or false })
     S.dirty = true
+    -- Départ voulu : le joueur quitte la redzone, aucune réapparition programmée (SEC-21).
+    if depart then return end
 
     SetTimeout(Config.RespawnDelay * 1000, function()
         if not S.players[victim] then return end

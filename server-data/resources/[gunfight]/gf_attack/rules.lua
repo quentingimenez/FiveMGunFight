@@ -558,7 +558,7 @@ function AttackRules.depart(etat, src, maintenantMs)
     return liste
 end
 
-function AttackRules.mort(etat, victime, tueur, maintenantMs)
+function AttackRules.mort(etat, victime, tueur, maintenantMs, depart) -- depart : départ voulu (SEC-21), sans élimination ni réapparition
     if not etat.equipes[victime] then return {} end
 
     local liste = {}
@@ -580,11 +580,11 @@ function AttackRules.mort(etat, victime, tueur, maintenantMs)
     if etat.phase == 'live' and etat.vivants[victime] then
         etat.vivants[victime] = false
         ajouter(liste, { type = 'vivant', src = victime, vivant = false })
-        ajouter(liste, { type = 'annonce', modele = 'elimine', src = victime, dureeMs = 3000 })
-        ajouter(liste, { type = 'spectateurDiffere', src = victime, delaiMs = 3000 })
+        if not depart then ajouter(liste, { type = 'annonce', modele = 'elimine', src = victime, dureeMs = 3000 }) end
+        if not depart then ajouter(liste, { type = 'spectateurDiffere', src = victime, delaiMs = 3000 }) end
         verifierVictoire(etat, liste, maintenantMs)
     else
-        ajouter(liste, { type = 'placementDiffere', src = victime, delaiMs = 2000 })
+        if not depart then ajouter(liste, { type = 'placementDiffere', src = victime, delaiMs = 2000 }) end
     end
     return liste
 end

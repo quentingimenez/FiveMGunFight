@@ -142,6 +142,28 @@ function Validation.tueurCreditable(entree, maintenant, fenetre_ms, meme_mode, v
     return tireur, entree.weapon
 end
 
+--- Dernier contrôle du tueur (sécurité en profondeur) : connecté, dans le mode de la
+--- victime et à portée. Sans personnage d'un des deux, la distance n'est pas jugée.
+--- `deps` = { nom, ped, coords (natives), portee (mètres) }.
+--- Retourne (tueur ou nil, vrai si refusé pour la distance).
+function Validation.tueurValide(tueur, victime, mode, modes, deps)
+    if not tueur or tueur == victime or modes[tueur] ~= mode or not deps.nom(tueur) then return nil, false end
+    local distance = Validation.distanceJoueurs(tueur, victime, deps.ped, deps.coords)
+    if distance and distance > deps.portee then return nil, true end
+    return tueur, false
+end
+
+--- Kills enchaînés sans mourir : rend le rang de ce kill. `series[src]` = { count, last }.
+function Validation.compterSerie(series, tueur, maintenant, fenetre_ms)
+    local serie = series[tueur]
+    if not serie or maintenant - serie.last > fenetre_ms then
+        serie = { count = 0 }
+        series[tueur] = serie
+    end
+    serie.count, serie.last = serie.count + 1, maintenant
+    return serie.count
+end
+
 -- Une « vie » suit un joueur entre deux apparitions :
 --   depuis     : heure de l'apparition
 --   spectateur : vrai = jamais surveillé

@@ -203,12 +203,11 @@ scenario('une suite en erreur', function()
     local monde = redzone(3)
     monde:toucher(1, 2, CARABINE)
     monde:toucher(1, 3, CARABINE)
-    local pos = monde.joueurs[2].pos
-    monde.joueurs[2].pos = nil -- la distance du tueur ne peut pas se calculer
+    monde.joueurs[2].positionEnErreur = true -- la distance du tueur ne peut pas se calculer
     monde.joueurs[2].sante, monde.joueurs[3].sante = 0, 0
     monde:avancer(2000)
     T.equal(mort(monde)[1], 3, 'une erreur pendant une mort n\'empêche pas la suivante')
-    monde.joueurs[2].pos = pos
+    monde.joueurs[2].positionEnErreur = false
     monde.joueurs[1].sante = 0
     monde:avancer(2000)
     T.equal(mort(monde, 2)[1], 1, 'la boucle survit à une erreur pendant une mort')

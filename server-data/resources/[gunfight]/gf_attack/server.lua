@@ -603,9 +603,9 @@ AddEventHandler('gf:modeLeft', function(src, mode)
     executer(AttackRules.depart(etat, src, GetGameTimer()))
 end)
 
-AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode)
+AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode, depart)
     if mode ~= 'attack' or not etat.equipes[victim] then return end
-    executer(AttackRules.mort(etat, victim, killer, GetGameTimer()))
+    executer(AttackRules.mort(etat, victim, killer, GetGameTimer(), depart))
 end)
 
 -- Si gf_core redémarre, ses joueurs repartent au lobby : on repart de zéro
@@ -675,7 +675,7 @@ end
 local function entrerAdmin(src)
     if src and src > 0 and not etat.equipes[src]
         and AttackRules.nombreJoueurs(etat) < Config.MaxPlayers then
-        core:SetMode(src, 'attack')
+        core:SetMode(src, 'attack', 'volontaire')
     end
 end
 

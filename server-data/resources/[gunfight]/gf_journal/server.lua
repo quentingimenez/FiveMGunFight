@@ -351,12 +351,13 @@ AddEventHandler('gf:modeLeft', function(src, mode)
     ajouter('depart', mode, { joueur = joueur(src) or false, equipe = equipeDe(src) }, nil)
 end)
 
-AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode)
+AddEventHandler('gf:playerKilled', function(victim, killer, weapon, mode, depart)
     if type(mode) ~= 'string' or mode == '' then return end
     ajouter('mort', mode, {
         victime = joueur(victim) or false,
         tueur = killer and joueur(killer) or false,
         arme = weapon,
+        depart = depart or nil, -- départ voulu compté comme une mort (SEC-21)
     }, nil)
 end)
 
