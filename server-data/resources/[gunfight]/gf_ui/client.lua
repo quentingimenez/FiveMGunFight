@@ -15,6 +15,8 @@
 --  page, dans le même ordre (capture de la killcam vidéo).
 --  Export GetHudState : derniers états hud, vitals, items, weapons et scoreboard,
 --  et photos d'armes connues (nom -> url).
+--  Exports GetPrefs / SetPref et événement local gf_ui:prefsChanged(prefs) :
+--  préférences d'affichage du joueur (prefs.lua), réglées dans le lobby.
 -- =============================================================================
 
 -- ------------------------------------------------------------------ Calques NUI
@@ -47,6 +49,44 @@ AddEventHandler('onClientResourceStop', function(resource)
     if layers:pop(resource) then
         TriggerEvent('gf_ui:layersChanged', layers:count(), layers:top())
     end
+end)
+
+-- ------------------------------------------------------- Préférences d'affichage
+-- Ce que le joueur choisit de voir en combat (prefs.lua), réglé dans les
+-- Paramètres du lobby. Gardé sur le poste (KVP), pas sur le serveur : un
+-- réglage d'affichage ne regarde que cet écran.
+--   export GetPrefs()           -> copie des préférences ;
+--   export SetPref(cle, valeur) -> préférences à jour, ou nil si refusé ;
+--   événement local gf_ui:prefsChanged(prefs) à chaque changement accepté.
+local KVP_PREFS = 'gf_ui:prefs'
+
+local function lirePrefs()
+    local texte = GetResourceKvpString(KVP_PREFS)
+    if type(texte) ~= 'string' or texte == '' then return GFPrefs.normaliser(nil) end
+    local ok, valeur = pcall(json.decode, texte)
+    return GFPrefs.normaliser(ok and valeur or nil)
+end
+
+local prefs = lirePrefs()
+
+exports('GetPrefs', function()
+    return GFPrefs.normaliser(prefs)
+end)
+
+exports('SetPref', function(cle, valeur)
+    local nouvelles = GFPrefs.definir(prefs, cle, valeur)
+    if not nouvelles then return nil end
+    prefs = nouvelles
+    SetResourceKvp(KVP_PREFS, json.encode(prefs))
+    SendNUIMessage({ type = 'prefs', data = GFPrefs.normaliser(prefs) })
+    TriggerEvent('gf_ui:prefsChanged', GFPrefs.normaliser(prefs))
+    return GFPrefs.normaliser(prefs)
+end)
+
+-- La page demande les préférences à son chargement : un message envoyé avant
+-- qu'elle n'écoute serait perdu.
+RegisterNUICallback('prefs', function(_, cb)
+    cb(GFPrefs.normaliser(prefs))
 end)
 
 -- ---------------------------------------------------------------- État du HUD

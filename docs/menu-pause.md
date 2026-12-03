@@ -53,6 +53,11 @@ de GTA (composant HUD 14). Rien n'est dessiné dans un véhicule, mort, menu
 natif ouvert ou à la lunette d'un sniper. Réglages et profils restent sur le
 poste du joueur (KVP de `gf_menu`) : rien en base, rien côté serveur.
 
+Le même onglet s'ouvre depuis le lobby : **Paramètres > VISEUR** déclenche
+l'événement local `gf_menu:openCrosshair`. Le menu se pose alors en calque
+`gf_ui` au-dessus du lobby, sur CROSSHAIR. Sa fermeture dépile le calque, et le
+lobby reprend le focus (voir [`lobby.md`](lobby.md)).
+
 ## Accessoires d'armes
 
 Dans le Casier, le bouton **ACCESSOIRES** apparaît pour les armes possédées
@@ -83,7 +88,8 @@ fournit pas de laser, de lampe ou d'autre composant ne l'affiche pas.
 | **Souris** | sélection et clic sur les éléments du rail et des panneaux |
 
 Le menu ne peut pas s'ouvrir pendant que l'interface du lobby est affichée :
-`gf_lobby` garde la priorité et son focus. Un changement de mode ou un spawn
+`gf_lobby` garde la priorité et son focus. Seule exception : l'onglet CROSSHAIR,
+ouvert depuis Paramètres > VISEUR (section Crosshair). Un changement de mode ou un spawn
 (`gf_core:modeChanged`, `gf_core:spawned`) referme le menu et rend la main au
 jeu. Un délai de 400 ms (`Config.ReopenDelayMs`) empêche la réouverture
 immédiate après une fermeture.
@@ -94,7 +100,7 @@ Le client envoie trois types de messages à la page via `SendNUIMessage` :
 
 | Type | Charge utile | Rôle |
 |---|---|---|
-| `open` | `{}` | la page devient visible et active |
+| `open` | `{ mode, casier, onglet }` | la page devient visible et active. `mode` : mode courant ; `casier` : le Casier est accessible ; `onglet` (facultatif) : clé de l'item du rail à ouvrir, `crosshair` depuis le lobby. Sans `onglet`, la page reste sur son accueil. |
 | `close` | néant | la page se masque et rend le focus |
 | `state` | état construit côté serveur | profile, statistiques, règlement, fonctionnalités |
 
@@ -142,7 +148,11 @@ viennent de `config.lua` côté serveur. Voir
 - `gf_core` : mode courant, changements de mode, apparition, priorité du lobby ;
 - `gf_stats` : export `GetPlayerStats(src, callback)` pour les statistiques
   persistantes (kills, morts, parties, victoires, date d'adhésion) ;
-- `gf_ui` n'est pas modifiée : le menu pause est une ressource séparée.
+- `gf_ui` : pile des calques NUI. `PushLayer` est appelé à l'ouverture depuis le
+  lobby et depuis le catalogue admin (`gf_inventory:openAdmin`), `PopLayer` à
+  chaque fermeture. L'ouverture par Échap n'empile pas de calque : son
+  `PopLayer` ne change alors rien. Le menu ne lit pas les préférences
+  d'affichage (`GetPrefs`).
 
 L'ordre de démarrage est décrit dans [l'architecture](architecture.md) :
 `gf_menu` démarre après `gf_stats`.
@@ -165,7 +175,8 @@ L'ordre de démarrage est décrit dans [l'architecture](architecture.md) :
    statiques, lanceurs Lua et Node) puis
    `node --test tests/js/*.test.js`. Les suites Lua se lancent avec
    `lua5.4 tests/lua/menu_state_test.lua` et
-   `lua5.4 tests/lua/menu_nui_callbacks.lua` quand l'interpréteur est présent.
+   `lua5.4 tests/lua/menu_nui_callbacks.lua` et `lua5.4 tests/lua/menu_viseur_test.lua`
+   quand l'interpréteur est présent.
 2. Rendu : ouvrir `gf_menu/html/index.html` dans un navigateur avec un état
    factice pour vérifier le rail, la carte de profil et les panneaux ; la page
    ne dépend d'aucun service externe.
@@ -173,6 +184,8 @@ L'ordre de démarrage est décrit dans [l'architecture](architecture.md) :
 4. En jeu : appuyer sur Échap, vérifier que le menu natif ne s'ouvre pas,
    naviguer au clavier et à la souris, ouvrir le règlement, puis
    refermer avec Échap. Vérifier aussi que le menu ne s'ouvre pas dans le
-   lobby et qu'il se referme sur un changement de mode. Le démarrage du
+   lobby et qu'il se referme sur un changement de mode. Depuis le lobby,
+   Paramètres > VISEUR ouvre l'onglet CROSSHAIR ; la fermeture rend la main au
+   lobby. Le démarrage du
    serveur et la procédure de test local sont décrits dans
    [`debug-test.md`](debug-test.md).

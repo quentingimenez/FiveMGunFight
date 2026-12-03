@@ -1,0 +1,238 @@
+/* Paramètres du lobby (js/parametres.js) : la fenêtre PARAMÈTRES de hub.js.
+   Ce fichier ne style que les classes set-* du panneau : ligne de réglage,
+   curseur de volume, interrupteur, touche, commandes de ligne. La fenêtre, les
+   onglets et les boutons (.btn, .hub-*) viennent de base.css, hub.css et
+   finitions.css. Charte et catalogue : docs/front-end/composants.md (sections
+   « Ligne de réglage », « Interrupteur », « Curseur » et « Touche de liste »).
+   Le niveau du curseur (--niveau, posé par le JS sur .set-piste) est un élément
+   à part : la charte interdit le dégradé sur un contrôle (voir « Curseur »). */
+
+/* ------------------------------------------------------------ ligne de réglage */
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gf-gutter);
+  min-height: 56px;
+  padding: var(--gf-gap-row) 0;
+}
+
+.set-row + .set-row {
+  border-top: 1px solid var(--gf-line);
+}
+
+.set-texte {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.set-label {
+  color: var(--gf-text);
+  font-family: var(--gf-font-display);
+  font-size: var(--gf-display-s);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 26px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.set-aide {
+  max-width: 70ch;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-text);
+  font-size: var(--gf-text-s);
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+/* Sous 1600 px, la gouttière passe à 16 (charte, « Densité aux petites résolutions »). */
+@media (max-width: 1599px) {
+  .set-row {
+    gap: 16px;
+  }
+}
+
+/* ------------------------------------------------------------ curseur de volume */
+.set-volume {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--gf-gap);
+}
+
+/* Piste : trois couches empilées, sans dégradé. Le fond de piste (::before),
+   le niveau rempli (.set-niveau, large de --niveau), puis le curseur dont la
+   piste native est transparente : seul son pouce se voit, au-dessus du niveau. */
+.set-piste {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 240px;
+  height: 16px;
+}
+
+.set-piste::before,
+.set-niveau {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: 4px;
+  pointer-events: none;
+}
+
+.set-piste::before {
+  content: "";
+  width: 100%;
+  background: var(--gf-line-strong);
+}
+
+.set-niveau {
+  width: var(--niveau, 0%);
+  background: var(--gf-accent);
+}
+
+.set-range {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.set-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+}
+
+.set-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 0;
+  background: var(--gf-text-2);
+  transition: background var(--gf-fast) var(--gf-ease);
+}
+
+.set-range:hover::-webkit-slider-thumb {
+  background: var(--gf-text);
+}
+
+.set-range:focus-visible {
+  outline: 2px solid var(--gf-accent);
+  outline-offset: 3px;
+}
+
+.set-value {
+  flex: 0 0 auto;
+  width: 6ch;
+  color: var(--gf-text);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-text-m);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ interrupteur */
+.set-switch {
+  flex: 0 0 auto;
+  width: 128px;
+  height: var(--gf-control-s);
+  padding: 0 16px;
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gf-text-2);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-label);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--gf-fast) var(--gf-ease), border-color var(--gf-fast) var(--gf-ease), color var(--gf-fast) var(--gf-ease);
+}
+
+.set-switch[aria-checked="true"] {
+  border-color: var(--gf-accent);
+  background: var(--gf-accent-weak);
+  color: var(--gf-accent);
+}
+
+.set-switch:hover:not(:disabled) {
+  background: var(--gf-surface-3);
+  color: var(--gf-text);
+}
+
+.set-switch[aria-checked="true"]:hover:not(:disabled) {
+  border-color: var(--gf-accent-hover);
+  background: var(--gf-accent-weak);
+  color: var(--gf-accent-hover);
+}
+
+.set-switch:active:not(:disabled) {
+  opacity: 0.85;
+}
+
+.set-switch:focus-visible {
+  outline: 2px solid var(--gf-accent);
+  outline-offset: 3px;
+}
+
+.set-switch:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------ touche de liste */
+.set-key {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--gf-line-strong);
+  border-radius: 0;
+  color: var(--gf-text);
+  font-family: var(--gf-font-label);
+  font-size: var(--gf-micro);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ commandes de ligne */
+/* .btn.small (hub.css) fixe 34 de haut ; la commande de ligne revient aux 36 de la charte. */
+.btn.set-mute {
+  flex: 0 0 auto;
+  min-width: 128px;
+  min-height: var(--gf-control-s);
+  white-space: nowrap;
+}
+
+.btn.set-viseur {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

@@ -50,6 +50,8 @@ Le lobby n'est pas un monde ouvert :
 - marque `GUNFIGHT` + mention `LOBBY` ;
 - navigation : `LOBBY` actif, `ARMES` et `PERSONNAGE` verrouillés avec libellé
   `BIENTÔT` (emplacements réservés) ;
+- à droite, après le solde : icônes **Amis** et **Paramètres**, qui ouvrent une
+  fenêtre au-dessus du lobby (`hub.js`) ;
 - état serveur : nombre de joueurs en ligne et pastille de connexion ;
 - badge `BUILD <sha>` : sha court du commit de l'image qui tourne (convar
   `gf_build_sha`, voir [`architecture.md`](architecture.md#version-du-build-affichée-par-le-lobby)),
@@ -101,6 +103,44 @@ statistiques : uniquement des données réelles.
 - **Toasts** : haut-droite, types info/succès/erreur, empilables, auto-effacés ;
 - **Transition** : voile sombre + libellé du mode pendant le lancement ;
 - **Création de personnage** : voir §7.
+
+### Paramètres
+
+L'icône **Paramètres** ouvre une fenêtre au-dessus du lobby (`hub.js`). Elle
+compte quatre rubriques. Le panneau n'envoie rien au serveur, et les réglages
+restent sur le poste du joueur. Seule la killcam coupée est connue du serveur,
+par `gf_killcam:preference` (voir l'[ADR 0020](adr/0020-preferences-affichage-sur-le-poste.md)).
+
+- **SON** : volume de la musique du lobby, et bouton COUPER / REMETTRE. C'est le
+  même réglage que la barre de volume de la marque du logo (`window.LobbyMusique`,
+  défini dans `musique.js`), gardé dans le stockage local de la page. Le
+  pourcentage affiché est la position du curseur, sur la même course
+  progressive que la barre du logo, et non le volume audio. Le muet ne
+  survit pas à un rechargement. Sans fichier musical (`html/audio/lobby.mp3`, hors
+  Git), la rubrique affiche « Aucune musique n’est installée sur ce serveur » et
+  n'a pas de curseur.
+- **AFFICHAGE** : trois interrupteurs, le marqueur de touche, le fil des
+  éliminations et la killcam. Ce sont les préférences `hitmarker`, `killfeed` et
+  `killcam` de `gf_ui`, gardées sur le poste (voir
+  [l'ADR 0020](adr/0020-preferences-affichage-sur-le-poste.md)). Couper le
+  marqueur masque le marqueur de touche et les dégâts affichés au centre de
+  l'écran ; couper le fil masque les éliminations. Le son de touche et la médaille
+  restent. Couper la killcam retire la vidéo de ses propres morts (voir
+  [`killcam.md`](killcam.md)).
+- **COMMANDES** : liste en lecture seule des touches du serveur, Arme 1, Arme 2,
+  Classement, Bandage, Kevlar et Menu pause. Bandage et Kevlar ne servent qu'en
+  Attaque de zone. Chaque ligne affiche la touche réellement réglée : `hub.lua`
+  la lit dans le jeu avec `GetControlInstructionalButton`, et `touches.lua` la
+  nomme. Une touche que le module ne sait pas nommer s'affiche « PERSONNALISÉE » ;
+  sans réponse du jeu, la touche par défaut. Pour changer une touche : Échap >
+  Paramètres > Raccourcis clavier > FiveM.
+- **VISEUR** : bouton qui ouvre l'éditeur de viseur de `gf_menu` (onglet
+  CROSSHAIR) au-dessus du lobby. La fermeture rend la main au lobby (voir
+  [`menu-pause.md`](menu-pause.md)). Le bouton est inactif si `gf_menu` n'est pas
+  démarré (champ `viseur` de la réponse de `settingsGet`).
+
+Il n'y a pas de réglage de sensibilité : un script FiveM ne peut pas modifier
+celle de GTA.
 
 ## 3. Parcours
 
@@ -258,6 +298,8 @@ server-data/resources/[gunfight]/gf_lobby/
 ├── escouade.lua               # escouades et invitations
 ├── lancement.lua              # seuil et lancement
 ├── server.lua                 # événements NUI, autorité
+├── hub.lua                    # onglets du haut : casier, classement, amis, paramètres
+├── touches.lua                # module pur : liste des touches du panneau Paramètres
 ├── data/
 │   ├── .gitkeep
 │   └── characters.json        # ancien fichier : lu pour l'import, jamais écrit
@@ -268,6 +310,7 @@ server-data/resources/[gunfight]/gf_lobby/
     ├── css/squad.css
     ├── css/creator.css
     ├── css/customization.css
+    ├── css/parametres.css     # styles du panneau Paramètres
     ├── js/nui.js              # transport fetch vers les callbacks Lua
     ├── js/file.js             # module pur : fusion du petit message de file
     ├── js/app.js              # état global, shell, profil, toasts, routage
@@ -277,6 +320,7 @@ server-data/resources/[gunfight]/gf_lobby/
     ├── js/squad.js            # panneau escouade + invitations
     ├── js/creator.js          # éditeur de personnage (visage, tenue, tatouages)
     ├── js/customization.js    # onglets Armes (placeholder) et Personnage (éditeur)
+    ├── js/parametres.js       # panneau Paramètres : SON, AFFICHAGE, COMMANDES, VISEUR
     └── data/tattoos.json      # catalogue vanilla compact (généré par script)
 ```
 
@@ -286,7 +330,10 @@ testés hors jeu par `tests/lua/lobby_queue_test.lua`, `tests/lua/lobby_scene_te
 
 Ordre de démarrage : `oxmysql`, `gf_db`, `gf_ui`, `gf_core`, `gf_lobby`,
 `gf_maps`, `gf_attack`, `gf_redzone`. `gf_lobby` dépend de `oxmysql`, `gf_db`
-et `gf_core` (manifeste + `server.cfg`).
+et `gf_core` (manifeste + `server.cfg`). Pour les Paramètres, il appelle aussi
+`gf_ui` (préférences) et `gf_menu` (ouverture du viseur), tous deux en option
+(`GetResourceState`) : arrêtés, le panneau répond sans préférence et le bouton
+du viseur est inactif.
 
 La NUI est une page unique, sans dépendance externe ni police distante. Toutes
 les données serveur sont insérées avec `textContent` ou `Lobby.el`, jamais par
@@ -318,6 +365,9 @@ Transport : `fetch('https://gf_lobby/<callback>', {method:'POST', body: JSON})`.
 | `selectMode` | `{mode, cancel=true}` | retirer l'escouade de la file Attaque (chef) |
 | `play` | `{mode}` | inscrire l'escouade à la file Attaque (chef) / lancer Redzone |
 | `voteMap` | `{id}` | voter pour la carte `id` ; `id=false` ou un clic sur la carte déjà votée retire le vote |
+| `settingsGet` | — | renvoie `{ok, prefs, touches, viseur}` : préférences d'affichage (`gf_ui`), touches réglées dans le jeu, et `viseur` (vrai si `gf_menu` est démarré) |
+| `settingsSet` | `{key, value}` | règle une préférence d'affichage : `key` vaut `hitmarker`, `killfeed` ou `killcam`, `value` un booléen. `gf_ui` revalide ; une valeur refusée ne change rien, et la réponse reste `{ok, prefs}` avec ce que le jeu a gardé |
+| `settingsCrosshair` | — | ouvre l'onglet CROSSHAIR de `gf_menu` au-dessus du lobby ; répond `{ok, ouvert}` |
 
 Tous les callbacks répondent `{ok:true}` (ou `{ok:false, error}`) pour clore le
 `fetch`. Le serveur ne fait jamais confiance aux données du client.
@@ -1014,6 +1064,11 @@ sont ajoutés par `addEventListener`, pas par attribut HTML.
 - `gf_lobby:queue` (`file_client.lua`) → complète l'état gardé et l'envoie à la
   page. Jamais de ped, d'apparence ni de caméra.
 - `onResourceStop` → nettoyage complet.
+- Les callbacks `settingsGet`, `settingsSet` et `settingsCrosshair` n'envoient
+  rien au serveur : leurs données viennent de `gf_ui` (préférences), de
+  `hub.lua` (touches lues dans le jeu) et `touches.lua` (leur nom), et de
+  `gf_menu` (présence, viseur). Seul le changement de la killcam atteint le
+  serveur, par `gf_killcam` (`gf_killcam:preference`).
 - `/lobbyui` → réouverture manuelle (secours).
 
 ## 12. Tests et exploitation
@@ -1041,6 +1096,9 @@ Statique (CI) :
   `tests/lua/lobby_characters_test.lua` : les vrais fichiers serveur avec une
   fausse base qui tombe en panne ; `tests/test_personnages.py` : ordre de
   démarrage, manifeste, migration et volumes ;
+- `tests/lua/lobby_parametres_test.lua` : liste des touches (`touches.lua`) et
+  callbacks `settingsGet`, `settingsSet` et `settingsCrosshair` (`hub.lua`) ;
+  `node --test tests/js/lobby_parametres.test.js` : panneau `parametres.js` ;
 - `node --check` sur les scripts JS de la NUI ;
 - tests `tests/test_depot.py` : `gf_lobby` dans la liste des ressources, chaque
   fichier du manifeste existe, ressource citée dans `server.cfg` et `README`,
@@ -1078,6 +1136,13 @@ Manuel en jeu :
 11. deux escouades : aucun joueur visible d'un groupe à l'autre dans le lobby ;
     les deux escouades peuvent être inscrites dans la file et sont lancées
     entières, dans l'ordre FIFO, sans jamais être coupées.
+12. Paramètres : SON (couper, remettre, régler le volume ; le curseur du logo
+    suit) ; AFFICHAGE (chaque interrupteur masque ou rend l'élément en combat :
+    marqueur de touche, fil des éliminations ; une mort avec la killcam coupée
+    n'affiche pas d'écran d'attente) ; COMMANDES (la touche affichée suit un
+    réglage fait dans FiveM) ; VISEUR (le bouton ouvre CROSSHAIR au-dessus du
+    lobby, et la fermeture rend la main au lobby) ; puis reconnexion : les
+    interrupteurs gardent leur valeur.
 
 ## 13. Limites et extensions
 
@@ -1109,3 +1174,6 @@ Manuel en jeu :
 - Escouade non prise en compte par les règles d'équipe de `gf_attack` / `gf_redzone`.
 - La scène est un point fixe dans le vide. Extension : plusieurs images de
   fond, choisies par le chef.
+- COMMANDES est en lecture seule : une touche se change dans Échap > Paramètres >
+  Raccourcis clavier > FiveM. Pas de réglage de sensibilité : un script FiveM ne
+  peut pas modifier celle de GTA.

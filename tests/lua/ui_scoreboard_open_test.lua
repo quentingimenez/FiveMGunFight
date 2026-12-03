@@ -20,6 +20,7 @@ local sb = F.sandbox({
         joaat = function() return 1 end,
         RegisterCommand = function(nom, fn) commandes[nom] = fn end,
         RegisterKeyMapping = rien, SetNuiFocusKeepInput = rien,
+        GetResourceKvpString = function() return nil end,
         PlayerPedId = rien, RemoveBlip = rien, AddBlipForRadius = rien, AddBlipForCoord = rien,
         SetBlipColour = rien, SetBlipAlpha = rien, SetBlipSprite = rien, SetBlipRoute = rien,
         SetBlipRouteColour = rien, BeginTextCommandSetBlipName = rien,
@@ -27,6 +28,7 @@ local sb = F.sandbox({
     },
 })
 sb:load(BASE .. 'gf_ui/layers.lua')
+sb:load(BASE .. 'gf_ui/prefs.lua')
 sb:load(BASE .. 'gf_ui/client.lua')
 sb:load(BASE .. 'gf_redzone/regles.lua')
 sb:load(BASE .. 'gf_redzone/client.lua')

@@ -339,6 +339,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports consommés
   - gf_core:Peut
   - gf_ui:GetHudState
+  - gf_ui:GetPrefs
   - gf_ui:PopLayer
   - gf_ui:PushLayer
 - Événements émis
@@ -347,6 +348,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf:playerKilled
   - gf_core:spawned
   - gf_ui:hudMessage
+  - gf_ui:prefsChanged
 - State bags écrits
   - Aucun.
 - State bags lus
@@ -400,11 +402,14 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:SetMode
   - gf_db:Pret
   - gf_thumbs:Get
+  - gf_ui:GetPrefs
+  - gf_ui:SetPref
 - Événements émis
   - gf_inventory:customVehicle
   - gf_inventory:equip
   - gf_inventory:equipVehicle
   - gf_inventory:requestLocker
+  - gf_menu:openCrosshair
   - gf_pass:buyPremium
   - gf_pass:claim
   - gf_pass:pass
@@ -440,7 +445,9 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Dépendances optionnelles
   - gf_admin
   - gf_attack
+  - gf_menu
   - gf_thumbs
+  - gf_ui
 - Dette
   - cycle:gf_attack
 
@@ -683,8 +690,10 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - Exports fournis
   - GetHudState
   - GetLayers
+  - GetPrefs
   - PopLayer
   - PushLayer
+  - SetPref
 - Exports consommés
   - gf_thumbs:Get
 - Événements émis

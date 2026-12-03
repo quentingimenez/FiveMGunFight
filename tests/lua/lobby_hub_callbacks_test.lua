@@ -25,6 +25,8 @@ local function plainFunction(onCall)
 end
 
 local sb = F.sandbox({ resource = 'gf_lobby' })
+-- touches.lua : module pur lu par les callbacks des Paramètres (settings*).
+sb:load('server-data/resources/[gunfight]/gf_lobby/touches.lua')
 sb:load('server-data/resources/[gunfight]/gf_lobby/hub.lua')
 
 local names = {}

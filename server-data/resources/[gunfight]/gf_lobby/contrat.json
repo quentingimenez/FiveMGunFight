@@ -18,13 +18,16 @@
     "gf_core:Peut",
     "gf_core:SetMode",
     "gf_db:Pret",
-    "gf_thumbs:Get"
+    "gf_thumbs:Get",
+    "gf_ui:GetPrefs",
+    "gf_ui:SetPref"
   ],
   "emet": [
     "gf_inventory:customVehicle",
     "gf_inventory:equip",
     "gf_inventory:equipVehicle",
     "gf_inventory:requestLocker",
+    "gf_menu:openCrosshair",
     "gf_pass:buyPremium",
     "gf_pass:claim",
     "gf_pass:pass",
@@ -66,7 +69,9 @@
     "optionnelles": [
       "gf_admin",
       "gf_attack",
-      "gf_thumbs"
+      "gf_menu",
+      "gf_thumbs",
+      "gf_ui"
     ]
   },
   "dette": [

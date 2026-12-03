@@ -40,3 +40,23 @@ test('keeps the reason as plain text, capped', () => {
   assert.equal(clovers({ clovers: 1, text: 42 }).reason, '');
   assert.equal(clovers({ clovers: 1, text: 'a'.repeat(200) }).reason.length, 80);
 });
+
+// Préférences d'affichage (Paramètres du lobby) -> classes posées sur <body>.
+test('display preferences hide only what is exactly false', () => {
+  const { classesPrefs } = require(HUDFMT_JS);
+  assert.deepEqual(classesPrefs({ hitmarker: true, killfeed: true, killcam: true }),
+    { 'sans-marqueur': false, 'sans-killfeed': false });
+  assert.deepEqual(classesPrefs({ hitmarker: false, killfeed: true }),
+    { 'sans-marqueur': true, 'sans-killfeed': false });
+  assert.deepEqual(classesPrefs({ hitmarker: true, killfeed: false }),
+    { 'sans-marqueur': false, 'sans-killfeed': true });
+  // La killcam n'est pas un élément de cette page : aucune classe pour elle.
+  assert.deepEqual(Object.keys(classesPrefs({ killcam: false })).sort(), ['sans-killfeed', 'sans-marqueur']);
+});
+
+test('unreadable display preferences hide nothing', () => {
+  const { classesPrefs } = require(HUDFMT_JS);
+  for (const bad of [null, undefined, 'x', 7, [], { hitmarker: 0, killfeed: 'non' }]) {
+    assert.deepEqual(classesPrefs(bad), { 'sans-marqueur': false, 'sans-killfeed': false }, JSON.stringify(bad));
+  }
+});

@@ -53,3 +53,50 @@ test('zero and large deltas wrap inside the range', () => {
   assert.equal(nav.nextIndex(12, 4, 12), 4);
   assert.equal(nav.nextIndex(12, 4, -13), 3);
 });
+
+// Ouverture directe sur un onglet (Paramètres du lobby -> CROSSHAIR).
+test('indexParCle finds a rail item by its key', () => {
+  assert.equal(typeof nav.indexParCle, 'function');
+  const cles = ['resume', 'loadout', 'crosshair', 'quit'];
+  assert.equal(nav.indexParCle(cles, 'crosshair'), 2);
+  assert.equal(nav.indexParCle(cles, 'resume'), 0);
+});
+
+// ouvrir : ce que la page fait à la réception du message « open ».
+function rail(cles) {
+  return cles.map((cle) => ({ cle, getAttribute: (nom) => (nom === 'data-key' ? cle : null) }));
+}
+
+test('ouvrir focuses the first item, then activates the requested tab', () => {
+  const items = rail(['resume', 'loadout', 'crosshair']);
+  const journal = [];
+  const vise = nav.ouvrir(items, 'crosshair',
+    (index, sansSon) => journal.push(['focus', index, sansSon]),
+    (item) => journal.push(['activer', item.cle]));
+  assert.equal(vise, 2);
+  assert.deepEqual(journal, [['focus', 0, true], ['focus', 2, true], ['activer', 'crosshair']]);
+});
+
+test('ouvrir stays on the first item without a tab, or with an unknown one', () => {
+  for (const cle of [undefined, '', 'inconnu', 3]) {
+    const journal = [];
+    const vise = nav.ouvrir(rail(['resume', 'loadout']), cle,
+      (index) => journal.push(['focus', index]),
+      (item) => journal.push(['activer', item.cle]));
+    assert.equal(vise, -1);
+    assert.deepEqual(journal, [['focus', 0]]);
+  }
+  const journal = [];
+  assert.equal(nav.ouvrir(null, 'crosshair', (index) => journal.push(index), () => journal.push('activer')), -1);
+  assert.deepEqual(journal, [0]);
+});
+
+test('indexParCle answers -1 for an unknown key or a bad input', () => {
+  const cles = ['resume', 'loadout'];
+  assert.equal(nav.indexParCle(cles, 'crosshair'), -1);
+  assert.equal(nav.indexParCle(cles, ''), -1);
+  assert.equal(nav.indexParCle(cles, undefined), -1);
+  assert.equal(nav.indexParCle(cles, 1), -1);
+  assert.equal(nav.indexParCle(null, 'resume'), -1);
+  assert.equal(nav.indexParCle('resume', 'resume'), -1);
+});

@@ -23,6 +23,9 @@ En bref :
   attend la fin de ce visionnage, sauf réapparition forcée par `gf_redzone`
   (la lecture se ferme alors). Son corps est gelé par `gf_redzone` au moment où
   il devient invisible ;
+- la victime peut couper sa killcam dans les Paramètres du lobby : elle ne
+  reçoit alors ni clip ni écran d'attente, et sa réapparition n'attend rien
+  (section 3, sous-section sur la préférence killcam).
 - **pas de repli** : sans vidéo, il n'y a pas de killcam, et la victime
   réapparaît normalement.
 
@@ -112,12 +115,12 @@ n'est pas la victime, le serveur :
 
 1. crée un **ticket** (identifiant de 48 caractères au plus) et demande le clip
    au tueur par `gf_killcam:clipRequest` ;
-2. annonce le clip à la victime, si elle est connectée, par
-   `gf_killcam:pending` (ticket et nom du tueur) : elle voit aussitôt l'écran
-   d'attente (section 3) ;
+2. annonce le clip à la victime, si elle est connectée et n'a pas coupé sa
+   killcam, par `gf_killcam:pending` (ticket et nom du tueur) : elle voit
+   aussitôt l'écran d'attente (section 3) ;
 3. réserve à la victime `Config.Video.WaitMs` (12 s) pour recevoir le clip
    entier, depuis le kill : sa réapparition est repoussée d'autant
-   (`RemainingMs`).
+   (`RemainingMs`). Une victime qui a coupé sa killcam n'a pas cette réserve.
 
 Le tueur répond par sa page NUI, avec un segment base64 ou un refus. Si le clip
 est là et tient en 48 morceaux au plus, le client le découpe en morceaux de
@@ -206,6 +209,28 @@ redémarrage du serveur.
 Le client rassemble les morceaux par identifiant de clip, dans n'importe quel
 ordre. Un seul clip est en cours à la fois : un nouvel identifiant remplace
 l'ancien, et un clip incomplet après 15 s est jeté.
+
+### Préférence « killcam » coupée
+
+Le joueur peut couper sa killcam dans les Paramètres du lobby, rubrique
+AFFICHAGE. C'est la préférence `killcam` de `gf_ui`, gardée sur son poste (voir
+l'[ADR 0020](adr/0020-preferences-affichage-sur-le-poste.md)). Elle ne vaut que
+pour ses propres morts. Le serveur doit la connaître, car c'est lui qui annonce
+le clip et fait attendre la réapparition :
+
+- `gf_killcam/capture.lua` envoie `gf_killcam:preference` avec `false` au
+  chargement si la killcam est coupée, puis à chaque changement de la
+  préférence, avec `true` si elle est remise. Sans choix contraire, rien n'est
+  envoyé : le serveur part de la killcam active ;
+- le serveur note les joueurs qui l'ont coupée, et efface la note à la
+  déconnexion ;
+- pour une victime qui l'a coupée, la mort est traitée comme celle d'une victime
+  absente : pas d'écran d'attente (`gf_killcam:pending`), pas de réserve de
+  réapparition (`RemainingMs` reste à 0), pas de relais du clip ;
+- le clip reste demandé au tueur et gardé pour les administrateurs (section 4).
+
+Tests : `tests/lua/killcam_preference_test.lua` (client) et
+`tests/lua/killcam_server_test.lua` (serveur).
 
 ### Écran d'attente
 
@@ -403,6 +428,7 @@ rate-limit. Ceux de la killcam :
 | `gf_killcam:videoPart` | serveur vers victime ou admin, latent | un morceau relayé ; métadonnées au premier |
 | `gf_killcam:videoAbort` | serveur vers victime | le clip est abandonné : l'écran d'attente se ferme |
 | `gf_killcam:viewing` | victime vers serveur | visionnage : `true` pendant la lecture, `false` à la fermeture |
+| `gf_killcam:preference` | victime vers serveur | préférence « killcam » : `false` la coupe, `true` la remet ; un drapeau par joueur |
 | `gf_killcam:heure` | client vers serveur, puis serveur vers client | heure du serveur (aller-retour) |
 | `gf_killcam:adminList` | client vers serveur, puis serveur vers admin | liste des clips gardés |
 | `gf_killcam:adminWatch` | client vers serveur | relecture d'un clip gardé |
@@ -426,6 +452,11 @@ garde plus de tampon de positions.
   animations ; les pages ouvertes par-dessus le jeu n'y sont pas. Le son n'est
   pas enregistré. Le rendu a été comparé à `gf_ui` dans Edge ; les photos
   d'armes restent à vérifier en jeu.
+- **Préférences d'affichage du tueur ignorées.** La vidéo redessine le fil des
+  éliminations et le marqueur de touche : ceux que le tueur a
+  coupés y restent (chantier C38, dans
+  [`chantiers-techniques.md`](chantiers-techniques.md)). Seule la préférence
+  `killcam` de la victime change le comportement.
 - **Une triche affichée hors de l'image du jeu est invisible**, et un tricheur
   peut modifier sa propre capture : un clip est un indice, pas une preuve.
 - **Coût d'encodage** : l'encodeur tourne pendant toute la vie de chaque joueur
@@ -492,6 +523,9 @@ garde plus de tampon de positions.
 - Victime qui réapparaît trop tôt ou trop tard : vérifier `Config.Video.MaxWatchMs`
   et l'envoi de `gf_killcam:viewing` (`false` à la fermeture). Une réapparition
   forcée par `gf_redzone`, vers 33 s, ferme la lecture : c'est voulu.
+- Victime sans killcam alors qu'elle la veut : vérifier la préférence `killcam`
+  dans Paramètres > AFFICHAGE du lobby. Une killcam coupée ne reçoit ni clip ni
+  attente : c'est voulu.
 - Liste admin vide : clip plus vieux que `KeepMs` (10 minutes), ou redémarrage
   du serveur.
 - Les événements sont documentés dans

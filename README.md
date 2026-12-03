@@ -721,7 +721,8 @@ puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
 et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md),
 puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md)
 et [ADR 0016 — redzone à 100 places](docs/adr/0016-redzone-100-places.md),
-puis [ADR 0017 — personnages en base](docs/adr/0017-personnages-en-base.md).
+puis [ADR 0017 — personnages en base](docs/adr/0017-personnages-en-base.md)
+et [ADR 0020 — préférences d'affichage sur le poste](docs/adr/0020-preferences-affichage-sur-le-poste.md).
 
 État réel à ne pas surinterpréter :
 

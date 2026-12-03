@@ -65,7 +65,7 @@ l'identique d'un écran à l'autre.
 | Document | Contenu |
 |---|---|
 | [`charte-graphique.md`](charte-graphique.md) | les jetons : couleurs, typographie, espacement, grille, formes, effets, mouvement |
-| [`composants.md`](composants.md) | chaque composant (bouton, carte, onglet, barre, badge, champ, liste, modale) avec ses tailles et ses états |
+| [`composants.md`](composants.md) | chaque composant (bouton, carte, onglet, barre, badge, champ, liste, modale, ligne de réglage, interrupteur, curseur) avec ses tailles et ses états |
 | [`ecrans.md`](ecrans.md) | les sept maquettes écran par écran : anatomie, états, ce qui existe déjà, l'écart à combler |
 | [`mise-en-oeuvre.md`](mise-en-oeuvre.md) | comment appliquer la charte : polices, bloc de jetons, ordre de migration, preuve attendue |
 

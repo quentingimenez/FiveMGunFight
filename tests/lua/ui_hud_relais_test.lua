@@ -43,6 +43,7 @@ local sb = F.sandbox({
         GetEntityHealth = function() return 150 end,
         IsEntityDead = function() return false end,
         GetPedArmour = function() return 25 end,
+        GetResourceKvpString = function() return nil end,
     },
 })
 
@@ -59,8 +60,9 @@ sb.env.AddEventHandler('gf_ui:hudMessage', function(msg)
     journal[#journal + 1] = { genre = 'relais', msg = msg }
 end)
 
--- Ordre du fxmanifest : la pile de calques, puis le client.
+-- Ordre du fxmanifest : la pile de calques, les préférences, puis le client.
 sb:load(UI .. 'layers.lua')
+sb:load(UI .. 'prefs.lua')
 sb:load(UI .. 'client.lua')
 
 -- ------------------------------------------------------------------- Helpers
