@@ -69,7 +69,7 @@ local function serveur()
     local sb = F.sandbox({
         resource = 'gf_stats',
         globals = {
-            GFStats = { identifierOf = identifierFaux },
+            GFStats = { identifierOf = identifierFaux, estAppelable = function(v) return type(v) == 'function' end },
             GFEconomie = GFEconomie,
             GetPlayerName = function(id) return NOMS[id] end,
             GetPlayers = function() return { '1', '2', '3', '4', '5' } end,

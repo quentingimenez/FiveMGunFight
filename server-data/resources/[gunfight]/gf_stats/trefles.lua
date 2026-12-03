@@ -284,7 +284,7 @@ end
 --- suite(nbCredites) quand toutes les écritures sont faites. Appelé par
 --- gf_admin (bouton TRÈFLES du panneau F10), qui vérifie les droits admin.
 exports('OffrirTrefles', function(cibles, montant, suite)
-    suite = type(suite) == 'function' and suite or function() end
+    suite = GFStats.estAppelable(suite) and suite or function() end
     local liste = type(cibles) == 'table' and cibles or {}
     if #liste == 0 or not GFEconomie.montantOffert(montant) then return suite(0) end
     local restants, credites = #liste, 0
@@ -335,7 +335,7 @@ end
 --- sinon (joueur absent, montant invalide, solde insuffisant, panne SQL).
 --- Sert au pass de combat (gf_pass) : débloquer un palier paye en trèfles.
 exports('DepenserTrefles', function(cible, montant, raison, suite)
-    suite = type(suite) == 'function' and suite or function() end
+    suite = GFStats.estAppelable(suite) and suite or function() end
     cible = tonumber(cible)
     local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
     if not id then
@@ -376,7 +376,7 @@ end)
 --- absent, montant invalide, panne SQL). Sert au pass de combat (gf_pass) :
 --- récompense d'un palier ou d'un contrat du pass.
 exports('GagnerTrefles', function(cible, montant, raison, suite)
-    suite = type(suite) == 'function' and suite or function() end
+    suite = GFStats.estAppelable(suite) and suite or function() end
     cible = tonumber(cible)
     local id = cible and GetPlayerName(cible) and GFStats.identifierOf(cible)
     if not id then

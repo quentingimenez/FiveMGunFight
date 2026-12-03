@@ -224,6 +224,18 @@ essai**.
   ni la fonction.
 - **Même règle pour les callbacks de dégâts** : `allowDamageExport` remplace la
   fonction `allowDamage` du contrat.
+- **Un rappel (`cb`, `suite`) reçu de FiveM n'est pas `type(cb) == 'function'`.**
+  Passé à l'export d'une autre ressource, ou donné à un callback NUI, il arrive
+  comme une référence de fonction : une table avec `__call` (`funcref_mt` dans
+  `scheduler.lua` de citizen). L'appeler marche ; tester son type rend faux, et
+  la réponse ne part jamais, sans aucune erreur. C'est arrivé à `gf_menu`,
+  `gf_admin`, `gf_screen` et `gf_lobby` (NUI), puis à `gf_stats:GetPlayerStats`
+  et `gf_stats:OffrirTrefles` (exports). Même défaut dans `DepenserTrefles` :
+  le refus de paiement se perdait et le pass premium restait acquis sans payer.
+  Tester avec `estAppelable`
+  (`gf_stats/server.lua`), et appeler le rappel dans les tests avec une table
+  `__call` en plus d'une fonction Lua (`tests/lua/lobby_hub_callbacks_test.lua`,
+  `tests/lua/stats_exports_test.lua`).
 
 ## 8. Base de données (oxmysql)
 

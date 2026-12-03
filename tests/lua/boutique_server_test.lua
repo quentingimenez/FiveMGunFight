@@ -178,6 +178,7 @@ local function serveur(options)
         },
         globals = {
             GFStats = {
+                estAppelable = function(v) return type(v) == 'function' end,
                 identifierOf = function(src)
                     if sansIdentifiant[src] or not joueurs[src] then return nil end
                     return 'license:' .. joueurs[src]:lower()
