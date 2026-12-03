@@ -248,30 +248,38 @@ local function defaultModeId()
     return Config.DefaultMode
 end
 
--- Joueurs dans le mode, puis nombre de places (nil : pas de plafond).
-local function countModePlayers(mode)
-    if not isModeAvailable(mode) then return 0 end
-    local ok, list, maxPlayers = pcall(function()
-        return exports.gf_core:GetPlayersInMode(mode.id)
-    end)
-    if ok and type(list) == 'table' then return #list, maxPlayers end
-    return 0
+-- Joueurs et places par mode : { attack = 30, redzone = false }, puis { redzone = 100 }
+-- (sans entrée : pas de plafond). false : mode indisponible.
+-- gf_core renvoie deux nombres, la liste des joueurs n'est jamais copiée.
+local function compterModes()
+    local compte, places = {}, {}
+    for _, mode in ipairs(Config.Modes) do
+        if isModeAvailable(mode) then
+            local ok, nombre, maxPlayers = pcall(function()
+                return exports.gf_core:CountPlayersInMode(mode.id)
+            end)
+            compte[mode.id] = ok and tonumber(nombre) or 0
+            places[mode.id] = ok and tonumber(maxPlayers) or nil
+        else
+            compte[mode.id] = false
+        end
+    end
+    return compte, places
 end
 
-local function modesForState()
+local function modesForState(compte, places)
     local modes = {}
     for _, mode in ipairs(Config.Modes) do
-        local players, maxPlayers = countModePlayers(mode)
         modes[#modes + 1] = {
             id = mode.id,
             label = mode.label,
             short = mode.short,
             description = mode.description,
             icon = mode.icon,
-            players = players,
-            maxPlayers = maxPlayers,
+            players = compte[mode.id] or 0,
+            maxPlayers = places[mode.id],
             minPlayers = mode.minPlayers or 1,
-            available = isModeAvailable(mode),
+            available = compte[mode.id] ~= false,
             placeholder = mode.placeholder == true,
         }
     end
@@ -288,6 +296,8 @@ local function buildState(src)
     if not player then return nil end
 
     local party = findParty(src)
+    -- File, joueurs par mode et nombre en ligne : calcul commun à tout le lobby.
+    local resume = M.resume()
     local members = {}
     local memberIds = party and party.members or { src }
     for _, member in ipairs(memberIds) do
@@ -310,7 +320,7 @@ local function buildState(src)
     return {
         serverName = Config.ServerName,
         build = buildSha(),
-        online = #GetPlayers(),
+        online = resume.online,
         -- Le client bloque la sélection et le lancement pendant ce délai : il
         -- doit connaître le cooldown du serveur pour ne pas se le faire refuser.
         modeCooldownMs = (Config.Party.modeCooldown or 1) * 1000,
@@ -350,25 +360,42 @@ local function buildState(src)
             launching = false,
             members = members,
         },
-        modes = modesForState(),
-        queue = M.queueState and M.queueState(src) or nil,
+        modes = modesForState(resume.modes, resume.places),
+        queue = M.queueState(src),
     }
 end
 
+-- Joueurs à qui envoyer l'état complet au prochain tick : dix changements dans
+-- la même escouade (retour de match, départ groupé) ne font qu'un envoi chacun.
+local enAttente = {}
+local envoiPrevu = false
+
 local function sendState(src)
+    enAttente[src] = nil
     local state = buildState(src)
     if state then
         TriggerClientEvent('gf_lobby:state', src, state)
     end
 end
 
+local function envoyerEnAttente()
+    envoiPrevu = false
+    for src in pairs(enAttente) do
+        enAttente[src] = nil
+        local player = Players[src]
+        -- Parti en match ou déconnecté entre-temps : rien à lui envoyer.
+        if player and player.inLobby then sendState(src) end
+    end
+end
+
+-- L'escouade a changé : chaque membre présent reçoit l'état complet, une fois.
 local function broadcastParty(partyId)
     local party = Parties[partyId]
     if not party then return end
-    for _, member in ipairs(party.members) do
-        if Players[member] and Players[member].inLobby then
-            sendState(member)
-        end
+    for _, member in ipairs(party.members) do enAttente[member] = true end
+    if not envoiPrevu then
+        envoiPrevu = true
+        SetTimeout(0, envoyerEnAttente)
     end
 end
 
@@ -394,9 +421,11 @@ M.saveCharacters = saveCharacters
 M.isModeAvailable = isModeAvailable
 M.findMode = findMode
 M.defaultModeId = defaultModeId
-M.modesForState = modesForState
+M.compterModes = compterModes
 M.setBucket = setBucket
 M.buildState = buildState
 M.sendState = sendState
 M.broadcastParty = broadcastParty
+-- Fournis par fichier.lua, chargé ensuite.
+M.resume = nil
 M.queueState = nil

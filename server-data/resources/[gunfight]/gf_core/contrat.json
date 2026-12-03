@@ -3,6 +3,7 @@
   "exports": [
     "BuildWeaponList",
     "CheckModePlaces",
+    "CountPlayersInMode",
     "DeleteModeVehicle",
     "DeleteVehicle",
     "Freeze",

@@ -4,6 +4,7 @@ Config.ServerName = 'GUNFIGHT'
 Config.DefaultMode = 'attack'
 Config.BucketBase = 1000
 Config.RequestCooldownMs = 500 -- cadence minimale des lectures NUI (state, joueurs)
+Config.QueueBroadcastMs = 500 -- au plus une diffusion de la file à tout le lobby par intervalle
 Config.CharacterStorage = 'data/characters.json'
 Config.PedModels = {
   male = 'mp_m_freemode_01',

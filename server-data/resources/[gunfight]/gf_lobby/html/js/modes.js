@@ -725,11 +725,18 @@
       clearLaunchTimer();
     }
 
-    /* Une inscription confirmée (`joined`) ou un lancement prouve que `play`
-       a été traité. La simple présence de `queue` ne suffit plus : elle est
-       désormais toujours fournie pour le mode attack. Une annulation attend
-       sa réponse immédiate avant de relâcher le bouton. */
-    if (next && ((next.queue && next.queue.joined === true) || launching) && ui.playing && !ui.playCancel) {
+    onQueue(next, launching);
+  }
+
+  /* Petit message de file : ni la sélection ni le lancement ne changent.
+     Une inscription confirmée (`joined`) ou un lancement prouve que `play`
+     a été traité. La simple présence de `queue` ne suffit plus : elle est
+     désormais toujours fournie pour le mode attack. Une annulation attend
+     sa réponse immédiate avant de relâcher le bouton. Le petit message ne
+     porte aucun lancement : il passe `launching` à faux. Seul un état complet
+     frais, arrivé par onState, peut le dire. */
+  function onQueue(next, launching) {
+    if (next && ((next.queue && next.queue.joined === true) || launching === true) && ui.playing && !ui.playCancel) {
       ui.playing = false;
       ui.playSeq += 1;
       clearPlayTimer();
@@ -770,6 +777,7 @@
 
   ensureShell();
   Lobby.on('state', onState);
+  Lobby.on('queue', function (next) { onQueue(next, false); });
   Lobby.on('launching', onLaunching);
   Lobby.on('close', onClose);
   render();

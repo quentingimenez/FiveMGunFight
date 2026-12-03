@@ -15,11 +15,13 @@ client_scripts {
   'backdrop.lua',
   'scene.lua',
   'client.lua',
+  'file_client.lua',
   'hub.lua',
 }
 
 server_scripts {
   'queue.lua',
+  'diffusion.lua',
   'etat.lua',
   'cfx.lua',
   'cfx_serveur.lua',
@@ -46,6 +48,7 @@ files {
   'html/img/sol-logo.png',
   'html/js/nui.js',
   'html/js/avatar.js',
+  'html/js/file.js',
   'html/js/app.js',
   'html/js/places.js',
   'html/js/modes.js',

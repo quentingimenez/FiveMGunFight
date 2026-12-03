@@ -167,6 +167,7 @@ local function nouveauServeur()
             GetInvokingResource = function() return invoquant end,
             GetConvar = function(_, defaut) return defaut end,
             GetPlayerName = function(src) return s.en_ligne[src] and ('Joueur' .. src) or nil end,
+            GetNumPlayerIndices = function() return 0 end,
             GetPlayers = function()
                 local liste = {}
                 for src in pairs(s.en_ligne) do liste[#liste + 1] = tostring(src) end
@@ -195,7 +196,7 @@ local function nouveauServeur()
         CanJoin = function() return s.attaqueOuverte end,
         GetMapChoices = function() return { { id = 'a', name = 'Alpha' } } end,
     } })
-    for _, f in ipairs({ 'config', 'queue', 'etat', 'fichier', 'escouade', 'lancement', 'server' }) do
+    for _, f in ipairs({ 'config', 'queue', 'diffusion', 'etat', 'fichier', 'escouade', 'lancement', 'server' }) do
         s.lobby:load(BASE .. 'gf_lobby/' .. f .. '.lua')
     end
 
@@ -264,13 +265,20 @@ local function nouveauServeur()
         for _, b in ipairs(bacs) do b:advance(ms) end
     end
 
-    -- Dernier état du lobby reçu par un joueur.
+    -- Dernier état du lobby vu par un joueur : état complet, puis petits messages de file.
     function s.etat(src)
-        for i = #s.lobby.sent, 1, -1 do
-            local e = s.lobby.sent[i]
-            if e.nom == 'gf_lobby:state' and e.cible == src then return e.args[1] end
+        s.avancer(0) -- les états complets partent au prochain tick
+        local vu = nil
+        for _, e in ipairs(s.lobby.sent) do
+            if e.cible == src and e.nom == 'gf_lobby:state' then
+                vu = {}
+                for cle, valeur in pairs(e.args[1]) do vu[cle] = valeur end
+            elseif e.cible == src and e.nom == 'gf_lobby:queue' then
+                vu = vu or {}
+                vu.queue = e.args[1].queue or nil
+            end
         end
-        return nil
+        return vu
     end
 
     function s.habiller(src) -- personnage créé, requis pour lancer une partie
@@ -610,11 +618,13 @@ do -- gf_redzone s'arrête pendant le lancement : la file est à jour pour tout 
     s.escouade({ 1, 2 })
     s.connecter(8)
     s.jouer(1, 'attack')
+    s.avancer(600) -- diffusion regroupée (Config.QueueBroadcastMs)
     T.equal(s.etat(8).queue.size, 2, 'préparation : file de deux, vue par un autre joueur')
     s.jouer(1, 'redzone')
     s.arretees.gf_redzone = true
     s.avancer(700)
     T.equal(s.mode(1), 'lobby', 'redzone arrêtée : reste au lobby')
+    s.avancer(600)
     T.equal(s.etat(8).queue.size, 0, 'redzone arrêtée : sortie de file vue par les autres')
     T.equal(s.etat(1).party.launching, false, 'redzone arrêtée : bouton JOUER rendu')
 end
@@ -653,9 +663,10 @@ do
     T.equal(vus.gungame.maxPlayers, nil, 'lobby : mode à venir sans plafond')
 
     -- Mode inconnu (ressource arrêtée) : liste vide, sans plafond.
-    local liste, places = s.core.provided.GetPlayersInMode('absent')
-    T.equal(#liste, 0, 'GetPlayersInMode : mode inconnu, personne')
-    T.equal(places, nil, 'GetPlayersInMode : mode inconnu, pas de plafond')
+    T.equal(#s.core.provided.GetPlayersInMode('absent'), 0, 'GetPlayersInMode : mode inconnu, personne')
+    local nombre, places = s.core.provided.CountPlayersInMode('absent')
+    T.equal(nombre, 0, 'CountPlayersInMode : mode inconnu, personne')
+    T.equal(places, nil, 'CountPlayersInMode : mode inconnu, pas de plafond')
 
     T.equal(s.places({ 1001, 1002 }), nil, 'CheckModePlaces : déjà dedans')
     T.equal(s.places({ 1 }), PLEINE, 'CheckModePlaces : pleine')

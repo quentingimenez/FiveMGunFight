@@ -27,7 +27,7 @@ local function scriptsInventaire()
 end
 
 local SCRIPTS_LOBBY = {
-    'config.lua', 'queue.lua', 'etat.lua', 'fichier.lua', 'escouade.lua', 'lancement.lua', 'server.lua',
+    'config.lua', 'queue.lua', 'diffusion.lua', 'etat.lua', 'fichier.lua', 'escouade.lua', 'lancement.lua', 'server.lua',
 }
 
 local function nouveauServeur()
@@ -62,6 +62,7 @@ local function nouveauServeur()
     end
     local communs = {
         GetGameTimer = function() return horloge end,
+        GetNumPlayerIndices = function() return 0 end,
         GetPlayers = function()
             local liste = {}
             for src in pairs(S.presents) do liste[#liste + 1] = tostring(src) end

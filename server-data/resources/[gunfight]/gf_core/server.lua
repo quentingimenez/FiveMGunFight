@@ -147,7 +147,7 @@ local function playersInMode(mode)
     for src, m in pairs(Modes) do
         if m == mode then list[#list + 1] = src end
     end
-    return list, GfModeRegistre.capacite(mode)
+    return list
 end
 
 local function isAdmin(src)
