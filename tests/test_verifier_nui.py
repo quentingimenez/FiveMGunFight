@@ -39,6 +39,20 @@ LIGNE_PRET = "[gf_testbridge] prêt (développement)"
 LIGNE_CLIENT = "[gf_testbridge] client prêt id=1"
 
 
+class HorlogeFactice:
+    """Remplace le module time de verifier_nui : seul dormir() la fait avancer.
+
+    Une attente de 180 s ne prend aucun temps réel. Il n'y a pas de sleep ici :
+    un appel réel échoue (AttributeError) au lieu d'attendre.
+    """
+
+    def __init__(self) -> None:
+        self.maintenant = 0.0
+
+    def monotonic(self) -> float:
+        return self.maintenant
+
+
 class ContexteFaux:
     """Contexte injectable, sans effet de bord hors du test."""
 
@@ -49,6 +63,7 @@ class ContexteFaux:
         self.fermetures_client = 0
         self.lancements_client = 0
         self.dormi: list[float] = []
+        self.horloge = HorlogeFactice()
         self.erreurs: list[str] = []
         self.similarity = similarity
         self._client_actif = client_actif
@@ -112,6 +127,7 @@ class ContexteFaux:
 
     def dormir(self, secondes: float) -> None:
         self.dormi.append(secondes)
+        self.horloge.maintenant += secondes
         self.journal.extend(self.lignes_dormi.pop(0) if self.lignes_dormi else [])
 
     def activer_rapport(self, page: str, action: str, rapport: str) -> None:
@@ -134,7 +150,9 @@ def options(**modifications):
 class ExecutionNui(unittest.TestCase):
     def lancer(self, contexte, dossier, pages=None, **modifications):
         sortie = io.StringIO()
-        with redirect_stdout(sortie), redirect_stderr(sortie):
+        with redirect_stdout(sortie), redirect_stderr(sortie), mock.patch.object(
+            verifier, "time", contexte.horloge
+        ):
             code = verifier.executer(
                 contexte,
                 pages if pages is not None else PAGES_DEFAUT,
@@ -261,6 +279,20 @@ class ExecutionNui(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("Délai", sortie)
         self.assertIn("connecté", sortie)
+        # Le délai se mesure sur l'horloge simulée : 180 s d'attente donnent
+        # environ 900 pas de INTERVALLE_JOURNAL, pas des millions d'appels.
+        appels = len(contexte.dormi)
+        self.assertLessEqual(
+            appels,
+            verifier.DELAI_CLIENT / verifier.INTERVALLE_JOURNAL + 2,
+            f"dormir() appelé {appels} fois : l'attente du délai se fait sur "
+            "l'horloge réelle, pas sur l'horloge simulée",
+        )
+        self.assertAlmostEqual(
+            sum(contexte.dormi),
+            verifier.DELAI_CLIENT,
+            delta=verifier.INTERVALLE_JOURNAL,
+        )
 
     def test_sortie_dans_depot_refusee(self) -> None:
         contexte = ContexteFaux()
