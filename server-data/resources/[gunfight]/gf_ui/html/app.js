@@ -192,32 +192,7 @@ function announce(d) {
 }
 
 // ------------------------------------------------------------------ Classement
-function renderScoreboard(d) {
-    const sb = $('#scoreboard');
-    const thead = $('thead', sb);
-    const tbody = $('tbody', sb);
-    thead.replaceChildren();
-    tbody.replaceChildren();
-
-    if (!d) {
-        $('.sb-title', sb).textContent = 'Classement';
-        $('.sb-empty', sb).classList.remove('hidden');
-        return;
-    }
-    $('.sb-title', sb).textContent = d.title ?? 'Classement';
-    $('.sb-empty', sb).classList.toggle('hidden', (d.rows || []).length > 0);
-
-    const hr = el('tr');
-    (d.columns || []).forEach(c => hr.appendChild(el('th', null, c)));
-    thead.appendChild(hr);
-
-    (d.rows || []).forEach(r => {
-        const tr = el('tr');
-        (r.cells || []).forEach(c => tr.appendChild(el('td', null, c)));
-        if (r.color && tr.firstChild) tr.firstChild.style.borderLeftColor = r.color;
-        tbody.appendChild(tr);
-    });
-}
+const scoreboardView = ScoreboardView.create($('#scoreboard'));
 
 function renderMatchResults(data) {
     const screen = $('#match-results');
@@ -584,8 +559,8 @@ window.addEventListener('message', (event) => {
         case 'kill': showKill(msg.data || {}); break;
         case 'announce': announce(msg.data); break;
         case 'notify': addToast(msg.data); break;
-        case 'scoreboard': renderScoreboard(msg.data); break;
+        case 'scoreboard': scoreboardView.set(msg.data); break;
         case 'match_results': renderMatchResults(msg.data); break;
-        case 'scoreboard_visible': $('#scoreboard').classList.toggle('hidden', !msg.visible); break;
+        case 'scoreboard_visible': scoreboardView.show(Boolean(msg.visible)); break;
     }
 });

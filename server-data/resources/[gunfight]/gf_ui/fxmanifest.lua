@@ -13,6 +13,7 @@ files {
     'html/style.css',
     'html/hudfmt.js',
     'html/loadout.js',
+    'html/scoreboard.js',
     'html/app.js',
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',

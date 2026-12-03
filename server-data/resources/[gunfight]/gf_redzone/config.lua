@@ -34,6 +34,17 @@ Config.Loadout = {
 -- Annonce à tout le monde quand quelqu'un atteint ces séries de kills
 Config.StreakAnnounces = { 5, 10, 15, 20 }
 
+-- Tableau des scores (tableau.lua). Fermé, un joueur ne reçoit que les premiers
+-- et sa propre ligne ; ouvert ou en fin de partie, il reçoit toutes les lignes.
+-- Rien ne part si ce qu'il a déjà est à jour.
+Config.Scoreboard = {
+    top = 10,         -- lignes envoyées en version légère, en plus de celle du joueur
+    lightMs = 3000,   -- délai minimal (ms) entre deux versions légères
+    fullMs = 2000,    -- délai minimal (ms) entre deux tableaux complets en cours de partie
+}
+-- Ouvertures du tableau acceptées par joueur : max par fenêtre (ms)
+Config.ScoreboardRateLimit = { max = 10, window = 5000 }
+
 -- Zones de secours (utilisées seulement si aucune map n'a été créée avec /editor).
 -- Les points de départ sont générés automatiquement autour du cercle.
 Config.Zones = {

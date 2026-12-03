@@ -33,7 +33,8 @@
     "gf:playerKilled",
     "gf_core:modeChanged",
     "gf_core:spawned",
-    "gf_inventory:selectionChanged"
+    "gf_inventory:selectionChanged",
+    "gf_ui:scoreboardOpen"
   ],
   "state_bags": {
     "ecrit": [],

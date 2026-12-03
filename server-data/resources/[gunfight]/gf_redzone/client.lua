@@ -161,6 +161,12 @@ local function nettoyerMort()
     end)
 end
 
+-- Classement ouvert ou fermé (touche de gf_ui) : le serveur n'envoie toutes les
+-- lignes que pendant ce temps. Hors redzone (map absente), rien à demander.
+AddEventHandler('gf_ui:scoreboardOpen', function(ouvert)
+    if map then TriggerServerEvent('gf_redzone:scoreboard', ouvert) end
+end)
+
 -- ---------------------------------------------------------------- Boucle
 CreateThread(function()
     while true do

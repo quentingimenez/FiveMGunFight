@@ -67,6 +67,8 @@ globals = {
   "GFPass",
   -- Règle de dégâts de la redzone, partagée serveur / client (gf_redzone/regles.lua).
   "GFRedzoneRegles",
+  -- Tableau des scores de la redzone (gf_redzone/tableau.lua).
+  "GFRedzoneTableau",
   -- Anti-écrasement en redzone et en attaque (gf_core/ecrasement.lua).
   "GfEcrasement",
   -- Crosshair du menu pause : formes et profils (gf_menu/crosshair_regles.lua).

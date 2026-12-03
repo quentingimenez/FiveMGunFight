@@ -8,6 +8,8 @@ version '1.0.0'
 
 shared_script 'config.lua'
 shared_script 'regles.lua'
+server_script '@gf_core/rate_limit.lua'
+server_script 'tableau.lua'
 server_script 'server.lua'
 server_script 'mode.lua'
 client_script 'client.lua'
