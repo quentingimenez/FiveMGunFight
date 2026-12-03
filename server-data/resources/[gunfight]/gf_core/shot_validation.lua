@@ -77,6 +77,35 @@ function ShotValidation.ensembleArmes(noms)
     return ensemble
 end
 
+-- Entrée d'un tireur, créée au besoin. nil quand `etat` n'est pas une table.
+local function entree(etat, tireur)
+    if type(etat) ~= 'table' then return nil end
+    if type(etat[tireur]) ~= 'table' then etat[tireur] = {} end
+    return etat[tireur]
+end
+
+--- Note la mort d'un tireur ; `oublier` l'efface à l'apparition suivante.
+--- La première mort est gardée : se redéclarer mort ne prolonge pas la tolérance.
+--- @param etat table|nil
+--- @param tireur any
+--- @param instant number horloge du serveur
+function ShotValidation.marquerMort(etat, tireur, instant)
+    if not estNombreFini(instant) then return end
+    local connue = entree(etat, tireur)
+    if connue and connue.mort == nil then connue.mort = instant end
+end
+
+--- Règles d'un tireur : les règles communes plus son loadout.
+--- @param communes table
+--- @param autorisees table|nil ensemble de hashes, nil si inconnu
+--- @return table
+function ShotValidation.reglesTireur(communes, autorisees)
+    local regles = {}
+    for cle, valeur in pairs(communes) do regles[cle] = valeur end
+    regles.autorisees = autorisees
+    return regles
+end
+
 --- Vérifie une touche d'arme.
 ---
 --- `touche` = {
@@ -84,24 +113,32 @@ end
 ---   degat = data.weaponDamage,
 ---   composant = data.hitComponent,
 ---   instant = data.damageTime ou GetGameTimer() fourni par l'appelant,
+---   maintenant = horloge du serveur (tireur mort), nil = non contrôlé,
+---   distance = mètres entre les deux joueurs, nil = non contrôlée,
 --- }
 ---
 --- `regles` = {
 ---   autorisees = ensemble de hashes ou nil (loadout),
----   toujoursAutorisees = ensemble de hashes (poings, véhicule…),
+---   exigerLoadout = true pour refuser un loadout inconnu (nil),
+---   toujoursAutorisees = ensemble de hashes (poings),
 ---   plafonds = { [hash] = { corps = n, tete = n } },
 ---   composantsTete = { [n] = true },
 ---   cadences = { [hash] = millisecondes },
 ---   toleranceMs = n,
+---   toleranceMortMs = n, nil = un tireur mort n'est pas contrôlé,
+---   distanceMax = mètres, nil = distance non contrôlée,
+---   actions = { [motif] = 'journal' } pour signaler sans refuser,
 --- }
 ---
 --- L'état `etat` est une table indexée par tireur, dont chaque entrée est
---- { arme = hash, instant = nombre }. Il n'est modifié que si la touche est
---- acceptée par la cadence (les armes toujours autorisées ne le sont pas).
+--- { arme, instant, armeLibre, instantLibre, mort }. Il n'est modifié que si la
+--- touche est acceptée. Les armes toujours autorisées (« libres ») ont leur
+--- propre mémoire : alterner tir et poing ne remet aucune cadence à zéro.
 ---
---- Retourne (ok, raison). `raison` vaut 'ok' quand ok est vrai, sinon
---- 'arme-invalide', 'degat-invalide', 'arme-hors-loadout', 'degat-plafond'
---- ou 'cadence'.
+--- Retourne (ok, raison). Refus : 'arme-invalide', 'degat-invalide',
+--- 'tireur-mort', 'distance', 'loadout-inconnu', 'arme-hors-loadout',
+--- 'degat-plafond', 'cadence', 'poing-degat' ou 'poing-cadence'.
+--- Accepté : 'ok', ou 'journal-<motif>' quand le motif est en mode journal.
 --- @param etat table
 --- @param tireur any
 --- @param touche table
@@ -118,17 +155,36 @@ function ShotValidation.verifierTouche(etat, tireur, touche, regles)
 
     regles = type(regles) == 'table' and regles or {}
 
-    -- Poings, véhicule, etc. : contrôlés nulle part, état inchangé.
-    if type(regles.toujoursAutorisees) == 'table' and regles.toujoursAutorisees[arme] then
-        return true, 'ok'
+    -- Un motif en mode journal est signalé sans refuser. Toute autre valeur,
+    -- faute de frappe comprise, refuse.
+    local signal = 'ok'
+    local function refuse(motif)
+        if type(regles.actions) ~= 'table' or regles.actions[motif] ~= 'journal' then return true end
+        if signal == 'ok' then signal = 'journal-' .. motif end
+        return false
     end
 
-    -- Un loadout vide (nil) signifie "aucun équipement enregistré" : on ne
-    -- filtre pas dans ce cas, pour ne pas bloquer les tirs légitimes.
-    if regles.autorisees ~= nil then
-        if type(regles.autorisees) ~= 'table' or not regles.autorisees[arme] then
-            return false, 'arme-hors-loadout'
-        end
+    local precedent = type(etat) == 'table' and type(etat[tireur]) == 'table' and etat[tireur] or {}
+
+    -- Tireur mort : un tir parti juste avant la mort peut arriver après elle.
+    if estNombreFini(regles.toleranceMortMs) and estNombreFini(touche.maintenant) and precedent.mort
+        and touche.maintenant - precedent.mort > regles.toleranceMortMs
+        and refuse('tireur-mort') then
+        return false, 'tireur-mort'
+    end
+
+    if estNombreFini(regles.distanceMax) and estNombreFini(touche.distance)
+        and touche.distance > regles.distanceMax and refuse('distance') then
+        return false, 'distance'
+    end
+
+    local libre = type(regles.toujoursAutorisees) == 'table' and regles.toujoursAutorisees[arme] or false
+
+    -- Loadout inconnu (nil) : filtré seulement si la règle l'exige.
+    if not libre and regles.autorisees == nil then
+        if regles.exigerLoadout and refuse('loadout-inconnu') then return false, 'loadout-inconnu' end
+    elseif not libre and (type(regles.autorisees) ~= 'table' or not regles.autorisees[arme]) then
+        if refuse('arme-hors-loadout') then return false, 'arme-hors-loadout' end
     end
 
     -- Plafond de dégât : la tête utilise son propre plafond lorsqu'il est
@@ -141,8 +197,9 @@ function ShotValidation.verifierTouche(etat, tireur, touche, regles)
             local maximum = estTete and plafondArme.tete or nil
             if maximum == nil then maximum = plafondArme.corps end
 
-            if estNombreFini(maximum) and degat > maximum then
-                return false, 'degat-plafond'
+            local motif = libre and 'poing-degat' or 'degat-plafond'
+            if estNombreFini(maximum) and degat > maximum and refuse(motif) then
+                return false, motif
             end
         end
     end
@@ -151,36 +208,36 @@ function ShotValidation.verifierTouche(etat, tireur, touche, regles)
     -- même tireur avec la même arme. Un intervalle nul (plusieurs projectiles
     -- d'un même tir) est toléré, un intervalle négatif (désordre réseau) est
     -- accepté sans écraser l'état.
-    local precedent = type(etat) == 'table' and etat[tireur] or nil
+    local champArme = libre and 'armeLibre' or 'arme'
+    local champInstant = libre and 'instantLibre' or 'instant'
     local tolerance = estNombreFini(regles.toleranceMs) and regles.toleranceMs or 0
     local instantValide = estNombreFini(touche.instant)
-    if type(regles.cadences) == 'table' then
-        local cadence = regles.cadences[arme]
-        -- Aucune soustraction si un des deux instants n'est pas un nombre fini
-        -- (champ réseau inattendu) : la touche est acceptée sans contrôle.
-        if estNombreFini(cadence) and type(precedent) == 'table' and precedent.arme == arme
-            and instantValide and estNombreFini(precedent.instant) then
-            local intervalle = touche.instant - precedent.instant
-            if intervalle > 0 and intervalle < cadence - tolerance then
-                return false, 'cadence'
-            end
-            if intervalle < 0 then
-                -- Désordre réseau : on ne met pas à jour l'état.
-                return true, 'ok'
-            end
+    local cadence = type(regles.cadences) == 'table' and regles.cadences[arme] or nil
+    -- Aucune soustraction si un des deux instants n'est pas un nombre fini
+    -- (champ réseau inattendu) : la touche est acceptée sans contrôle.
+    if estNombreFini(cadence) and precedent[champArme] == arme
+        and instantValide and estNombreFini(precedent[champInstant]) then
+        local intervalle = touche.instant - precedent[champInstant]
+        local motif = libre and 'poing-cadence' or 'cadence'
+        if intervalle > 0 and intervalle < cadence - tolerance and refuse(motif) then
+            return false, motif
         end
+        -- Désordre réseau : on ne met pas à jour l'état.
+        if intervalle < 0 then return true, signal end
     end
 
     -- On ne mémorise qu'un instant fini, sous peine de corrompre l'état pour
-    -- les touches suivantes (et de lever une erreur sur la soustraction).
-    if not instantValide then return true, 'ok' end
-    if type(etat) == 'table' then
-        etat[tireur] = { arme = arme, instant = touche.instant }
+    -- les touches suivantes (et de lever une erreur sur la soustraction). Une
+    -- arme libre sans cadence réglée n'a rien à mémoriser.
+    if not instantValide or (libre and cadence == nil) then return true, signal end
+    local memoire = entree(etat, tireur)
+    if memoire then
+        memoire[champArme], memoire[champInstant] = arme, touche.instant
     end
-    return true, 'ok'
+    return true, signal
 end
 
---- Oublie la dernière touche acceptée d'un tireur (mort, changement de mode…).
+--- Oublie un tireur : dernières touches et mort (apparition, changement de mode…).
 --- Ne fait rien quand `etat` n'est pas une table.
 --- @param etat table|nil
 --- @param tireur any

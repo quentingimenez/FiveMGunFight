@@ -96,6 +96,20 @@ essai**.
 - **Le 2ᵉ argument de `ClonePed` est `isNetwork`, pas l'angle** :
   `ClonePed(ped, isNetwork, bScriptHostPed, copyHeadBlendFlag)`. Un angle non
   nul à cette place crée un clone en réseau, que les autres joueurs reçoivent.
+- **`overrideDefaultDamage` ne prouve pas une triche.** D'après la doc de
+  `ServerGameState.cpp` (cfx), `weaponDamage` n'est valide que si ce drapeau est
+  levé ; sinon le jeu déduit les dégâts des métadonnées de l'arme, et
+  `CWeaponDamageEvent::Parse` met `weaponDamage` à `0`. Les tirs honnêtes relevés
+  en production annoncent 31 à 50 : ils portent donc ce drapeau. `willKill` est,
+  selon la même doc, l'avis du client du tireur : un tir mortel honnête le porte
+  aussi (`tests/lua/core_tirs_test.lua`). Aucun des deux ne fonde un refus. Le
+  journal `gf_match_events` garde `degats` et `willKill`.
+- **Un joueur ne voit plus les autres au-delà de 424 m, par défaut.** Le rayon
+  de synchronisation OneSync sans réglage vaut 424 m (`GetDistanceCullingRadius`,
+  `ServerGameState.h`), et le dépôt ne règle aucun rayon (`server.cfg`,
+  `resources/`). `Config.ShotValidation.maxDistance` (700 m) laisse une marge
+  au-dessus : c'est une déduction du code, non mesurée en jeu. Si la portée
+  OneSync change, revoir aussi `Config.MaxKillDistance`.
 
 ## 3. Textures et fond de scène
 

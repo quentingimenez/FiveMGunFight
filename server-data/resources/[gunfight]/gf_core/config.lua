@@ -63,6 +63,11 @@ Config.ReadyRateLimit = { max = 1, window = 5000 }
 -- (à 1000 m d'altitude).
 Config.SpawnConfirmDistance = 100.0
 
+-- Règle de dégât d'un mode (AllowDamage) qui plante : 'accepter' laisse passer
+-- le tir (une panne ne bloque pas la partie), 'refuser' annule le dégât. Dans
+-- les deux cas l'erreur est écrite en console, au plus une fois par période.
+Config.ModeRuleErrorAction = 'accepter'
+
 -- Journalisation des refus : au plus un message par joueur et par fenêtre,
 -- pour qu'un client qui insiste ne remplisse pas la console.
 Config.RefusLogRateLimit = { max = 1, window = 60000 }
@@ -402,11 +407,10 @@ Config.SelectionArmour = 100
 --   véhicule (écrasement, percussion). Les explosions elles-mêmes sont aussi
 --   annulées par explosionEvent.
 -- damageCaps : par nom d'arme, plafonds de dégâts { body = n, head = n }.
---   LAISSE VIDE tant que le chantier C6 n'a pas extrait les valeurs de
---   weapons.meta : ne jamais inventer de chiffre.
+--   ARMES À FEU : LAISSE VIDE tant que le chantier C6 n'a pas extrait les
+--   valeurs de weapons.meta : ne jamais inventer un chiffre qui refuse un tir.
 -- fireIntervals : par nom d'arme, millisecondes entre deux tirs.
---   LAISSE VIDE tant que le chantier C6 n'a pas extrait les valeurs de
---   weapons.meta : ne jamais inventer de chiffre.
+--   ARMES À FEU : LAISSE VIDE, même raison.
 -- headComponents : composants GTA comptés comme « tête ». À confirmer en jeu.
 -- networkToleranceMs : tolérance sur l'horodatage réseau des tirs.
 -- ---------------------------------------------------------------------------
@@ -414,10 +418,36 @@ Config.ShotValidation = {
     enabled = true,
     alwaysAllowed = { 'WEAPON_UNARMED' },
     forbidden = { 'WEAPON_EXPLOSION', 'WEAPON_RUN_OVER_BY_CAR', 'WEAPON_RAMMED_BY_CAR' },
-    damageCaps = {},
-    fireIntervals = {},
+    -- Poings : valeurs choisies, pas encore mesurées en jeu -> journal seulement.
+    damageCaps = { WEAPON_UNARMED = { body = 100 } },
+    fireIntervals = { WEAPON_UNARMED = 200 }, -- ms entre deux coups
     headComponents = { 20 },
     networkToleranceMs = 50,
+    -- Distance maximale entre tireur et victime, en mètres : la distance de
+    -- crédit de kill (MaxKillDistance) plus 100 m pour le lag. La portée de
+    -- synchronisation OneSync par défaut est 424 m (ServerGameState.h). Non
+    -- mesurée en jeu : journal par défaut (actions.distance).
+    maxDistance = Config.MaxKillDistance + 100.0,
+    -- Délai (ms) après la mort pendant lequel un tir encore accepté est toléré :
+    -- il part avant la mort et arrive après. Non mesuré : journal par défaut.
+    deadShooterGraceMs = 1500,
+    -- Tir d'un joueur sans loadout connu (Armes[src] == nil) : cette table est
+    -- vide entre setMode et la prochaine apparition, fenêtre non mesurée en jeu.
+    requireLoadout = true,
+    -- Par motif : 'refuser' annule le dégât, 'journal' le laisse passer et
+    -- l'écrit dans le journal des touches sous « journal-<motif> ». Seul
+    -- arme-hors-loadout annule par défaut (refus déjà mesuré en production) ;
+    -- les autres motifs attendent une mesure en jeu (chantiers C1 et C6).
+    actions = {
+        ['tireur-mort'] = 'journal',
+        ['distance'] = 'journal',
+        ['loadout-inconnu'] = 'journal',
+        ['arme-hors-loadout'] = 'refuser',
+        ['degat-plafond'] = 'journal',
+        ['cadence'] = 'journal',
+        ['poing-degat'] = 'journal',
+        ['poing-cadence'] = 'journal',
+    },
 }
 
 -- ---------------------------------------------------------------------------

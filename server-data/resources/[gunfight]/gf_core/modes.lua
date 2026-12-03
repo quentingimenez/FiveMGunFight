@@ -117,14 +117,14 @@ function GfModes.refusPlaces(registry, name, occupation, joueurs)
         :format(def.label, presents, def.maxPlayers, entrants)
 end
 
-function GfModes.allowDamage(registry, name, sender, victim, invoquer)
+-- Rend (autorisé, erreur). Une règle en erreur laisse passer le dégât, sauf si
+-- `refuserSiErreur` vaut true (Config.ModeRuleErrorAction) ; l'appelant la signale.
+function GfModes.allowDamage(registry, name, sender, victim, invoquer, refuserSiErreur)
     local def = GfModes.get(registry, name)
     if not def or not def.allowDamageExport then return true end
     if type(invoquer) ~= 'function' then return true end
     local ok, result = pcall(invoquer, def, sender, victim)
-    -- Erreur de callback : ne jamais bloquer les dégâts (comportement du pcall
-    -- côté core avant l'extraction du registre).
-    if not ok then return true end
+    if not ok then return refuserSiErreur ~= true, tostring(result) end
     return result
 end
 

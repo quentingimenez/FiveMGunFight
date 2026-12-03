@@ -187,4 +187,29 @@ do
     T.equal(joueurs[1], 'attack', 'la table n est pas modifiée')
 end
 
+-- ------------------------------------------- allowDamage : règle en erreur (SEC-24)
+do
+    local r = registre()
+    M.register(r, 'oui', { label = 'Oui', bucket = 1, allowDamageExport = 'AllowDamage' }, 'gf_oui')
+    local function plante() error('boom') end
+
+    local autorise, erreur = M.allowDamage(r, 'oui', 1, 2, plante)
+    T.equal(autorise, true, 'par défaut, une règle en erreur laisse passer')
+    T.check(tostring(erreur):find('boom', 1, true) ~= nil, 'erreur rendue à l\'appelant')
+
+    autorise, erreur = M.allowDamage(r, 'oui', 1, 2, plante, true)
+    T.equal(autorise, false, 'refus demandé : une règle en erreur refuse')
+    T.check(tostring(erreur):find('boom', 1, true) ~= nil, 'erreur rendue aussi au refus')
+
+    autorise, erreur = M.allowDamage(r, 'oui', 1, 2, function() return false end, false)
+    T.equal(autorise, false, 'refus normal de la règle')
+    T.equal(erreur, nil, 'refus normal : aucune erreur')
+
+    autorise, erreur = M.allowDamage(r, 'oui', 1, 2, function() return true end, true)
+    T.equal(autorise, true, 'le réglage ne change rien à une règle qui marche')
+    T.equal(erreur, nil, 'règle qui marche : aucune erreur')
+
+    T.equal(M.allowDamage(r, 'inconnu', 1, 2, plante, true), true, 'sans règle, rien à refuser')
+end
+
 T.finish('Registre des modes')

@@ -57,6 +57,8 @@ local REGLES_TIRS = {
     cadences = cadencesTirs,
     composantsTete = composantsTete,
     toleranceMs = Config.ShotValidation.networkToleranceMs,
+    toleranceMortMs = Config.ShotValidation.deadShooterGraceMs, distanceMax = Config.ShotValidation.maxDistance,
+    exigerLoadout = Config.ShotValidation.requireLoadout, actions = Config.ShotValidation.actions,
 }
 
 -- Rate-limits par joueur (voir rate_limit.lua et config.lua)
@@ -614,6 +616,7 @@ local function handleDeath(victim, weapon, essai, entree)
     end
 
     lastDeath[victim] = now
+    ShotValidation.marquerMort(etatTirs, victim, now) -- ses tirs seront refusés jusqu'à l'apparition
 
     -- Le tueur ne vient jamais du client : seulement du dernier dégât autorisé
     -- vu par weaponDamageEvent, récent et dans le même mode.
@@ -752,9 +755,9 @@ AddEventHandler('weaponDamageEvent', function(sender, data)
 
     -- Règle propre au mode (ex. limites de zone) : le mode enregistré fournit
     -- allowDamage(sender, victim) -> false pour bloquer.
-    if GfModeRegistre.def(sMode)
-        and GfModeRegistre.allowDamage(sMode, sender, victim) == false then
-        journaliserHit(sender, victim, data, false, 'regle-mode') -- refus : règle propre au mode
+    local autorise, erreurRegle = GfModeRegistre.allowDamage(sMode, sender, victim)
+    if autorise == false then -- refus : règle propre au mode, ou règle en erreur (Config.ModeRuleErrorAction)
+        journaliserHit(sender, victim, data, false, erreurRegle and 'regle-mode-erreur' or 'regle-mode')
         CancelEvent() return
     end
 
@@ -768,23 +771,19 @@ AddEventHandler('weaponDamageEvent', function(sender, data)
         return
     end
 
-    -- Validation des tirs : arme du loadout, plafonds de dégâts et cadence.
-    -- Inséré après les contrôles existants et avant la preuve de dégât.
+    -- Validation des tirs : tireur vivant, distance, arme du loadout, plafonds
+    -- de dégâts et cadence. Après les contrôles existants, avant la preuve de dégât.
+    local motif = 'ok'
     if Config.ShotValidation.enabled and sender ~= victim then
         local touche = {
             arme = data.weaponType,
             degat = data.weaponDamage,
             composant = data.hitComponent,
             instant = data.damageTime or GetGameTimer(),
+            maintenant = GetGameTimer(),
+            distance = Validation.distanceJoueurs(sender, victim, GetPlayerPed, GetEntityCoords),
         }
-        local regles = {
-            autorisees = Armes[sender],
-            toujoursAutorisees = REGLES_TIRS.toujoursAutorisees,
-            plafonds = REGLES_TIRS.plafonds,
-            composantsTete = REGLES_TIRS.composantsTete,
-            cadences = REGLES_TIRS.cadences,
-            toleranceMs = REGLES_TIRS.toleranceMs,
-        }
+        local regles = ShotValidation.reglesTireur(REGLES_TIRS, Armes[sender])
         local ok, raison = ShotValidation.verifierTouche(etatTirs, sender, touche, regles)
         if not ok then
             journaliserHit(sender, victim, data, false, raison) -- refus : motif renvoyé par ShotValidation
@@ -792,12 +791,13 @@ AddEventHandler('weaponDamageEvent', function(sender, data)
             journaliserRefus(sender, 'weaponDamageEvent', raison)
             return
         end
+        motif = raison -- 'ok', ou 'journal-…' pour un signalement sans refus
     end
 
     -- Dégât autorisé : c'est la seule preuve que le serveur gardera pour
     -- créditer un kill. `weaponType` est fourni par le serveur (data).
     if sender ~= victim then
-        journaliserHit(sender, victim, data, true, 'ok') -- touche acceptée, preuve de dégât enregistrée
+        journaliserHit(sender, victim, data, true, motif) -- touche acceptée, preuve de dégât enregistrée
         lastDamager[victim] = { src = sender, at = GetGameTimer(), weapon = data.weaponType }
 
         -- Marqueur de dégâts pour le tireur

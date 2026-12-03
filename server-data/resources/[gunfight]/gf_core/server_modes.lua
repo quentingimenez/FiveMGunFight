@@ -6,7 +6,9 @@
 -- =============================================================================
 
 local GfModes = _G.GfModes
+local RateLimit = _G.RateLimit
 local registre = GfModes.new()
+local erreursRegle = {} -- [mode] = signalement limité d'une règle en erreur
 
 local M = {}
 
@@ -72,10 +74,18 @@ end
 exports('CheckModePlaces', M.refusPlaces)
 exports('CountPlayersInMode', function(mode) return GfModes.countInMode(occupation, mode), M.capacite(mode) end)
 
+-- Rend (autorisé, erreur). Une règle en erreur est écrite en console, au plus
+-- une fois par mode et par période : chaque tir la rejoue.
 function M.allowDamage(mode, sender, victim)
-    return GfModes.allowDamage(registre, mode, sender, victim, function(def, source, cible)
+    local autorise, erreur = GfModes.allowDamage(registre, mode, sender, victim, function(def, source, cible)
         return exports[def.resource][def.allowDamageExport](source, cible)
-    end)
+    end, Config.ModeRuleErrorAction == 'refuser')
+    local reglage = Config.RefusLogRateLimit
+    if erreur and RateLimit.autoriser(erreursRegle, mode, reglage.max, reglage.window, GetGameTimer()) then
+        print(('^1[gf_core] règle de dégât en erreur, mode %s (%s) : %s^0')
+            :format(mode, autorise and 'tir accepté' or 'tir refusé', erreur))
+    end
+    return autorise, erreur
 end
 
 -- Les mondes de jeu n'ont ni piétons ni circulation (comme le lobby).

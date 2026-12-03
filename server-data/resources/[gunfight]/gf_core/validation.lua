@@ -55,6 +55,16 @@ function Validation.distance(a, b)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
+--- Distance entre deux joueurs, nil si le ped de l'un est absent : lire la
+--- position d'un ped absent lève une erreur dans FXServer.
+--- `pedDe(src)` et `coordsDe(ped)` sont les natives (voir server.lua).
+--- @return number|nil
+function Validation.distanceJoueurs(a, b, pedDe, coordsDe)
+    local pedA, pedB = pedDe(a), pedDe(b)
+    if not pedA or pedA == 0 or not pedB or pedB == 0 then return nil end
+    return Validation.distance(coordsDe(pedA), coordsDe(pedB))
+end
+
 --- Vérifie qu'un netId de véhicule peut être rattaché au joueur `src`.
 ---
 --- `deps` fournit les natives (voir server.lua) :
