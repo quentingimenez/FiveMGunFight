@@ -11,8 +11,8 @@ Unraid. Aucune commande de ce runbook ne modifie le dépôt ni le registre.
 
 **Principe** : les ressources viennent de l'image. Seules les données qui doivent
 survivre aux mises à jour sont montées depuis l'appdata : `maps.json` pour
-l'éditeur de maps, `characters.json` pour les personnages du lobby, `txData` pour
-txAdmin. Le modèle de production équivalent est `docker-compose.prod.yml` : il ne
+l'éditeur de maps, `characters.json` (ancien fichier des personnages, importé une
+fois en base), `txData` pour txAdmin. Le modèle de production équivalent est `docker-compose.prod.yml` : il ne
 monte aucun `server-data` complet, seulement `gf_maps/data` et `gf_lobby/data`,
 avec `GF_SEED_MAPS: "true"`.
 
@@ -110,10 +110,13 @@ les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
 
    La copie est conditionnelle : si le `maps.json` source est absent, le
    dossier reste vide et `GF_SEED_MAPS=true` amorcera le fichier depuis le
-   modèle de l'image au premier démarrage. De même, si l'ancien `characters.json`
-   est absent, le dossier personnages reste vide et `gf_lobby` le créera. Le
-   conteneur tourne en uid 10001 : le `chown` évite les `Permission denied` sur
-   `characters.json` après la migration.
+   modèle de l'image au premier démarrage. Si l'ancien
+   `characters.json` est absent, le dossier personnages reste vide : il n'y a
+   rien à importer, les personnages sont en base. **S'il existe, copie-le avant
+   le premier démarrage de la nouvelle image** : sans lui, les joueurs
+   referaient leur personnage, et l'import ne remplace jamais un personnage
+   refait. Le conteneur tourne en uid 10001 : le `chown` lui permet de lire le
+   fichier.
 
 3. Édite le conteneur dans l'UI Unraid (onglet Docker, clic sur
    `Gunfight-FXServer`, puis *Edit*) :
@@ -197,6 +200,8 @@ docker logs Gunfight-FXServer 2>&1 | grep -E 'Build|Started resource gf_'
   `/opt/fivem/txData` ;
 - les tables `gf_stats_players` et `gf_schema_version` existent dans la base
   `gunfight` (commandes du paragraphe Prérequis) ;
+- si un ancien `characters.json` existait, les logs affichent une fois
+  `import des personnages terminé : N en base` et le fichier est toujours là ;
 - un personnage créé en jeu survit à un redémarrage du conteneur :
   `docker restart Gunfight-FXServer` puis reconnexion au lobby ;
 - les logs affichent `Build            : <sha court>`, `Started resource oxmysql`,
@@ -233,7 +238,8 @@ il remet seulement le conteneur dans son état antérieur.
 | Badge figé sur `b8b4a5c · HOTFIX` | montage complet toujours actif | relis `docker inspect Gunfight-FXServer` : toute cible `/opt/fivem/server-data` exacte masque l'image ; refais l'étape 3 |
 | Maps vides ou éditeur repart de zéro | mauvais chemin de montage ou guillemets oubliés autour de `[gunfight]` | vérifie `ls -l /mnt/user/appdata/fivemgunfight/maps/maps.json` et la cible exacte du montage ; `GF_SEED_MAPS=true` ne remplace pas un fichier existant |
 | `[gf_stats] MariaDB sans réponse` | migrations `gf_db` non appliquées, mot de passe différent ou `DB_HOST` erroné | cherche d'abord `[gf_db] ERREUR ...` dans les logs du conteneur jeu et corrige la connexion ou la migration signalée ; vérifie ensuite que `MARIADB_PASSWORD` du conteneur jeu correspond à celui du conteneur MariaDB, et que `DB_HOST=mariadb` sur le réseau `fivem-net`. Ne jamais importer un SQL à la main : `gf_db` applique le schéma au démarrage, même sur une base existante |
-| `Permission denied` sur `characters.json` | dossier `characters` appartient à un autre uid | `chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/characters`, puis redémarre `Gunfight-FXServer` |
+| Pas de ligne `import des personnages terminé` alors que le fichier existe ; joueurs sans personnage provisoires, création refusée | dossier `characters` illisible pour l'uid 10001, ou fichier abîmé (`ERREUR data/characters.json illisible`) | `chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/characters`, ou remets le fichier depuis une sauvegarde, puis redémarre `Gunfight-FXServer` (les joueurs qui ont une ligne en base ne sont pas touchés) |
+| « personnage provisoire » en jeu | la base ne répond pas | comme pour `[gf_stats] MariaDB sans réponse` ; aucun personnage n'est perdu, ils reviennent seuls. Pendant la panne, une création ou une retouche est refusée (« Enregistrement impossible ») et ne reste pas à moitié enregistrée |
 | `server.cfg` personnalisé perdu après la migration | modifications faites à la main dans l'ancien `server-data` | porte-les dans `server-data/server.cfg` du dépôt par une pull request : un conteneur mis à jour ne lit plus l'ancien fichier |
 | Erreur de licence au démarrage | variable `LICENSE_KEY` retirée par erreur pendant l'édition | conserve toutes les variables existantes ; la valeur est à saisir dans l'UI Unraid, jamais dans un fichier versionné |
 

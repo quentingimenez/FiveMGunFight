@@ -5,7 +5,17 @@ Config.DefaultMode = 'attack'
 Config.BucketBase = 1000
 Config.RequestCooldownMs = 500 -- cadence minimale des lectures NUI (state, joueurs)
 Config.QueueBroadcastMs = 500 -- au plus une diffusion de la file à tout le lobby par intervalle
-Config.CharacterStorage = 'data/characters.json'
+-- Personnages en base (ADR 0017). Délais choisis, pas mesurés : une lecture par
+-- clé primaire répond en quelques ms quand la base va bien.
+Config.CharacterStore = {
+  legacyFile = 'data/characters.json', -- ancien fichier : lu pour l'import, jamais écrit
+  queryTimeoutMs = 5000,   -- sans réponse : lecture = personnage provisoire ; écriture = non enregistrée
+  retryMs = 5000,          -- entre deux essais de lecture (une écriture n'est pas rejouée)
+  importTimeoutMs = 30000, -- par lot d'import
+  importRetryMs = 60000,   -- entre deux essais d'import
+  importChunk = 100,       -- personnages par lot d'import
+  maxBytes = 16384,        -- taille maximale d'un personnage enregistré
+}
 Config.PedModels = {
   male = 'mp_m_freemode_01',
   female = 'mp_f_freemode_01',
@@ -25,6 +35,8 @@ Config.Character = {
   -- Apparence avancée : plafonds appliqués côté client et côté serveur.
   maxTattoos = 24,
   maxTattoosPerZone = 4,
+  -- Personnage provisoire quand la base ne répond pas : jamais enregistré.
+  temporary = { gender = 'male', seed = 1337, skin = 0 },
 }
 
 -- File par escouade pour les modes 20-30 : le chef inscrit l'escouade, le

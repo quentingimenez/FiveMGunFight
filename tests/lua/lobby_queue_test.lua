@@ -307,9 +307,13 @@ local function newServer()
     env.GetPlayerIdentifiers = function(src)
         return { 'license:test' .. tostring(src) }
     end
-    env.json = {
-        encode = function() return '{}' end,
-        decode = function() return nil end,
+    env.json = dofile(repoRoot() .. '/tests/lua/lib/json.lua')
+    -- Base des personnages (characters.lua) : import déjà fait, aucune ligne,
+    -- réponse immédiate. Les pannes sont testées dans lobby_characters_test.lua.
+    env.MySQL = {
+        query = function(sql, _params, cb)
+            cb(sql:find('gf_character_imports', 1, true) and { { source = 'fait' } } or {})
+        end,
     }
 
     env.RegisterNetEvent = function(name, handler)
@@ -342,6 +346,7 @@ local function newServer()
             end,
             CountPlayersInMode = function() return 0 end,
         },
+        gf_db = { Pret = function() return true end },
         gf_attack = {
             CanJoin = function() return canJoin end,
             RegisterSquads = function(self, escouades)
@@ -392,6 +397,8 @@ local function newServer()
         'queue.lua',
         'diffusion.lua',
         'etat.lua',
+        'character_store.lua',
+        'characters.lua',
         'fichier.lua',
         'escouade.lua',
         'lancement.lua',

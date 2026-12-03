@@ -13,7 +13,6 @@ local ADMIN_ACE = 'gunfight.admin'
 local Players = {}   -- [src] = { identifier, character, partyId, inLobby, ... }
 local Parties = {}   -- [id]  = { id, leader, members = {src...}, selectedMode, launching }
 local Invites = {}   -- [src] = { partyId, from, expiresAt }
-local Store = {}     -- [identifier] = character
 
 -- File de recherche par escouade, fournie par queue.lua (chargé avant ce fichier).
 -- Les inscriptions survivent au lancement d'un match et sont visibles de tous.
@@ -82,6 +81,10 @@ local function nomPersonnage(src)
     return nom
 end
 
+-- Plus grande date acceptée (secondes) : un nombre infini ou démesuré, forgé par
+-- un client, rendrait le personnage illisible une fois encodé.
+local CREATED_AT_MAX = 4294967295
+
 local function normalizeCharacter(raw)
     if type(raw) ~= 'table' then return nil end
 
@@ -105,7 +108,8 @@ local function normalizeCharacter(raw)
     if skin < 0 then skin = 0 end
     if skin > Config.Character.skins - 1 then skin = Config.Character.skins - 1 end
 
-    local createdAt = tonumber(raw.createdAt) or os.time()
+    local createdAt = tonumber(raw.createdAt)
+    if not (createdAt and createdAt >= 0 and createdAt <= CREATED_AT_MAX) then createdAt = os.time() end
     local character = {
         name = name,
         gender = gender,
@@ -114,7 +118,7 @@ local function normalizeCharacter(raw)
         createdAt = math.floor(createdAt),
     }
     -- Personnage v1 sans apparence : le schéma produit les valeurs par défaut
-    -- du seed. La forme normalisée est ensuite sauvegardée à l'arrêt.
+    -- du seed.
     if type(GFLobbyAppearanceSchema) == 'table'
         and type(GFLobbyAppearanceSchema.normalize) == 'function' then
         character.appearance = GFLobbyAppearanceSchema.normalize(
@@ -122,45 +126,6 @@ local function normalizeCharacter(raw)
         )
     end
     return character
-end
-local function loadCharacters()
-    local raw = LoadResourceFile(RESOURCE, Config.CharacterStorage)
-    if not raw or raw == '' then
-        log('Aucun personnage enregistré.')
-        return
-    end
-
-    local ok, decoded = pcall(json.decode, raw)
-    if not ok or type(decoded) ~= 'table' then
-        log('Fichier de personnages illisible, aucun personnage chargé.')
-        return
-    end
-
-    local characters = decoded.characters or decoded
-    if type(characters) ~= 'table' then
-        log('Fichier de personnages invalide, aucun personnage chargé.')
-        return
-    end
-
-    local count = 0
-    for identifier, rawCharacter in pairs(characters) do
-        if type(identifier) == 'string' then
-            local character = normalizeCharacter(rawCharacter)
-            if character then
-                Store[identifier] = character
-                count = count + 1
-            end
-        end
-    end
-    log(('%d personnage(s) chargé(s).'):format(count))
-end
-
-local function saveCharacters()
-    local payload = json.encode({ version = 1, characters = Store })
-    local ok = SaveResourceFile(RESOURCE, Config.CharacterStorage, payload, -1)
-    if not ok then
-        log('Échec de sauvegarde de ' .. Config.CharacterStorage)
-    end
 end
 local function notify(src, message, level)
     if not src or not message then return end
@@ -178,7 +143,11 @@ local function ensurePlayer(src)
     player = {
         identifier = identifier,
         persistent = persistent,
-        character = Store[identifier],
+        character = nil,        -- lu en base par characters.lua
+        characterReady = false, -- vrai quand la lecture a répondu (ou son délai passé)
+        stored = false,         -- vrai quand la base a répondu pour CE joueur (ligne lue ou absente)
+        saving = false,         -- une écriture de personnage est en attente de la base
+        temporary = false,      -- personnage provisoire : rien n'est enregistré
         partyId = nil,
         inLobby = false,
         lastInvite = 0,
@@ -190,6 +159,7 @@ local function ensurePlayer(src)
         lastVote = 0,
     }
     Players[src] = player
+    M.loadCharacter(src, player)
     return player
 end
 
@@ -372,6 +342,10 @@ local envoiPrevu = false
 
 local function sendState(src)
     enAttente[src] = nil
+    -- Personnage pas encore lu en base : pas d'état, sinon la NUI ouvrirait le
+    -- créateur à tort (app.js, applyState). characters.lua renverra l'état ensuite.
+    local player = Players[src]
+    if not player or not player.characterReady then return end
     local state = buildState(src)
     if state then
         TriggerClientEvent('gf_lobby:state', src, state)
@@ -404,7 +378,6 @@ M.ADMIN_ACE = ADMIN_ACE
 M.Players = Players
 M.Parties = Parties
 M.Invites = Invites
-M.Store = Store
 M.Queue = Queue
 M.Votes = Votes
 M.log = log
@@ -416,8 +389,6 @@ M.avatarOf = avatarOf
 M.findParty = findParty
 M.findIdentifier = findIdentifier
 M.normalizeCharacter = normalizeCharacter
-M.loadCharacters = loadCharacters
-M.saveCharacters = saveCharacters
 M.isModeAvailable = isModeAvailable
 M.findMode = findMode
 M.defaultModeId = defaultModeId

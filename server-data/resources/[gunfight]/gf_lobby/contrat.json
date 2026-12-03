@@ -16,6 +16,7 @@
     "gf_core:CountPlayersInMode",
     "gf_core:GetMode",
     "gf_core:SetMode",
+    "gf_db:Pret",
     "gf_thumbs:Get"
   ],
   "emet": [
@@ -57,7 +58,9 @@
   },
   "dependances": {
     "dures": [
-      "gf_core"
+      "gf_core",
+      "gf_db",
+      "oxmysql"
     ],
     "optionnelles": [
       "gf_admin",

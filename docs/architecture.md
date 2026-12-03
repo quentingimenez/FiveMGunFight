@@ -70,7 +70,7 @@ sha court du commit **réellement construit**, et suit donc l'image déployée.
 Le passage par la convar est volontaire : la convar est posée par l'image qui
 tourne, donc le badge ne peut pas annoncer plus récent qu'elle. En production,
 les ressources viennent **toujours** de l'image ; seuls `gf_maps/data` (maps),
-`gf_lobby/data` (personnages), `gf_thumbs/thumbs` (photos des menus) et
+`gf_lobby/data` (ancien fichier des personnages), `gf_thumbs/thumbs` (photos des menus) et
 `gf_vehicles/custom` (véhicule de base, customs) peuvent être des volumes ; les deux
 derniers sont complétés depuis l'image au démarrage (`GF_SEED_DATA`, `cp -Rn` : rien
 n'est écrasé). Monter tout `server-data`
@@ -180,7 +180,7 @@ modifiées, démarrées avant nos ressources.
 | `gf_killcam` | killcam : vraie vidéo de l’écran du tueur avec HUD et heure (page NUI, anneau de 30 s chez chaque joueur, ADR 0012), clip envoyé par morceaux du tueur au serveur, relayé à la victime (ticket ouvert sur `gf:playerKilled`), lecteur WebCodecs, liste et relecture admin, clips gardés 10 minutes en mémoire | `config.lua` (partagé), `capture.lua`, `parts.lua`, `store.lua`, `server.lua`, `html/` (page `ui_page` : capture, anneau, lecteur `lecteur.js`, démultiplexeur `demux.js`) |
 | `gf_ui` | interface NUI : HUD, kill feed, dégâts, annonces, classement, menu de choix des armes ; **pile des calques NUI** : une ressource qui ouvre une page appelle `exports.gf_ui:PushLayer(GetCurrentResourceName())`, puis `PopLayer` à la fermeture, et gf_lobby masque sa page tant qu'un calque est ouvert | `html/` (page `ui_page`), `layers.lua` (module pur), `client.lua` |
 | `gf_inventory` | armes possédées et équipées par joueur, casier, accessoires | `accessories.lua`, `server.lua` ; dépend de `oxmysql`, `gf_db`, `gf_core` et `gf_weapons` |
-| `gf_lobby` | lobby : création de personnage, profil Cfx.re (photo, pseudo), escouade, invitations, file d'attente, vote de la map d'Attaque, onglets du haut (Inventaire, Caisses, Boutique, Pass de combat, Leaderboard) et icônes Amis / Paramètres | `config.lua`, `appearance_schema.lua` (partagés), `queue.lua`, `cfx.lua` + `cfx_serveur.lua` (profil Cfx.re), `server.lua`, `appearance.lua`, `backdrop.lua`, `scene.lua`, `client.lua`, `hub.lua` (onglets : casier, classement, amis, pass de combat), `html/`, `data/` ; dépend de `gf_core` |
+| `gf_lobby` | lobby : création de personnage, profil Cfx.re (photo, pseudo), escouade, invitations, file d'attente, vote de la map d'Attaque, onglets du haut (Inventaire, Caisses, Boutique, Pass de combat, Leaderboard) et icônes Amis / Paramètres | `config.lua`, `appearance_schema.lua` (partagés), `queue.lua`, `character_store.lua` + `characters.lua` (personnages en base), `cfx.lua` + `cfx_serveur.lua` (profil Cfx.re), `server.lua`, `appearance.lua`, `backdrop.lua`, `scene.lua`, `client.lua`, `hub.lua` (onglets : casier, classement, amis, pass de combat), `html/`, `data/` ; dépend de `oxmysql`, `gf_db` et `gf_core` |
 | `gf_discord` | accès au serveur réservé aux membres du serveur Discord : à la connexion (`playerConnecting`, report), l'identifiant `discord:` est vérifié auprès de l'API Discord avec le jeton du bot ; refus avec le lien d'invitation, accès laissé ouvert si Discord est en panne, admins exemptés ; coupé sans jeton ni serveur configurés. Voir [`discord.md`](discord.md) | `acces.lua` (module pur, `tests/lua/discord_acces_test.lua`), `server.lua` |
 | `gf_maps` | éditeur de maps en jeu (`/editor`), liste (`/maps`), stockage `data/maps.json` ; caméra orbitale (cap et inclinaison) dans le module pur `camera.lua`, réglages dans `config.lua` | `html/`, `config.lua`, `camera.lua`, `server.lua`, `client.lua` |
 | `gf_attack` | mode Attaque de zone : deux équipes, manches en 3 phases (choix des armes, placement, combat), voitures, spectateur sur les alliés | `config.lua`, `server.lua`, `client.lua` |
@@ -288,13 +288,16 @@ journal des actions d'administration réussies, écrit de façon asynchrone par
 `0006` ajoute `attack_wins` (classement du lobby) à `gf_stats_players` et la
 table `gf_friends` (amis, par identifiant). La migration `0007` crée
 `gf_trefles` (solde de trèfles par identifiant) et `gf_crate_openings`
-(journal des caisses ouvertes). Les tables
+(journal des caisses ouvertes). La migration `0013` crée `gf_characters`
+(personnages du lobby, une ligne par joueur) et `gf_character_imports` (import
+de l'ancien fichier terminé). Les tables
 sont créées et mises à jour par les migrations de `gf_db` au démarrage de
 FXServer, même sur une base existante ; `gf_schema_version` y enregistre la
 version et la somme de chaque migration appliquée. La chaîne
 `mysql_connection_string` est générée dans `secrets.cfg`.
-Les personnages du lobby sont conservés dans le volume `gf_lobby/data`
-(`characters`).
+Le volume `gf_lobby/data` (`characters`) ne garde que l'ancien fichier des
+personnages : source de l'import, puis secours
+([ADR 0017](adr/0017-personnages-en-base.md)).
 
 ### Sauvegarde et restauration
 

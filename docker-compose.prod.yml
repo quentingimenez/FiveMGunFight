@@ -14,8 +14,8 @@
 #  docker/secrets.exemple/README.md.
 #
 #  server-data vient de l'image ; seules les données créées en jeu sont des
-#  volumes, pour survivre aux mises à jour : maps (gf_maps/data), personnages
-#  (gf_lobby/data), photos des menus (gf_thumbs/thumbs) et véhicule de base +
+#  volumes, pour survivre aux mises à jour : maps (gf_maps/data), ancien fichier
+#  des personnages (gf_lobby/data, importé en base : ADR 0017), photos des menus (gf_thumbs/thumbs) et véhicule de base +
 #  customs (gf_vehicles/custom).
 # =============================================================================
 services:

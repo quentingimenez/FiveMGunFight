@@ -291,7 +291,7 @@ Restauration extraite dans : $DESTINATION
   - $DESTINATION/base.sql
   - $DESTINATION/txdata/
   - $DESTINATION/maps/
-  - $DESTINATION/jeu/ (personnages, photos, véhicules ; si la sauvegarde en contient)
+  - $DESTINATION/jeu/ (ancien fichier des personnages, photos, véhicules ; si la sauvegarde en contient)
 
 Aucune pile de production n'a été touchée. Pour tester l'import dans une pile
 jetable (projet « gunfight-restore », volumes séparés) :

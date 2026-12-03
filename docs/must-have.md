@@ -32,7 +32,8 @@ le client**. Avant toute nouvelle fonctionnalité :
   démarrage du serveur (fichiers dans `gf_db/migrations/`, déclarés dans
   `gf_db/migrations.lua`) : aucune création manuelle, y compris sur une base existante.
 - Une table `players` (identifiant = licence Rockstar, pseudo, dates).
-- Migrer l'apparence et les statistiques de `gf_lobby/data/*.json` vers la base.
+- ~~Migrer l'apparence de `gf_lobby/data/*.json` vers la base~~ : fait, table
+  `gf_characters` ([ADR 0017](adr/0017-personnages-en-base.md)).
 - Une ressource dédiée (ex. `gf_profile`) qui charge le profil à la connexion,
   le garde en mémoire et expose des exports (`GetProfile`, `AddCurrency`…).
 - Toutes les opérations sur les monnaies / objets passent par le serveur, dans

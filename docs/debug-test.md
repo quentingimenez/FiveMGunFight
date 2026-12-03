@@ -24,7 +24,7 @@ procédures de production.
 | Console du serveur | `console.bat` ou `docker attach gunfight-fxserver` | `stdin_open`/`tty` du service | `Ctrl+P` puis `Ctrl+Q` pour se détacher sans arrêter |
 | MariaDB | `docker compose ... exec mariadb mariadb -u gunfight -p gunfight` | `.env` (`MARIADB_*`) | aucun port exposé sur l'hôte ; tables du jeu créées par les migrations de `gf_db` |
 | Fichiers montés | `server-data/` | `docker-compose.dev.yml` | les modifications Lua/NUI sont prises en compte sans reconstruire l'image |
-| Personnages | `server-data/resources/[gunfight]/gf_lobby/data/characters.json` | `gf_lobby/config.lua` | ignoré par Git ; `resetchar` dans la console F8 pour repartir de zéro |
+| Personnages | table `gf_characters` de MariaDB | `gf_lobby/config.lua` (`Config.CharacterStore`) | `resetchar` dans la console F8 pour repartir de zéro ; l'ancien `gf_lobby/data/characters.json` (ignoré par Git) ne sert qu'à l'import |
 | Maps | `server-data/resources/[gunfight]/gf_maps/data/maps.json` | `gf_maps/server.lua` | suivi par Git ; sauvegarde-le après une création volontaire |
 | Console de jeu | **F8** (client) | client FiveM | `connect`, `quit`, `reconnect` ; commandes sans barre oblique (`lobbyui`, `attack`, `redzone`, `lobby`) ; la touche **T** n'ouvre plus rien (chat retiré) |
 | Éditeur de maps | `editor` (admin, console F8) | `gf_maps` | voir section 5 du README |
@@ -258,8 +258,9 @@ retirée.
 
 ### Persistance et remise à zéro
 
-- En développement, les personnages sont dans `gf_lobby/data/characters.json`
-  (ignoré par Git) ; ils survivent à un redémarrage du conteneur.
+- Les personnages sont dans la table `gf_characters` de MariaDB (volume
+  `dbdata`) ; l'ancien `gf_lobby/data/characters.json` est importé une fois et
+  reste intact.
 - Les maps sont dans `gf_maps/data/maps.json` (suivi par Git).
 - `docker compose ... down` conserve les volumes nommés.
 - `docker compose ... down -v` **supprime** la base MariaDB et le volume
@@ -374,7 +375,8 @@ images `<none>` et des couches de cache : des dizaines de Go en quelques jours.
 | `fxserver` reste `unhealthy` | normal en mode moniteur avant la configuration txAdmin ; sinon regarde `logs fxserver` |
 | Port 30120 déjà utilisé | un autre serveur FiveM tourne sur la machine |
 | Le mode ne démarre pas | 20 joueurs dans la recherche, ou `startround` dans la console F8 en admin |
-| L'interface du lobby ne s'affiche pas | `lobbyui` dans la console F8 ; vérifie que `gf_lobby` est démarrée et que `characters.json` est accessible |
+| L'interface du lobby ne s'affiche pas | `lobbyui` dans la console F8 ; vérifie que `gf_lobby` est démarrée (elle attend `oxmysql` et `gf_db`) |
+| « personnage provisoire » à l'arrivée au lobby | la base ne répond pas : cherche `[gf_db] ERREUR` et `base indisponible` dans le journal du serveur ; le vrai personnage revient seul |
 | Le personnage est invisible | attends la fin du fondu ; vérifie l'ordre `gf_core` puis `gf_lobby` |
 | `E2004 ... EACCES ... txData` | panne dev de txAdmin décrite en section 2 ; `TXADMIN=false` pour tester le jeu |
 | `denied` / `manifest unknown` au `pull` | image GHCR privée : `docker login ghcr.io` avec un token `read:packages` |

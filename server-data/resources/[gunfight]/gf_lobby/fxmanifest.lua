@@ -19,10 +19,16 @@ client_scripts {
   'hub.lua',
 }
 
+-- Les erreurs SQL arrivent à la fonction de retour (characters.lua).
+mysql_option 'return_callback_errors'
+
 server_scripts {
+  '@oxmysql/lib/MySQL.lua',
   'queue.lua',
   'diffusion.lua',
   'etat.lua',
+  'character_store.lua',
+  'characters.lua',
   'cfx.lua',
   'cfx_serveur.lua',
   'fichier.lua',
@@ -84,5 +90,7 @@ files {
 }
 
 dependencies {
+  'oxmysql',
+  'gf_db',
   'gf_core',
 }
