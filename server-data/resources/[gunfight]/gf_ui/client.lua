@@ -228,11 +228,14 @@ end)
 -- Classement : maintenir la touche (TAB par défaut, modifiable dans
 -- Paramètres > Raccourcis clavier > FiveM). TAB est libre ici : gf_core coupe
 -- déjà en permanence le contrôle GTA de la roue d'armes (37).
+-- L'événement local gf_ui:scoreboardOpen(ouvert) prévient le mode de jeu (gf_redzone).
 RegisterCommand('+gf_scoreboard', function()
     afficher({ type = 'scoreboard_visible', visible = true })
+    TriggerEvent('gf_ui:scoreboardOpen', true)
 end, false)
 RegisterCommand('-gf_scoreboard', function()
     afficher({ type = 'scoreboard_visible', visible = false })
+    TriggerEvent('gf_ui:scoreboardOpen', false)
 end, false)
 RegisterKeyMapping('+gf_scoreboard', 'Gunfight : afficher le classement', 'keyboard', 'TAB')
 

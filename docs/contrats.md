@@ -545,6 +545,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - gf_core:modeChanged
   - gf_core:spawned
   - gf_inventory:selectionChanged
+  - gf_ui:scoreboardOpen
 - State bags écrits
   - Aucun.
 - State bags lus

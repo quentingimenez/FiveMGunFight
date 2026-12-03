@@ -247,7 +247,8 @@ local function newHarness(admin)
         'gf_attack/config.lua', 'gf_attack/rules.lua', 'gf_attack/server.lua',
     })
     loadFiles(newEnv('gf_redzone'), {
-        'gf_redzone/config.lua', 'gf_redzone/regles.lua', 'gf_redzone/server.lua',
+        'gf_redzone/config.lua', 'gf_redzone/regles.lua', 'gf_redzone/tableau.lua',
+        'gf_redzone/server.lua',
     })
     loadFiles(newEnv('gf_core'), {
         'gf_core/config.lua', 'gf_core/validation.lua', 'gf_core/rate_limit.lua',

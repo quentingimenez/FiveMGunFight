@@ -20,6 +20,10 @@ local S = {
     vitesses = {},   -- [src] = { dist, at, vitesse } : vitesse radiale estimée (m/s)
 }
 
+-- Tableau des scores : qui le reçoit et quand (tableau.lua).
+local tableau = GFRedzoneTableau.nouveau(Config.Scoreboard)
+local demandesTableau, refusTableau = {}, {} -- [src] = horodatages, gérés par RateLimit
+
 local function now() return os.time() end
 
 local function eachPlayer(fn)
@@ -228,6 +232,7 @@ local function startGame()
         announce(src, 'Redzone', S.map.name .. ' · nouvelle partie', 4000)
     end
     S.dirty = true
+    GFRedzoneTableau.sansAttendre(tableau)
 end
 
 local function endGame()
@@ -265,6 +270,7 @@ local function endGame()
     end
     TriggerEvent('gf:matchResults', { mode = 'redzone', rows = rows })
     S.dirty = true
+    GFRedzoneTableau.sansAttendre(tableau)
 end
 
 local function goIdle()
@@ -299,19 +305,55 @@ local function sendHud()
     end)
 end
 
-local function sendScoreboard()
-    local rows = {}
+local function readScoreboard()
+    local rows, srcs = {}, {}
     for i, e in ipairs(ranking()) do
         local p = e.p
-        rows[#rows + 1] = { cells = { '#' .. i, GetPlayerName(e.src) or '?', p.kills, p.deaths, kd(p), p.best } }
+        rows[i] = { cells = { '#' .. i, GetPlayerName(e.src) or '?', p.kills, p.deaths, kd(p), p.best } }
+        srcs[i] = e.src
     end
-    local data = {
+    return {
         title = 'Redzone · ' .. (S.map and S.map.name or 'Classement'),
         columns = { 'Rang', 'Joueur', 'Kills', 'Morts', 'K/D', 'Meilleure série' },
         rows = rows,
+        srcs = srcs,
     }
-    eachPlayer(function(src) TriggerClientEvent('gf_ui:scoreboard', src, data) end)
 end
+
+-- joueurs : S.players, ou le seul joueur qui vient d'ouvrir son tableau.
+local function sendScoreboard(joueurs)
+    if S.dirty then
+        S.dirty = false
+        GFRedzoneTableau.changer(tableau)
+    end
+    local envois = GFRedzoneTableau.envois(tableau, joueurs, GetGameTimer(), S.phase == 'ended', readScoreboard)
+    for _, e in ipairs(envois) do TriggerClientEvent('gf_ui:scoreboard', e.src, e.data) end
+end
+
+local function refuserTableau(src, raison)
+    if not RateLimit.autoriser(refusTableau, src, 1, 60000, GetGameTimer()) then return end
+    print(('[gf_redzone] scoreboard refusé pour %s (id %d) : %s'):format(GetPlayerName(src) or '?', src, raison))
+end
+
+-- Le joueur ouvre ou ferme son tableau (touche du classement de gf_ui).
+RegisterNetEvent('gf_redzone:scoreboard', function(ouvert)
+    local src = source
+    if type(ouvert) ~= 'boolean' then return refuserTableau(src, 'argument') end
+    if not S.players[src] then return end
+    -- Fermer ne coûte rien et arrête les envois complets : jamais refusé.
+    local limite = Config.ScoreboardRateLimit
+    if ouvert and not RateLimit.autoriser(demandesTableau, src, limite.max, limite.window, GetGameTimer()) then
+        return refuserTableau(src, 'débit')
+    end
+    GFRedzoneTableau.ouvrir(tableau, src, ouvert)
+    if ouvert then sendScoreboard({ [src] = true }) end
+end)
+
+AddEventHandler('playerDropped', function()
+    local src = source
+    RateLimit.oublier(demandesTableau, src)
+    RateLimit.oublier(refusTableau, src)
+end)
 
 CreateThread(function()
     while true do
@@ -322,10 +364,7 @@ CreateThread(function()
             if next(S.players) then startGame() else goIdle() end
         end
         sendHud()
-        if S.dirty then
-            S.dirty = false
-            sendScoreboard()
-        end
+        sendScoreboard(S.players)
     end
 end)
 
@@ -350,6 +389,7 @@ AddEventHandler('gf:modeLeft', function(src, mode)
     S.players[src] = nil
     S.vitesses[src] = nil
     S.dirty = true
+    GFRedzoneTableau.oublier(tableau, src)
     if GetPlayerName(src) then TriggerClientEvent('gf_redzone:clear', src) end
     if next(S.players) == nil then goIdle() end
 end)
