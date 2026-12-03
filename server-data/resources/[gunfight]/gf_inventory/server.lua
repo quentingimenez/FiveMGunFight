@@ -162,9 +162,38 @@ exports('GetEquipped', function(src)
     return result
 end)
 
--- Menu CUSTOM de l'onglet VOITURES (voir gf_inventory:customVehicle).
-local MONDE_CUSTOM = 6000 -- monde privé = MONDE_CUSTOM + id du joueur
-local sessionsCustom = {}  -- [src] = { modele, monde }
+-- Menu CUSTOM de l'onglet VOITURES (voir gf_inventory:customVehicle et custom.lua).
+local MONDE_LOBBY = 0 -- monde du mode lobby (gf_core/config.lua), si gf_lobby ne répond pas
+
+local customs = GFInventaireCustom.new({
+    mode = function(src)
+        local ok, mode = pcall(function() return core:GetMode(src) end)
+        if ok then return mode end
+        print(('[gf_inventory] custom : mode de %d inconnu : %s'):format(src, tostring(mode)))
+    end,
+    placer = function(src, monde)
+        SetRoutingBucketPopulationEnabled(monde, false)
+        SetRoutingBucketEntityLockdownMode(monde, 'strict')
+        SetPlayerRoutingBucket(src, monde)
+    end,
+    -- gf_lobby connaît l'escouade actuelle du joueur, donc son monde.
+    replacer = function(src)
+        if GetResourceState('gf_lobby') == 'started' then
+            local ok, fait = pcall(function() return exports.gf_lobby:RestoreLobbyWorld(src) end)
+            if ok and fait then return end
+            if not ok then print(('[gf_inventory] custom : gf_lobby : %s'):format(tostring(fait))) end
+        end
+        SetPlayerRoutingBucket(src, MONDE_LOBBY)
+    end,
+})
+
+-- Refus journalisé, au plus une ligne par joueur et par minute.
+local refusCustom = {}
+local function journaliserRefusCustom(src)
+    if not RateLimit.autoriser(refusCustom, src, 1, 60000, GetGameTimer()) then return end
+    print(('[gf_inventory] customVehicle refusé pour %s (id %d) : hors du lobby')
+        :format(GetPlayerName(src) or '?', src))
+end
 
 local function preload(src)
     CreateThread(function()
@@ -185,7 +214,8 @@ AddEventHandler('playerJoining', function() preload(source) end)
 AddEventHandler('playerDropped', function()
     cache[source], busy[source], lastAction[source] = nil, nil, nil
     if GFGarage and GFGarage.oublier then GFGarage.oublier(source) end
-    sessionsCustom[source] = nil
+    customs.oublier(source)
+    RateLimit.oublier(refusCustom, source)
 end)
 AddEventHandler('onResourceStart', function(res)
     if res ~= GetCurrentResourceName() then return end
@@ -223,18 +253,12 @@ RegisterNetEvent('gf_inventory:equipVehicle', function(modele)
     end)
 end)
 
--- Bouton CUSTOM de l'onglet VOITURES : le joueur passe dans un monde privé (ni
--- autres joueurs ni leurs voitures) et gf_vehicles ouvre son menu de custom sur
--- le toit de la Maze Bank, limité à cette voiture. Seule cette voiture peut
--- être enregistrée tant que le menu est ouvert ; à la fermeture, le joueur
--- retrouve le monde d'avant (celui de son groupe au lobby).
-local function fermerCustom(src)
-    local session = sessionsCustom[src]
-    if not session then return end
-    sessionsCustom[src] = nil
-    if GetPlayerName(src) then SetPlayerRoutingBucket(src, session.monde) end
-end
-
+-- Bouton CUSTOM de l'onglet VOITURES, au lobby seulement : le joueur passe dans
+-- un monde privé (ni autres joueurs ni leurs voitures) et gf_vehicles ouvre son
+-- menu de custom sur le toit de la Maze Bank, limité à cette voiture. Seule cette
+-- voiture peut être enregistrée tant que le menu est ouvert ; à la fermeture, le
+-- joueur retrouve le monde de son escouade actuelle. S'il change de mode avant,
+-- le serveur oublie le menu.
 local function possedeVoiture(src, modele)
     for _, v in ipairs(GFGarage and GFGarage.possedes(src) or {}) do
         if v.model == modele then return true end
@@ -250,26 +274,27 @@ RegisterNetEvent('gf_inventory:customVehicle', function(modele)
             core:Notify(src, MESSAGES_VOITURE.not_owned)
             return
         end
-        -- Menu fermé sans prévenir (ressource relancée, plantage) : on referme
-        -- l'ancienne session d'abord, pour retrouver le monde d'origine.
-        fermerCustom(src)
-        local monde = MONDE_CUSTOM + src
-        sessionsCustom[src] = { modele = modele, monde = GetPlayerRoutingBucket(src) }
-        SetRoutingBucketPopulationEnabled(monde, false)
-        SetRoutingBucketEntityLockdownMode(monde, 'strict')
-        SetPlayerRoutingBucket(src, monde)
+        local enregistree = GFGarage.custom(src, modele)
+        -- Pendant les requêtes, le joueur a pu partir en match : le mode se
+        -- vérifie ici, sans plus aucune attente avant l'ouverture.
+        if not customs.ouvrir(src, modele) then
+            if not GetPlayerName(src) then return end
+            journaliserRefusCustom(src)
+            core:Notify(src, 'La custom de voiture s’ouvre seulement au lobby.')
+            return
+        end
         TriggerClientEvent('gf_vehicles:openMenu', src, {
             joueur = true,
             base = modele,
-            customs = { [modele] = GFGarage.custom(src, modele) },
+            customs = { [modele] = enregistree },
         })
     end)
 end)
 
 RegisterNetEvent('gf_inventory:saveVehicleCustom', function(modele, props)
     local src = source
-    local session = sessionsCustom[src]
-    if not session or modele ~= session.modele or type(props) ~= 'table' then return end
+    local ouvert = customs.modele(src)
+    if not ouvert or modele ~= ouvert or type(props) ~= 'table' then return end
     local ok, statut = GFGarage.enregistrerCustom(src, modele, props)
     if ok then
         core:Notify(src, 'Custom enregistrée : elle s’applique à cette voiture en redzone et en attaque.')
@@ -279,13 +304,17 @@ RegisterNetEvent('gf_inventory:saveVehicleCustom', function(modele, props)
 end)
 
 RegisterNetEvent('gf_inventory:customClosed', function()
-    fermerCustom(source)
+    customs.fermer(source)
 end)
+
+-- Entrée ou sortie d'un mode : gf_core place le joueur, la custom n'y touche plus.
+AddEventHandler('gf:modeLeft', function(src) customs.oublier(tonumber(src)) end)
+AddEventHandler('gf:modeJoined', function(src) customs.oublier(tonumber(src)) end)
 
 -- Ressource arrêtée pendant une custom : chaque joueur retrouve son monde.
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    for src in pairs(sessionsCustom) do fermerCustom(src) end
+    customs.fermerTout()
 end)
 
 RegisterNetEvent('gf_inventory:equip', function(slot, weaponId)

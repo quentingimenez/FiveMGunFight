@@ -3,7 +3,8 @@
   "exports": [
     "ForceLaunchQueue",
     "GetCfxProfile",
-    "GetLobbyAppearance"
+    "GetLobbyAppearance",
+    "RestoreLobbyWorld"
   ],
   "consomme": [
     "gf_admin:LogAction",

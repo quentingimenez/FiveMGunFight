@@ -104,6 +104,15 @@ local function joinLobby(src)
     broadcastQueueState()
 end
 
+-- Fin de la custom de voiture (gf_inventory) : remet un joueur du lobby dans le
+-- monde de son escouade actuelle. Rend false s'il n'est pas au lobby.
+exports('RestoreLobbyWorld', function(src)
+    local party = findParty(src)
+    if not party or not Players[src].inLobby then return false end
+    setBucket(src, party.id)
+    return true
+end)
+
 local function leaveLobby(src)
     local player = Players[src]
     if not player or not player.inLobby then return end

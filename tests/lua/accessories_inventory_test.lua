@@ -16,7 +16,8 @@ local core = {
 }
 local ex = { gf_core = core, gf_db = { Pret = function() return true end },
     gf_redzone = { CanChangeWeapons = function() return outside end },
-    gf_weapons = { GetWeaponMeta = function(_, name) return nil end } }
+    gf_weapons = { GetWeaponMeta = function(_, name) return nil end },
+    gf_lobby = { RestoreLobbyWorld = function(_, src) buckets[src] = 1007 return true end } }
 setmetatable(ex, { __call = function(_, name, fn) exported[name] = fn end })
 local env = setmetatable({
     exports = ex, source = 1,
@@ -57,6 +58,8 @@ local env = setmetatable({
 }, { __index = _G })
 assert(loadfile(base .. 'gf_inventory/accessories.lua', 't', env))()
 assert(loadfile(base .. 'gf_inventory/coloris.lua', 't', env))()
+assert(loadfile(base .. 'gf_core/rate_limit.lua', 't', env))()
+assert(loadfile(base .. 'gf_inventory/custom.lua', 't', env))()
 assert(loadfile(base .. 'gf_inventory/server.lua', 't', env))()
 local set = assert(handlers['gf_inventory:setAccessories'])
 set('special', { sight = 'COMPONENT_AT_SCOPE_MEDIUM' })
@@ -86,7 +89,9 @@ assert(casierEnvoye and casierEnvoye.vehicles, 'casier renvoyé après équipeme
 equiperVoiture({ 'pas', 'un', 'texte' })
 assert(#equipements == 1, 'modèle non textuel ignoré')
 
--- Bouton CUSTOM : monde privé, menu de gf_vehicles limité à cette voiture.
+-- Bouton CUSTOM : monde privé, menu de gf_vehicles limité à cette voiture
+-- (au lobby seulement ; les mondes sont testés par custom_monde_test.lua).
+mode = 'lobby'
 local ouvrirCustom = assert(handlers['gf_inventory:customVehicle'], 'événement gf_inventory:customVehicle absent')
 local enregistrer = assert(handlers['gf_inventory:saveVehicleCustom'], 'événement gf_inventory:saveVehicleCustom absent')
 local fermer = assert(handlers['gf_inventory:customClosed'], 'événement gf_inventory:customClosed absent')
