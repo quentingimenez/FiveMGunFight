@@ -102,8 +102,9 @@ end
 -- centre. La position du serveur est un échantillon en retard : c'est cette
 -- vitesse qui dit si un joueur est en train de sortir de la zone (regles.lua,
 -- franchissement). Un saut de position (apparition, téléportation) ne doit pas
--- passer pour un sprint : la vitesse est lissée et bornée.
-local VITESSE_MAX = 8.0 -- m/s, vitesse d'un joueur à pied
+-- passer pour un sprint : la vitesse est lissée et bornée par VITESSE_MAX
+-- (regles.lua), assez haute pour couvrir un véhicule qui sort de la zone.
+local VITESSE_MAX = GFRedzoneRegles.VITESSE_MAX
 local function echantillonnerVitesses()
     local maintenant = GetGameTimer()
     for src in pairs(S.players) do

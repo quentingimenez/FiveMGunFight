@@ -55,6 +55,15 @@ verifier('sortie en cours de combat : la victime qui court vers l\'extérieur es
     assert(R.degatsAutorises(-10, -3.0, false, R.MARGE_TIREUR_SERVEUR, 7.0))
 end)
 
+verifier('sortie en véhicule : la borne de vitesse couvre le retard d\'une voiture', function()
+    -- Le clamp du serveur (VITESSE_MAX) doit dépasser la vitesse d'un véhicule :
+    -- au-delà, la marge n'absorbe plus le retard (vitesse x latence) et un
+    -- passager qui roule hors zone resterait touchable plusieurs mètres dehors.
+    assert(R.VITESSE_MAX >= 30, 'la borne doit couvrir une voiture qui sort vite')
+    assert(not R.degatsAutorises(-10, -5, false, R.MARGE_TIREUR_SERVEUR, 30.0), 'voiture sortant à 30 m/s, 5 m dedans')
+    assert(R.degatsAutorises(-10, -15, false, R.MARGE_TIREUR_SERVEUR, 30.0), 'voiture sortant à 30 m/s, 15 m dedans')
+end)
+
 verifier('entrée en cours de combat : la victime qui rentre reste touchable', function()
     -- La position échantillonnée est une borne haute quand elle se rapproche.
     assert(R.degatsAutorises(-10, -0.3, false, R.MARGE_TIREUR_SERVEUR, -7.0))
