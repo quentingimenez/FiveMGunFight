@@ -13,8 +13,9 @@
 --  Testé par tests/lua/garage_test.lua.
 -- =============================================================================
 
--- origine : 'admin', 'crate' (caisse de trèfles) ou 'pass' (récompense du pass de combat).
-local ORIGINES = { admin = true, crate = true, pass = true }
+-- origine : 'admin', 'crate' (caisse de trèfles), 'pass' (récompense du pass de
+-- combat) ou 'boutique' (pack payé en coins, gf_stats/boutique.lua).
+local ORIGINES = { admin = true, crate = true, pass = true, boutique = true }
 
 local function identifiant(src)
     for _, id in ipairs(GetPlayerIdentifiers(src) or {}) do

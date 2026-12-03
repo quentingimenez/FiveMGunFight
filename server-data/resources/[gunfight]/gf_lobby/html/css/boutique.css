@@ -1,0 +1,201 @@
+/* Coins et onglet Boutique (js/coin.js, js/boutique.js).
+   Calque de economy.css : mêmes jetons locaux, même pastille de solde.
+   L'onglet interne ARMES / VOITURES réutilise .hub-tabs / .hub-tab (hub.css),
+   ramené dans le corps par des marges négatives. Charte : angles vifs,
+   or #f5d63d = donnée (coins), vert = action, aucun flou. */
+.coin-pill, .shop-head, .shop-balance, .shop-grid, .shop-foot {
+  --gf-surface: #080d0a;
+  --gf-surface-2: #0b110d;
+  --gf-surface-3: #101712;
+  --gf-text: #e9eeea;
+  --gf-text-2: #bfc9c2;
+  --gf-text-3: #8d9a91;
+  --gf-text-ink: #040705;
+  --gf-accent: #3dff57;
+  --gf-accent-hover: #5cff72;
+  --gf-accent-weak: rgba(61, 255, 87, 0.12);
+  --gf-accent-line: rgba(61, 255, 87, 0.45);
+  --gf-accent-glow: rgba(61, 255, 87, 0.22);
+  --gf-line: rgba(233, 238, 234, 0.10);
+  --gf-line-strong: rgba(233, 238, 234, 0.18);
+  --gf-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  --gf-fast: 120ms;
+  --gf-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --coin: #f5d63d;
+  --coin-weak: rgba(245, 214, 61, 0.12);
+  --coin-line: rgba(245, 214, 61, 0.45);
+}
+
+/* ------------------------------------------------------------ pastille COINS */
+/* Même hauteur, même filet que .trefle-pill (finitions.css), à sa droite.
+   Plus étroite que la pastille des trèfles : la rangée d'onglets (finitions.css)
+   doit tenir dans sa plaque dès 1920 px, sinon elle rogne le libellé des bords. */
+.coin-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px;
+  border: 1px solid var(--gf-line-strong); background: rgba(8, 13, 10, 0.82); color: var(--gf-text);
+  font: inherit; font-family: var(--gf-mono); font-size: 15px; font-weight: 700; cursor: pointer;
+  transition: border-color var(--gf-fast) var(--gf-ease), background var(--gf-fast) var(--gf-ease);
+}
+.coin-pill:hover { border-color: var(--coin-line); background: var(--gf-surface-3); }
+
+/* Logo du coin (js/coin.js) : hexagone or, liseré sombre, cœur gravé. */
+.coin-logo {
+  --taille: 24px;
+  display: inline-flex; flex: 0 0 var(--taille); align-items: center; justify-content: center;
+  width: var(--taille); height: var(--taille); padding: 2px;
+  border: 1px solid var(--coin-line); background: var(--coin-weak);
+  vertical-align: middle;
+}
+.coin-logo svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.coin-face { fill: var(--coin); stroke: #080d0a; stroke-width: 1.6; stroke-linejoin: round; }
+.coin-coeur { fill: none; stroke: rgba(4, 7, 5, 0.45); stroke-width: 1.4; }
+.coin-pill .coin-logo { --taille: 24px; }
+/* Sous 1024 px, la rangée d'onglets (finitions.css) ne laisse pas la place d'une
+   seconde pastille : elle se masque, son solde reste lisible dans BOUTIQUE (SOLDE). */
+@media (max-width: 1023px) {
+  .coin-pill { display: none; }
+}
+.shop-buy .coin-logo { --taille: 16px; border: 0; background: transparent; padding: 0; }
+.shop-buy .coin-face { fill: #040705; stroke: rgba(8, 13, 10, 0.9); }
+.shop-buy .coin-coeur { stroke: rgba(4, 7, 5, 0.55); }
+
+/* ------------------------------------------------------------ onglets internes */
+/* La maquette place ARMES / VOITURES entre la tête et le corps ; la vue
+   enregistrée ne reçoit que le corps : on annule son padding par les marges. */
+.hub-body > .hub-tabs { margin: -20px -32px 18px; }
+
+/* ------------------------------------------------------------ en-tête du corps */
+.shop-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+.shop-intro { margin: 0; max-width: 620px; color: var(--gf-text-2); font-size: 14px; line-height: 1.5; }
+.shop-side { display: flex; align-items: center; gap: 12px; }
+.shop-balance {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 1px solid var(--gf-line-strong); background: var(--gf-surface);
+  white-space: nowrap;
+}
+.shop-balance .label { color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 10px; letter-spacing: 0.14em; }
+.shop-balance-value { font-family: var(--gf-mono); font-size: 16px; font-weight: 800; }
+.shop-more-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.shop-more {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--gf-line-strong); background: transparent;
+  color: var(--gf-text-3);
+  font-family: var(--gf-mono); font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: not-allowed; opacity: 0.85;
+}
+.shop-more-sub { margin: 0; color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; }
+
+/* ------------------------------------------------------------ grille de packs */
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.shop-card {
+  position: relative;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 0 0 14px;
+  border: 1px solid var(--gf-line);
+  border-top: 3px solid var(--pack, var(--gf-line-strong));
+  background: rgba(11, 17, 13, 0.9);
+  transition: border-color var(--gf-fast) var(--gf-ease);
+}
+.shop-card:hover { border-color: var(--gf-line-strong); }
+.shop-card[data-kind="arme"] { --pack: #ff3b5c; }
+.shop-card[data-kind="vehicule"] { --pack: #2fe0c4; }
+
+.shop-visual {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; place-items: center;
+  height: 150px;
+  background:
+    linear-gradient(180deg, rgba(4, 7, 5, 0) 55%, rgba(4, 7, 5, 0.85)),
+    radial-gradient(70% 60% at 50% 45%, rgba(255, 255, 255, 0.06), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(233, 238, 234, 0.035) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, rgba(233, 238, 234, 0.035) 0 1px, transparent 1px 48px);
+}
+.shop-rays {
+  position: absolute; z-index: -1; top: 50%; left: 50%; width: 150%; aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, var(--pack, #3dff57) 0deg 6deg, transparent 6deg 22deg);
+  opacity: 0.10;
+  animation: shop-spin 40s linear infinite;
+  pointer-events: none;
+  mask-image: radial-gradient(closest-side, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 75%);
+}
+.shop-halo {
+  position: absolute; z-index: -1; top: 52%; left: 50%; width: 70%; aspect-ratio: 1.6;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, var(--pack, #3dff57), transparent);
+  opacity: 0.18; pointer-events: none;
+}
+/* Vignettes gf_thumbs (png transparents) à la place des dessins vectoriels
+   de la maquette ; mêmes largeurs que .shop-art. */
+.shop-photo { width: 150px; max-height: 128px; object-fit: contain; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.55)); }
+.shop-card[data-kind="vehicule"] .shop-photo { width: 190px; }
+.shop-noimg {
+  display: grid; place-items: center; width: 150px; height: 96px;
+  border: 1px dashed var(--gf-line-strong);
+  color: var(--gf-text-3); font-family: var(--gf-mono); font-size: 11px; letter-spacing: 0.18em;
+}
+
+.shop-chip {
+  position: absolute; top: 10px; left: 10px; z-index: 2;
+  padding: 0 8px; line-height: 22px;
+  font-family: var(--gf-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
+}
+.shop-chip--owned { border: 1px solid var(--gf-accent-line); background: rgba(4, 7, 5, 0.85); color: var(--gf-accent); }
+.shop-chip--soon { border: 1px solid var(--gf-line-strong); background: rgba(4, 7, 5, 0.85); color: var(--gf-text-3); }
+.shop-chip--bought { background: var(--gf-accent); color: var(--gf-text-ink); }
+
+.shop-kind {
+  margin: 0; padding: 10px 14px 0;
+  color: var(--gf-text-3);
+  font-family: var(--gf-mono); font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.shop-name {
+  padding: 0 14px;
+  font-family: var(--gf-font-display, inherit); font-size: 22px; font-style: italic; font-weight: 800;
+  line-height: 1.05; text-transform: uppercase;
+}
+.shop-desc { margin: 2px 0 0; padding: 0 14px; color: var(--gf-text-2); font-size: 13px; line-height: 1.45; }
+.shop-price {
+  display: flex; align-items: center; gap: 8px; padding: 4px 14px 0;
+  font-family: var(--gf-mono); font-size: 16px; font-weight: 800;
+}
+.shop-actions { margin-top: auto; padding: 10px 14px 0; }
+.shop-buy {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 46px; padding: 0 18px;
+  border: 0; background: var(--gf-accent); color: var(--gf-text-ink);
+  font-family: var(--gf-mono); font-size: 14px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  clip-path: polygon(0.5em 0, 100% 0, calc(100% - 0.5em) 100%, 0 100%);
+  cursor: pointer;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.shop-buy:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+.shop-buy:disabled { background: rgba(233, 238, 234, 0.10); color: var(--gf-text-3); cursor: not-allowed; }
+.shop-buy.is-owned { background: transparent; box-shadow: inset 0 0 0 1px var(--gf-line-strong); color: var(--gf-text-2); cursor: default; }
+.shop-buy .icon { width: 14px; height: 14px; display: inline-flex; }
+.shop-buy .icon svg { width: 100%; height: 100%; }
+.shop-soon {
+  margin: 0; padding: 14px 0 0; text-align: center;
+  color: var(--gf-text-3);
+  font-family: var(--gf-mono); font-size: 18px; font-weight: 800; letter-spacing: 0.4em;
+}
+
+.shop-card.is-owned .shop-photo { opacity: 0.55; }
+.shop-card.is-soon .shop-rays, .shop-card.is-soon .shop-halo { opacity: 0.04; animation: none; }
+.shop-card.is-soon .shop-photo { filter: grayscale(0.85) brightness(0.6); }
+.shop-card.is-soon .shop-name, .shop-card.is-soon .shop-desc { color: var(--gf-text-3); }
+.shop-card.is-soon .shop-price { opacity: 0.45; }
+.shop-card.is-bought { border-color: var(--gf-accent-line); box-shadow: 0 0 24px var(--gf-accent-glow); }
+
+.shop-foot {
+  margin: 20px 0 0; padding: 12px 0 2px;
+  border-top: 1px solid var(--gf-line);
+  color: var(--gf-text-3);
+  font-family: var(--gf-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+@keyframes shop-spin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}

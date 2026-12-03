@@ -154,4 +154,10 @@ ok, statut = donner(1, 'autre', 'pass')
 verifier(ok == true and statut == 'granted', 'véhicule remis par le pass : granted')
 verifier(lignes['license:abc|autre'] == 'pass', 'origine pass conservée (pas remplacée par admin)')
 
+-- Origine 'boutique' (pack acheté en coins) : enregistrée telle quelle, pas remplacée par 'admin'.
+declares[#declares + 1] = { model = 'bq', label = 'Pack BQ' }
+ok, statut = donner(1, 'bq', 'boutique')
+verifier(ok == true and statut == 'granted', 'véhicule acheté en boutique : granted')
+verifier(lignes['license:abc|bq'] == 'boutique', 'origine boutique conservée (pas remplacée par admin)')
+
 print('Garage : voiture d’origine, possession, équipement et custom vérifiés')

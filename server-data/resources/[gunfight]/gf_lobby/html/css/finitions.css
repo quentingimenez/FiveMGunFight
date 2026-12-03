@@ -115,6 +115,7 @@
 #main-nav .cust-tab-live:hover .cust-tab-icon { color: var(--gf-accent); }
 body[data-hub="inventory"] #main-nav .cust-tab[data-hub="inventory"],
 body[data-hub="crates"] #main-nav .cust-tab[data-hub="crates"],
+body[data-hub="boutique"] #main-nav .cust-tab[data-hub="boutique"],
 body[data-hub="leaderboard"] #main-nav .cust-tab[data-hub="leaderboard"] {
   background: var(--gf-accent-weak);
   color: var(--gf-text);

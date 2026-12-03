@@ -14,4 +14,5 @@ server_scripts {
     'social.lua',
     'economie.lua',
     'trefles.lua',
+    'boutique.lua',
 }

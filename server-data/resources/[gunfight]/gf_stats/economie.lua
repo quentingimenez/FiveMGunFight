@@ -1,7 +1,7 @@
 -- =============================================================================
 --  gf_stats - ÉCONOMIE : règles pures des trèfles (sans natif FiveM)
---  Gains, multiplicateur selon le temps de jeu, caisses de test et tirage.
---  Testé par tests/lua/economie_test.lua ; utilisé par trefles.lua.
+--  Gains, multiplicateur selon le temps de jeu, caisses, boutique et tirage.
+--  Testé par tests/lua/economie_test.lua ; utilisé par trefles.lua et boutique.lua.
 -- =============================================================================
 
 GFEconomie = {}
@@ -45,6 +45,34 @@ GFEconomie.CAISSES = {
 }
 
 GFEconomie.NOMBRES = { [1] = true, [5] = true }
+
+-- Packs de la boutique du lobby (v1, sans paiement réel) : catalogue
+-- déterministe, le joueur voit le contenu avant d'acheter. Prix et contenu
+-- vivent ici, comme les caisses, pas dans boutique.lua. Armes : identifiant
+-- de gf_core/config.lua avec le `name` de l'arme ; véhicules : modèle de
+-- gf_vehicles/config.lua. Un pack `soon = true` s'affiche sans bouton.
+GFEconomie.BOUTIQUE = {
+    packs = {
+        { id = 'rrc3_achromic', kind = 'arme', label = 'RRC3 Achromic', price = 800,
+          description = 'Mitraillette custom chromée, livrée dans ton casier.',
+          content = { name = 'WEAPON_RRC3_ACHROMIC' } },
+        { id = 'scarh', kind = 'arme', label = 'SCAR-H', price = 1500,
+          description = "Fusil d'assaut custom, livré dans ton casier.",
+          content = { name = 'WEAPON_SCARH' } },
+        { id = 'dbcarrot', kind = 'arme', label = 'DB Carrot', price = 600,
+          description = 'Fusil à pompe custom, livré dans ton casier.',
+          content = { name = 'WEAPON_DBCARROT' } },
+        { id = 'gstbisxl3', kind = 'vehicule', label = 'Bison XL Hellfire', price = 1000,
+          description = 'Pickup musclé préparé pour la bagarre, livré dans ton garage.',
+          content = { model = 'gstbisxl3' } },
+        { id = 'keyhawk', kind = 'vehicule', label = 'Jeep Trackhawk', price = 3000,
+          description = 'SUV suralimenté, livré dans ton garage.',
+          content = { model = 'keyhawk' } },
+        { id = 'astronmans', kind = 'vehicule', label = 'Astron Mansory', price = 1200, soon = true,
+          description = 'SUV préparé par Mansory, livré dans ton garage.',
+          content = { model = 'astronmans' } },
+    },
+}
 
 -- Part de chaque rareté dans les tirages (relative), quel que soit le nombre
 -- d'objets qu'elle contient : elle est partagée entre eux.
@@ -169,6 +197,26 @@ function GFEconomie.caisse(id)
         if caisse.id == id then return caisse end
     end
     return nil
+end
+
+--- Pack de la boutique par identifiant, ou nil.
+function GFEconomie.packParId(id)
+    for _, pack in ipairs(GFEconomie.BOUTIQUE.packs) do
+        if pack.id == id then return pack end
+    end
+    return nil
+end
+
+--- Décision d'achat pure pour un pack, un solde et un état de possession :
+--- 'unknown' (pack absent), 'soon' (pas encore en vente), 'owned' (déjà
+--- possédé), 'funds' (solde insuffisant), 'ok'. Elle ne prouve pas le solde
+--- au moment du débit : le débit reste atomique dans boutique.lua.
+function GFEconomie.achat(pack, balance, owned)
+    if type(pack) ~= 'table' then return 'unknown' end
+    if pack.soon then return 'soon' end
+    if owned then return 'owned' end
+    if (tonumber(balance) or 0) < pack.price then return 'funds' end
+    return 'ok'
 end
 
 --- Arme tirée dans la caisse ; alea dans [0, 1[.
