@@ -24,7 +24,7 @@
   function appliquerSon() {
     musique.volume = volume;
     musique.muted = muet;
-    const pc = Math.round(volume * 100);
+    const pc = C.curseurVolume(volume);
     curseur.value = pc;
     curseur.style.setProperty('--v', pc + '%');
     valeur.textContent = pc;
@@ -45,7 +45,7 @@
   }
 
   curseur.addEventListener('input', () => {
-    volume = C.volumeBorne(curseur.value / 100);
+    volume = C.volumeCurseur(curseur.value);
     if (volume > 0 && muet) { muet = false; ecrire('gf_loadscreen_muet', 0); }
     ecrire('gf_loadscreen_volume', volume);
     appliquerSon();

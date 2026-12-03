@@ -13,6 +13,7 @@
   'use strict';
 
   var DEFAUT = 0.2;
+  var EXPOSANT = 2.2; // loi de puissance du curseur de volume
   var CLE = 'gf_lobby_volume';
   var SOURCE = 'audio/lobby.mp3';
   var HAUT_PARLEUR = 'M3 9h4l5-4v14l-5-4H3z';
@@ -26,11 +27,19 @@
     return isFinite(v) && v >= 0 && v <= 1 ? v : DEFAUT;
   }
 
-  // Curseur 0 à 100 (texte) -> volume 0 à 1, borné.
+  // Curseur 0 à 100 (texte) -> volume 0 à 1, borné. L'oreille n'entend pas le
+  // volume de façon linéaire : la loi de puissance rend la course régulière à
+  // l'écoute. Même courbe que gf_loadscreen/html/js/chargement.js
+  // (tests/js/volume_progressif.test.js).
   function volumeCurseur(texte) {
     var v = Number(texte);
     if (!isFinite(v)) return 0;
-    return Math.min(100, Math.max(0, v)) / 100;
+    return Math.pow(Math.min(100, Math.max(0, v)) / 100, EXPOSANT);
+  }
+
+  // Inverse de volumeCurseur : volume 0 à 1 -> cran du curseur.
+  function curseurVolume(volume) {
+    return Math.round(Math.pow(volume, 1 / EXPOSANT) * 100);
   }
 
   function demarrer(win) {
@@ -72,8 +81,9 @@
       icone = svg(silence ? [HAUT_PARLEUR, MUET] : [HAUT_PARLEUR, ONDES]);
       bouton.appendChild(icone);
       bouton.setAttribute('aria-label', silence ? 'Activer la musique' : 'Couper la musique');
-      curseur.value = String(Math.round(volume * 100));
-      curseur.style.setProperty('--niveau', (muet ? 0 : volume * 100) + '%');
+      var position = curseurVolume(volume);
+      curseur.value = String(position);
+      curseur.style.setProperty('--niveau', (muet ? 0 : position) + '%');
       boite.classList.toggle('is-muet', silence);
     }
 
@@ -138,5 +148,8 @@
     else monter();
   }
 
-  return { volumeLu: volumeLu, volumeCurseur: volumeCurseur, DEFAUT: DEFAUT, demarrer: demarrer };
+  return {
+    volumeLu: volumeLu, volumeCurseur: volumeCurseur, curseurVolume: curseurVolume,
+    DEFAUT: DEFAUT, demarrer: demarrer
+  };
 });
