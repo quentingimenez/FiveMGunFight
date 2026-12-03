@@ -57,6 +57,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C29 | Suite du pass de combat : quêtes et menu pause | basse | ⬜ | — | — |
 | C30 | Pile modale morte de la personnalisation du lobby (`customization.js`) | basse | ⬜ | — | — |
 | C31 | Motifs de débit de `gf_stats/trefles.lua` (verrou sans délai de garde, remboursement sans contrôle) | haute | ⬜ | — | — |
+| C32 | Scène du lobby refaite à chaque état, côté page et créateur | basse | ⬜ | — | P5 |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -706,3 +707,22 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   délai, et qu'aucun trèfle n'est perdu ni dupliqué ; en jeu, une caisse
   ouverte pendant une coupure de base ne fait ni perdre ni dupliquer de
   trèfles.
+## C32 — Scène du lobby refaite à chaque état, côté page et créateur
+
+- **Constat** : depuis la correction PC-05 (`gf_lobby/scene.lua`), le personnage
+  et la caméra du lobby ne sont plus refaits quand un état ne change ni la place,
+  ni l'escouade, ni l'apparence. Restent deux chemins qui refont la scène à
+  chaque état : la page (`html/app.js`, vers les lignes 317 à 331, et
+  `html/squad.js:165`, qui reconstruisent le profil, l'escouade et les modes
+  même quand rien n'a changé) et le créateur de personnage (`presentCreator`,
+  appelé à chaque état tant que le joueur n'a pas de personnage : remise en
+  place du ped, apparence, catalogue et page `creator`).
+- **Faire** : côté page, ne reconstruire un bloc que si ses données ont changé.
+  Côté créateur, ne renvoyer la page `creator` que lorsqu'elle doit changer
+  (entrée, aperçu, édition) et laisser les états ordinaires à la NUI, après avoir
+  vérifié que la saisie en cours n'est pas perdue.
+- **Matière brute** : `audit-perf-client.md` (PC-05), `gf_lobby/client.lua`
+  (`presentCreator`, `applyState`), `html/app.js`, `html/squad.js`.
+- **Outils** : `scripts/verifier_nui.py` (capture avant/après), `resmon` au lobby.
+- **Preuve** : trente états reçus au lobby sans à-coup (`resmon` avant et
+  après) ; un créateur ouvert pendant un changement de file garde son formulaire.

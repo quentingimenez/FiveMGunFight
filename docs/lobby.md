@@ -232,6 +232,7 @@ server-data/resources/[gunfight]/gf_lobby/
 ├── fxmanifest.lua
 ├── config.lua                 # partagé client/serveur (scène, escouade, modes)
 ├── appearance.lua             # client : génération/applica. apparence déterministe
+├── scene.lua                  # module pur : refaire ou non la scène (GFLobbyScene)
 ├── client.lua                 # caméra, focus, placement, protocole NUI
 ├── queue.lua                  # module pur de la file par escouade (LobbyQueue)
 ├── server.lua                 # escouades, invitations, persistance, autorité
@@ -255,8 +256,8 @@ server-data/resources/[gunfight]/gf_lobby/
     └── data/tattoos.json      # catalogue vanilla compact (généré par script)
 ```
 
-`queue.lua` est un module pur, testé hors jeu par
-`tests/lua/lobby_queue_test.lua`.
+`queue.lua` et `scene.lua` sont des modules purs, testés hors jeu par
+`tests/lua/lobby_queue_test.lua` et `tests/lua/lobby_scene_test.lua`.
 
 Ordre de démarrage : `gf_ui`, `gf_core`, `gf_lobby`, `gf_maps`, `gf_attack`,
 `gf_redzone`. `gf_lobby` dépend de `gf_core` (manifeste + `server.cfg`).
@@ -531,13 +532,32 @@ et les invitations sont le seul moyen de la rejoindre.
   Les autres joueurs ne sont jamais téléportés par un client tiers.
 - Formation : ligne centrée, espacement `Config.Stage.spacing`, le chef en
   premier.
-- À la réception d'un état, le client :
+- À la réception d'un état, le client décide d'abord s'il faut refaire la mise
+  en place de son personnage (`GFLobbyScene.placeReason`, `scene.lua`). **Rien
+  n'est refait** (ni le personnage, ni la caméra, ni le fond) quand tout ce qui
+  suit est vrai :
+  - même personnage (ped), même escouade, même place, même nombre de membres et
+    même apparence que la dernière mise en place ;
+  - le ped est visible, gelé, au bon modèle, à sa place (à 5 cm près) et bien
+    tourné (à 0,5° près), et la caméra du lobby existe.
+
+  Sinon, ou si autre chose a placé le ped depuis (créateur de personnage, spawn
+  de `gf_core`), ou au retour d'un match, il refait tout :
   1. vérifie le modèle du ped local (`mp_m_freemode_01` / `mp_f_freemode_01`) ;
   2. applique l'apparence de son personnage si elle a changé ;
   3. se téléporte sur son emplacement, fait `SetEntityHeading` et gèle le ped ;
-  4. applique l'apparence stockée aux peds des autres membres quand ils existent
-     (même seed et même apparence enregistrée = même rendu sur tous les clients) ;
-  5. met à jour la caméra.
+  4. recale la caméra du lobby et relance le fond de scène.
+
+  Replacer le ped coupe son animation : un changement de file, de vote ou de
+  nombre de joueurs en ligne ne doit donc pas y toucher.
+- À chaque état, dans tous les cas, il relance le fondu d'entrée (filet contre
+  l'écran noir, sans effet si l'écran est déjà clair) et :
+  1. applique l'apparence stockée aux peds des autres membres (même seed et même
+     apparence enregistrée = même rendu sur tous les clients), seulement si
+     l'apparence a changé ou si le ped ou son modèle est nouveau
+     (`GFLobbyScene.remoteChanged`). Le ped d'un membre vient de son identifiant
+     serveur (`GetPlayerFromServerId`), sans parcourir les personnages du jeu. Un
+     essai toutes les 3 s rattrape les peds arrivés après l'état.
 - Le client réapplique le placement après `gf_core:spawned` (le spawn de
   `gf_core` peut se terminer après l'arrivée de l'état). `gf_core` termine son
   spawn en dégelant le ped puis émet `gf_core:spawned` par `TriggerEvent`, dans
@@ -873,7 +893,11 @@ sont ajoutés par `addEventListener`, pas par attribut HTML.
 Statique (CI) :
 
 - `luac -p` sur `config.lua`, `appearance_schema.lua`, `appearance.lua`,
-  `client.lua`, `queue.lua`, `server.lua` ;
+  `scene.lua`, `client.lua`, `queue.lua`, `server.lua` ;
+- `tests/lua/lobby_scene_test.lua` : décisions de `scene.lua`, puis vrais scripts
+  client dans un faux FiveM (état sans changement, place, escouade, nouveau ped,
+  spawn de `gf_core`, retour de match, redémarrage, créateur, ped invisible,
+  apparence des autres membres) ;
 - `tests/lua/lobby_queue_test.lua` : module pur `queue.lua` testé hors jeu
   (new/join/leave/has/ready/count/pick, ordre FIFO, escouades jamais coupées) ;
   `LobbyQueue.tally` est testé pour le décompte des votes (un vote par joueur,

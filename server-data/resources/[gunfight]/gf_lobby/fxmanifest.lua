@@ -13,6 +13,7 @@ shared_script 'appearance_schema.lua'
 client_scripts {
   'appearance.lua',
   'backdrop.lua',
+  'scene.lua',
   'client.lua',
   'hub.lua',
 }

@@ -55,7 +55,7 @@ local camTargetLook = nil
 local camTargetFov = Config.Stage.camera.fov
 
 local lastAppearanceSeed = nil  -- seed du ped local pour éviter les reapplications
-local remoteAppearance = {}     -- [ped] = clé d'apparence déjà appliquée
+local remoteAppearance = {}     -- [id de membre] = { ped, model, key } déjà appliqués
 local previewCharacter = nil    -- aperçu local, jamais sauvegardé
 local stateRetryActive = false  -- boucle de récupération de gf_lobby:state
 local editing = false           -- éditeur ouvert depuis l'onglet Personnage
@@ -267,8 +267,19 @@ end
 
 -- Dernière place donnée au ped, rejouée sans attendre après un spawn de gf_core.
 local placedSlot, placedCount = nil, nil
+-- Mise en place faite par presentLobby ({ ped, party }), tant que rien d'autre
+-- (créateur, spawn de gf_core) n'a placé le ped depuis.
+local presented = nil
 
+local function slotPosition(slot, count)
+    local origin, _, right = stageBasis()
+    local offset = slotOffset(slot, count)
+    return origin.x + right.x * offset, origin.y + right.y * offset, origin.z
+end
+
+-- Renvoie le ped placé, nil si le placement n'a pas eu lieu.
 local function placeSelfOnSlot(slot, count)
+    presented = nil
     -- Un état gf_lobby:state retardé peut arriver pendant le spawn d'un autre
     -- mode : ne pas forcer visibilité/collision/gel du ped dans ce cas.
     -- Au boot gf_mode est nil : on laisse passer pour initialiser le lobby.
@@ -276,11 +287,7 @@ local function placeSelfOnSlot(slot, count)
     if mode and mode ~= 'lobby' then return end
     local ped = PlayerPedId()
     if not ped or ped == 0 or not DoesEntityExist(ped) then return end
-    local origin, _, right = stageBasis()
-    local offset = slotOffset(slot, count)
-    local x = origin.x + right.x * offset
-    local y = origin.y + right.y * offset
-    local z = origin.z
+    local x, y, z = slotPosition(slot, count)
 
     -- La scène est dans le vide : aucun sol ne porte le ped, seul le gel le
     -- maintient à Config.Stage.z (altitude de sa racine).
@@ -294,71 +301,65 @@ local function placeSelfOnSlot(slot, count)
     FreezeEntityPosition(ped, true)
     SetEntityInvincible(ped, true)
     placedSlot, placedCount = slot, count
+    return ped
 end
 
--- Applique l'apparence encapsulée des autres membres à leur ped local quand il
--- existe dans notre bucket. Aucun déplacement, aucun changement de modèle.
--- On associe les peds proches par distance au slot attendu : le bucket isolant
--- l'escouade, seuls ses membres sont en scène et la même seed donne le même
--- rendu sur tous les clients.
+-- Le personnage est-il resté comme presentLobby l'a mis ? La règle est dans
+-- scene.lua, ici on ne fait que lire le jeu.
+local function scenePlaceReason(wanted)
+    local done = presented and {
+        ped = presented.ped, party = presented.party,
+        slot = placedSlot, count = placedCount, appearance = lastAppearanceSeed,
+    }
+    local ped = PlayerPedId()
+    local seen = { ped = ped }
+    if DoesEntityExist(ped) then
+        local coords = GetEntityCoords(ped)
+        seen.x, seen.y, seen.z = coords.x, coords.y, coords.z
+        seen.heading = GetEntityHeading(ped)
+        seen.model = GetEntityModel(ped)
+        seen.visible = IsEntityVisible(ped)
+        seen.frozen = IsEntityPositionFrozen(ped)
+        seen.camera = cam and DoesCamExist(cam)
+    end
+    return GFLobbyScene.placeReason(done, wanted, seen)
+end
+
+-- Applique l'apparence des autres membres à leur ped quand il existe chez nous,
+-- seulement si elle a changé ou si le ped est nouveau. Aucun déplacement, aucun
+-- changement de modèle. Le ped vient de l'identifiant serveur du membre : pas
+-- besoin de parcourir tous les personnages du jeu.
 local function applyRemoteAppearances(currentState)
     if not currentState or type(currentState.party) ~= 'table' then return end
     local members = currentState.party.members
     if type(members) ~= 'table' then return end
-    for knownPed in pairs(remoteAppearance) do
-        if not DoesEntityExist(knownPed) then remoteAppearance[knownPed] = nil end
-    end
-    local myId = currentState.me and currentState.me.id
-    local origin, _, right = stageBasis()
 
-    local nearby = {}
-    local used = {}
-    local handle, ped = FindFirstPed()
-    local ok = handle and handle ~= 0
-    while ok do
-        if ped and ped ~= 0 and DoesEntityExist(ped) and not IsEntityDead(ped)
-            and IsPedAPlayer(ped) and ped ~= PlayerPedId() then
-            local coords = GetEntityCoords(ped)
-            if #(coords - origin) < 12.0 then
-                nearby[#nearby + 1] = ped
-            end
-        end
-        local success, nextPed = FindNextPed(handle)
-        ok = success and nextPed ~= nil and nextPed ~= 0
-        ped = nextPed
-    end
-    if handle and handle ~= 0 then EndFindPed(handle) end
-
+    local found = {}
     for _, member in pairs(members) do
-        if type(member) == 'table' and member.id ~= myId then
-            local character = member.character
-            if type(character) == 'table' and validGender(character.gender) then
-                local slotPos = origin + right * slotOffset(member.slot, #members)
-                local best, bestDist = nil, 2.0
-                for _, pedHandle in ipairs(nearby) do
-                    if not used[pedHandle] and DoesEntityExist(pedHandle) then
-                        local dist = #(GetEntityCoords(pedHandle) - slotPos)
-                        if dist < bestDist then best, bestDist = pedHandle, dist end
-                    end
-                end
-                if best then
-                    -- Ped distant : le modèle peut encore se charger. Sans cette
-                    -- garde on appliquerait une apparence incomplète et on
-                    -- cacheerait la clé, empêchant le retry 3 s de corriger.
-                    -- Le ped local n'est pas concerné (déjà au bon modèle après
-                    -- SetPlayerModel, où HasModelLoaded peut être faux).
-                    if HasModelLoaded(GetEntityModel(best)) then
-                        used[best] = true
-                        local key = appearanceKey(character)
-                        if remoteAppearance[best] ~= key then
-                            if applyAppearance(best, character) then
-                                remoteAppearance[best] = key
-                            end
-                        end
-                    end
+        local character = type(member) == 'table' and member.character
+        -- Un identifiant qui n'est pas un nombre fait échouer la native : l'erreur
+        -- arrêterait la boucle de 3 s, qui n'a pas de pcall.
+        if type(character) == 'table' and validGender(character.gender)
+            and type(member.id) == 'number' then
+            -- Notre propre ped est écarté : c'est nous, ou un membre hors de
+            -- portée (GetPlayerFromServerId rend -1, et GetPlayerPed(-1) est nous).
+            local ped = GetPlayerPed(GetPlayerFromServerId(member.id))
+            if ped ~= PlayerPedId() and DoesEntityExist(ped) and not IsEntityDead(ped) then
+                found[member.id] = true
+                local model = GetEntityModel(ped)
+                local key = appearanceKey(character)
+                -- Le modèle distant peut encore se charger : retenir l'apparence
+                -- à ce moment empêcherait l'essai suivant (3 s) de la corriger.
+                if HasModelLoaded(model)
+                    and GFLobbyScene.remoteChanged(remoteAppearance[member.id], ped, model, key)
+                    and applyAppearance(ped, character) then
+                    remoteAppearance[member.id] = { ped = ped, model = model, key = key }
                 end
             end
         end
+    end
+    for id in pairs(remoteAppearance) do
+        if not found[id] then remoteAppearance[id] = nil end
     end
 end
 
@@ -588,15 +589,7 @@ local function presentLobby(currentState)
     local me = currentState.me or {}
     local character = me.character or {}
     if not validGender(character.gender) then character.gender = 'male' end
-    if not applyLocalModel(character.gender) then
-        notify('Modèle de personnage indisponible.')
-    end
-    local ped = PlayerPedId()
     local appearance = appearanceKey(character)
-    if lastAppearanceSeed ~= appearance then
-        local ok, applied = pcall(applyAppearance, ped, character)
-        if ok and applied then lastAppearanceSeed = appearance end
-    end
 
     local members = (currentState.party and currentState.party.members) or {}
     local count = math.max(1, #members)
@@ -606,22 +599,34 @@ local function presentLobby(currentState)
             if type(member) == 'table' and member.isSelf then slot = member.slot break end
         end
     end
-    placeSelfOnSlot(slot or 1, count)
-    startBackdrop()
-    local dbgPed = PlayerPedId()
-    if dbgPed and dbgPed ~= 0 then
-        local c = GetEntityCoords(dbgPed)
-        print(('[gf_lobby] presentLobby ped=%s model=%s visible=%s coords=%.2f,%.2f,%.2f'):format(
-            tostring(dbgPed), tostring(GetEntityModel(dbgPed)), tostring(IsEntityVisible(dbgPed)),
-            c.x, c.y, c.z
-        ))
+    slot = slot or 1
+    local party = currentState.party and currentState.party.id
+    local x, y, z = slotPosition(slot, count)
+    -- Un état sans changement pour la scène (file, votes, joueurs en ligne) ne
+    -- touche ni au personnage ni à la caméra : le replacer coupe son animation.
+    if scenePlaceReason({
+        party = party, slot = slot, count = count, appearance = appearance,
+        model = modelFor(character.gender),
+        x = x, y = y, z = z, heading = Config.Stage.heading or 0.0,
+    }) then
+        if not applyLocalModel(character.gender) then
+            notify('Modèle de personnage indisponible.')
+        end
+        if lastAppearanceSeed ~= appearance then
+            local ok, applied = pcall(applyAppearance, PlayerPedId(), character)
+            if ok and applied then lastAppearanceSeed = appearance end
+        end
+        local ped = placeSelfOnSlot(slot, count)
+        presented = ped and { ped = ped, party = party }
+        startBackdrop()
+        -- La caméra d'abord : une erreur d'apparence distante ne doit jamais laisser
+        -- le joueur sur un écran noir ou sans caméra.
+        if not ensureCamera() then return end
+        local pos, look, fov = groupCameraTargets(count)
+        setCameraTargets(pos, look, fov)
     end
-
-    -- La caméra et le ped local d'abord : une erreur d'apparence distante ne
-    -- doit jamais laisser le joueur sur un écran noir ou sans caméra.
-    if not ensureCamera() then return end
-    local pos, look, fov = groupCameraTargets(count)
-    setCameraTargets(pos, look, fov)
+    -- Filet contre l'écran noir, relancé à chaque état : sans effet si l'écran
+    -- est déjà clair.
     DoScreenFadeIn(400)
 
     local ok, err = pcall(applyRemoteAppearances, currentState)
@@ -690,9 +695,6 @@ local function applyState(currentState)
     if type(currentState) ~= 'table' or type(currentState.me) ~= 'table' then return end
     state = currentState
     local me = state.me
-    print(('[gf_lobby] applyState (inLobby=%s, camera=%s)'):format(
-        tostring(me.inLobby), tostring(cam ~= nil and DoesCamExist(cam))
-    ))
 
     if not me.inLobby then
         if inLobby then leaveLobbyUi() end
@@ -808,9 +810,6 @@ RegisterNetEvent('gf_lobby:state', function(data)
     -- Un état `inLobby=false` est transitoire (gf_core n'a pas encore attribué
     -- le mode lobby) : il ne doit pas couper la boucle de récupération.
     if me.inLobby == true then stopStateRetry() end
-    print(('[gf_lobby] gf_lobby:state reçu (id=%s, inLobby=%s, character=%s)'):format(
-        tostring(me.id), tostring(me.inLobby), tostring(me.character ~= nil)
-    ))
     local ok, err = pcall(applyState, data)
     if not ok then
         print(('[gf_lobby] gf_lobby:state: %s'):format(tostring(err)))
