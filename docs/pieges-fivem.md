@@ -88,6 +88,14 @@ essai**.
   convertir avec `tonumber` avant d'indexer une table par joueur : sinon la
   recherche rend `nil` sans erreur (tous les tirs entre joueurs étaient
   annulés pour « modes différents »).
+- **`sv_filterRequestControl` au-dessus de 0 bloque tout dans un monde sans
+  population** : lu dans `ServerGameState.cpp` (build 38435), pas vu en jeu.
+  `SetRoutingBucketPopulationEnabled(bucket, false)` fait passer les joueurs de
+  ce monde pour « strict », et le filtre refuse alors chaque prise de contrôle
+  (par exemple la voiture vide d'un autre). Tous nos modes sont dans ce cas.
+- **Le 2ᵉ argument de `ClonePed` est `isNetwork`, pas l'angle** :
+  `ClonePed(ped, isNetwork, bScriptHostPed, copyHeadBlendFlag)`. Un angle non
+  nul à cette place crée un clone en réseau, que les autres joueurs reçoivent.
 
 ## 3. Textures et fond de scène
 
@@ -298,4 +306,13 @@ par `gf_thumbs` et dans le code public de FiveM (`citizenfx/fivem`, commit
 - **Non prouvé** : avec un `_hi.ydr` différent et un `+hi.ytd` identique (ou
   l'inverse), on ne sait pas où le modèle haute qualité prend ses textures.
   Les 14 `+hi.ytd` de ce cas ont été retirés par #201 ; les 4 paires inverses
-  qui restent après #204 sont laissées en place jusqu'à l'essai en jeu (chantier [C34](chantiers-techniques.md)).
+  qui restent après #204 sont laissées en place jusqu'à l'essai en jeu
+  (chantier [C34](chantiers-techniques.md)).
+
+## 11. server.cfg
+
+- **Un point-virgule dans un commentaire termine ce commentaire** : FXServer
+  exécute la suite de la ligne comme une commande. Vu au démarrage avec
+  « … donc les mods ; décision » : `No such command décision.` Sans danger ici,
+  mais un commentaire qui contient « ; quit » arrêterait le serveur. Gardé par
+  `test_server_cfg_n_execute_aucun_commentaire`.

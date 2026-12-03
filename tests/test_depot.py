@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import unittest
 from pathlib import Path
+from typing import ClassVar
 
 RACINE = Path(__file__).resolve().parents[1]
 RESSOURCES = RACINE / "server-data" / "resources"
@@ -66,6 +67,13 @@ MOTS_SCRIPTS = (
     "ui_page",
     "files",
 )
+
+# Verrous de FXServer exigés dans server.cfg (SEC-06) : convar -> (commande, valeur).
+VERROUS_SERVER_CFG = {
+    "sv_scriptHookAllowed": ("", "0"),
+    "sv_stateBagStrictMode": ("setr", "true"),
+    "sv_enableNetworkedSounds": ("set", "false"),
+}
 
 
 def lire(chemin: Path) -> str:
@@ -164,6 +172,25 @@ def couvert_par_files(rel: str, entrees: list[str], ressource: Path) -> bool:
         ):
             return True
     return False
+
+
+def convars_server_cfg(texte: str) -> dict[str, tuple[str, str]]:
+    """Convars sv_* réellement posées : nom -> (commande, valeur). La dernière gagne."""
+    reglages: dict[str, tuple[str, str]] = {}
+    for ligne in texte.splitlines():
+        trouve = re.match(
+            r'\s*(?:(set|setr|sets)\s+)?(sv_\w+)\s+"?([^"#\s]*)"?', ligne, re.IGNORECASE
+        )
+        if trouve:
+            commande = (trouve.group(1) or "").lower()
+            reglages[trouve.group(2).lower()] = (commande, trouve.group(3).lower())
+    return reglages
+
+
+def commandes_en_commentaire(texte: str) -> list[str]:
+    """Textes qu'un « ; » fait sortir d'un commentaire : FXServer les exécute."""
+    trouves = (re.search(r"#[^;]*;(.*)", ligne) for ligne in texte.splitlines())
+    return [trouve.group(1).strip() for trouve in trouves if trouve]
 
 
 def cles_env(chemin: Path) -> dict[str, str]:
@@ -373,6 +400,29 @@ class ConfigurationServeur(unittest.TestCase):
                     "ressource supprimée de FXServer : le serveur refuserait de démarrer",
                 )
 
+    def test_server_cfg_pose_les_verrous_de_fxserver(self) -> None:
+        # SEC-06 : un verrou retiré, désactivé ou redéfini plus bas doit se voir.
+        reglages = convars_server_cfg(lire(RACINE / "server-data" / "server.cfg"))
+        for nom, attendu in VERROUS_SERVER_CFG.items():
+            with self.subTest(convar=nom):
+                self.assertIn(nom.lower(), reglages, "verrou absent de server.cfg")
+                self.assertEqual(attendu, reglages[nom.lower()], "verrou désactivé ou mal posé")
+
+    def test_server_cfg_n_execute_aucun_commentaire(self) -> None:
+        # Vu au démarrage : « No such command décision » (piège « server.cfg »).
+        texte = lire(RACINE / "server-data" / "server.cfg")
+        self.assertEqual([], commandes_en_commentaire(texte))
+
+    def test_lecture_des_commandes_en_commentaire(self) -> None:
+        texte = "# rien ici\nensure a; ensure b\n# fin ; quit\nset c 1 # un; deux\n#;x\n"
+        self.assertEqual(["quit", "deux", "x"], commandes_en_commentaire(texte))
+
+    def test_lecture_des_convars_de_server_cfg(self) -> None:
+        # Commentaires ignorés, dernière valeur retenue, guillemets retirés.
+        texte = 'sv_a 1\n# sv_a 9\nsetr sv_b "true" # fin\n  set sv_c x\nSV_A 2\nensure gf_core\n'
+        attendu = {"sv_a": ("", "2"), "sv_b": ("setr", "true"), "sv_c": ("set", "x")}
+        self.assertEqual(attendu, convars_server_cfg(texte))
+
     def test_env_exemple_contient_les_cles_requises(self) -> None:
         valeurs = cles_env(RACINE / ".env.example")
         for cle in (
@@ -413,6 +463,133 @@ class ConfigurationServeur(unittest.TestCase):
         for motif in (".env", "server-data/secrets.cfg", "server-data/cache/"):
             with self.subTest(motif=motif):
                 self.assertIn(motif, lignes)
+
+
+class GardeReseau(unittest.TestCase):
+    """Le garde réseau (SEC-06) reste en place et ne bloque pas le jeu normal."""
+
+    CORE = BASE_GUNFIGHT / "gf_core"
+
+    EVENEMENTS = (
+        "giveWeaponEvent",
+        "removeWeaponEvent",
+        "removeAllWeaponsEvent",
+        "clearPedTasksEvent",
+        "ptFxEvent",
+        "fireEvent",
+        "startProjectileEvent",
+        "entityCreating",
+    )
+
+    # Ce que server.cfg coupe ou que le garde refuse à la création : un script client
+    # qui s'en sert serait cassé sans un mot. L'ajouter demande d'abord d'ouvrir le verrou.
+    INTERDITS_CLIENT: ClassVar[dict[str, str]] = {
+        r"\bCreateObject\w*\s*\(": "entityCreating refuse les objets créés par un script (Config.NetGuardAllowed)",
+        r"\bPlaySoundFrom(Coord|Entity)\s*\(": "sv_enableNetworkedSounds est à false (server.cfg)",
+        r"\bstate\s*:\s*set\s*\(": "sv_stateBagStrictMode est à true (server.cfg)",
+        r"\.state\.\w+\s*=[^=]": "sv_stateBagStrictMode est à true (server.cfg)",
+        r"\.state\[[^\]]+\]\s*=[^=]": "sv_stateBagStrictMode est à true (server.cfg)",
+    }
+
+    # Entités créées par un script client, et pourquoi le garde les laisse passer.
+    CREATIONS_CLIENT: ClassVar[dict[tuple[str, str], str]] = {
+        ("gf_core/client.lua", "CreateVehicle"): "réseau, modèle du catalogue gf_vehicles",
+        ("gf_menu/client.lua", "ClonePed"): "réseau (angle passé en isNetwork), modèle freemode",
+        ("gf_thumbs/client.lua", "CreateVehicle"): "locale",
+        ("gf_thumbs/client.lua", "CreateWeaponObject"): "réseau non exclu, script gf_thumbs autorisé",
+        ("gf_vehicles/client.lua", "CreateVehicle"): "locale",
+    }
+
+    def scripts_client_gunfight(self) -> list[Path]:
+        return sorted(
+            manifeste.parent / chemin
+            for manifeste in manifestes()
+            if manifeste.parent.name in RESSOURCES_GUNFIGHT
+            for chemin in scripts_client(manifeste)
+            if chemin.endswith(".lua") and not chemin.startswith("@")
+        )
+
+    def sans_commentaires(self, script: Path) -> str:
+        return re.sub(r"--[^\n]*", "", lire(script))
+
+    def bloc_config(self, nom: str) -> str:
+        config = lire(self.CORE / "config.lua")
+        bloc = re.search(rf"^Config\.{nom} = \{{(.*?)^\}}", config, re.DOTALL | re.MULTILINE)
+        self.assertIsNotNone(bloc, f"Config.{nom} absent de gf_core/config.lua")
+        return bloc.group(1)
+
+    def liste_autorisee(self, nom: str) -> list[str]:
+        liste = re.search(
+            rf"^\s*{nom} = \{{(.*?)\}}", self.bloc_config("NetGuardAllowed"), re.MULTILINE
+        )
+        self.assertIsNotNone(liste, f"Config.NetGuardAllowed.{nom} absent")
+        return re.findall(r"'(\w+)'", liste.group(1))
+
+    def test_chaque_evenement_est_annule_dans_la_config_livree(self) -> None:
+        reglages = dict(
+            re.findall(r"^\s*(\w+)\s*=\s*(\w+)", self.bloc_config("NetGuard"), re.MULTILINE)
+        )
+        self.assertEqual({nom: "true" for nom in self.EVENEMENTS}, reglages)
+
+    def test_le_garde_est_charge_par_gf_core(self) -> None:
+        # L'ordre compte : les modules purs avant les handlers qui les appellent.
+        manifeste = self.sans_commentaires(self.CORE / "fxmanifest.lua")
+        scripts = re.findall(r"server_script\s+'([^']+)'", manifeste)
+        self.assertIn("server_net_guard.lua", scripts)
+        for avant in ("shot_validation.lua", "state_guard.lua", "net_guard.lua"):
+            with self.subTest(avant=avant):
+                self.assertIn(avant, scripts)
+                self.assertLess(scripts.index(avant), scripts.index("server_net_guard.lua"))
+
+    def test_chaque_gestionnaire_est_enregistre_par_son_nom(self) -> None:
+        # Un gestionnaire qui disparaît laisse passer l'événement : son nom reste en clair.
+        texte = lire(self.CORE / "server_net_guard.lua")
+        self.assertIn("GardeReseau.refusePersonnage(", texte)
+        self.assertIn("if not Config.NetGuard[evenement] then return end", texte)
+        self.assertIn("AddEventHandler('playerDropped', function()", texte)
+        for nom in self.EVENEMENTS:
+            with self.subTest(evenement=nom):
+                if nom == "entityCreating":
+                    self.assertIn("AddEventHandler('entityCreating', function(entity)", texte)
+                else:
+                    self.assertIn(f"AddEventHandler('{nom}', surPersonnage('{nom}'))", texte)
+
+    def test_vehicules_des_modes_au_catalogue(self) -> None:
+        vehicules = lire(BASE_GUNFIGHT / "gf_vehicles" / "config.lua")
+        catalogue = set(re.findall(r"^\s*\{ model = '(\w+)'", vehicules, re.MULTILINE))
+        self.assertTrue(catalogue, "catalogue de véhicules illisible")
+        autorises = catalogue | set(self.liste_autorisee("vehicles"))
+        for ressource in ("gf_attack", "gf_redzone"):
+            with self.subTest(ressource=ressource):
+                config = lire(BASE_GUNFIGHT / ressource / "config.lua")
+                modele = re.search(r"^Config\.Vehicle = '(\w+)'", config, re.MULTILINE)
+                self.assertIsNotNone(modele, "véhicule du mode introuvable")
+                self.assertIn(modele.group(1), autorises, "véhicule du mode refusé par entityCreating")
+
+    def test_aucun_script_client_n_utilise_ce_qui_est_coupe(self) -> None:
+        scripts = self.scripts_client_gunfight()
+        self.assertGreater(len(scripts), 20, "scripts client introuvables")
+        for script in scripts:
+            texte = self.sans_commentaires(script)
+            for motif, raison in self.INTERDITS_CLIENT.items():
+                with self.subTest(script=script.relative_to(RACINE).as_posix(), motif=motif):
+                    self.assertNotRegex(texte, motif, raison)
+
+    def test_inventaire_des_entites_creees_par_le_client(self) -> None:
+        motif = re.compile(
+            r"\b(Create(?:Vehicle|Ped|RandomPed|WeaponObject|MissionTrain|Train|Object|\w*Pickup)\w*|ClonePed\w*)\s*\("
+        )
+        trouvees = {
+            (f"{script.parent.name}/{script.name}", natif)
+            for script in self.scripts_client_gunfight()
+            for natif in motif.findall(self.sans_commentaires(script))
+        }
+        self.assertEqual(
+            set(self.CREATIONS_CLIENT),
+            trouvees,
+            "création d'entité ajoutée ou retirée : vérifier le garde réseau "
+            "(gf_core/net_guard.lua), puis mettre cet inventaire à jour",
+        )
 
 
 class InfraDocker(unittest.TestCase):
