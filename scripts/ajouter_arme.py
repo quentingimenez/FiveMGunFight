@@ -17,6 +17,9 @@ Ce que fait le script :
      déduites du groupe GTA de l'arme).
   7. copie l'image PNG portant le nom de l'arme si le pack en fournit une.
 
+Un fichier trop lourd en mémoire est refusé avant toute écriture (seuils et
+exceptions : scripts/poids_modeles.json).
+
 L'arme n'est donnée à personne : un admin se la donne avec /armes, puis l'équipe
 dans le Casier (menu Échap). Sans image fournie, sa photo se prend à la prochaine
 arrivée d'un admin au lobby. Guide : docs/ajouter-un-modele.md.
@@ -35,12 +38,16 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import poids_modeles  # noqa: E402
+
 RACINE = Path(__file__).resolve().parent.parent
 GUNFIGHT = RACINE / "server-data" / "resources" / "[gunfight]"
 RESSOURCE = GUNFIGHT / "gf_weapons"
 MANIFESTE = RESSOURCE / "fxmanifest.lua"
 INDEX = RESSOURCE / "data" / "index.json"
 CONFIG_CORE = GUNFIGHT / "gf_core" / "config.lua"
+DOSSIER_STREAM = "[gunfight]/gf_weapons/stream"
 PHOTOS = GUNFIGHT / "gf_thumbs" / "thumbs" / "weapons"
 NL = "\n"
 
@@ -160,6 +167,15 @@ def main() -> int:
         print("  Réduis ses textures à 1024 px (OpenIV ou gtav-asset-repair), ou relance avec", file=sys.stderr)
         print("  --accepter-textures-lourdes si le pack doit passer tel quel.", file=sys.stderr)
         return 1
+    try:
+        avis = poids_modeles.examiner_ajout(stream, DOSSIER_STREAM)
+    except ValueError as erreur:
+        print(f"Erreur : {erreur}", file=sys.stderr)
+        return 1
+    if avis.refus:
+        print(avis.refus, file=sys.stderr)
+        return 1
+    notes += avis.avertissements
     racine_meta = weapons_meta[0].parent
     for f in metas:
         try:
@@ -235,7 +251,7 @@ def main() -> int:
 
     titre = "ESSAI (rien n'est écrit)" if args.essai else "Arme ajoutée"
     print(f"{titre} : {nom} ({arme}, id « {ident} », {categorie}, {munitions} munitions)")
-    print(f"  {len(stream)} fichier(s) 3D, {len(metas)} réglage(s)")
+    print(f"  {len(stream)} fichier(s) 3D ({poids_modeles.mio(avis.memoire)} en mémoire), {len(metas)} réglage(s)")
     for n in notes:
         print(f"  ! {n}")
     print(NL + "Étapes suivantes :")

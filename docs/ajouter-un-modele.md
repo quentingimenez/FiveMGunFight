@@ -58,8 +58,8 @@ Le script :
   entre aussitôt dans la caisse Voitures du lobby et s'affichera au garage du
   casier des joueurs qui le gagnent (retirer `caisse = true` pour un véhicule
   qui ne doit pas se gagner) ;
-- signale les textures trop lourdes (au-delà de 16 Mo, FXServer prévient d'un
-  risque de chargement lent) et l'absence de son.
+- signale les fichiers lourds en mémoire, **refuse** les fichiers trop lourds
+  (voir « Poids d'un modèle ») et signale l'absence de son.
 
 Il ne lance rien du pack : il ne lit et ne copie que des fichiers de données.
 
@@ -122,6 +122,60 @@ maximum pour le `.ytd`), une pièce en **512 px** (512 Ko), un skin en
 texture avec OpenIV (ou `gtav-asset-repair`) puis relancer ; l'option
 `--accepter-textures-lourdes` laisse passer un pack tel quel, à éviter.
 Jamais de 4096 px ni de texture A8 opaque.
+
+## Poids d'un modèle (armes et véhicules)
+
+La taille sur le disque ne dit rien. Exemple réel : un chargeur de 8,5 Mo sur le
+disque prend **199 Mio** dans la mémoire du joueur. Le vrai poids est écrit au
+début du fichier, en deux parts : la mémoire système (la forme 3D) et la mémoire
+graphique (surtout les textures). FXServer fait le même calcul et signale au
+démarrage chaque part au-delà du palier (`Asset … uses … MiB of … memory`) ; le
+script, lui, additionne les deux parts.
+
+| Poids d'un fichier | `ajouter_arme.py`, `ajouter_vehicule.py` | Contrôle du dépôt (CI) |
+|---|---|---|
+| jusqu'à 16 Mio | accepté | accepté |
+| de 16 à 32 Mio | accepté, avec un avertissement `!` | accepté |
+| plus de 32 Mio | **refusé**, rien n'est écrit | **rouge** |
+| illisible (pack protégé, fichier coupé) | **refusé** | **rouge** |
+
+16, 32 et 64 Mio sont les paliers d'alerte de FXServer (`ValidateSize`, fichier
+`ResourceStreamComponent.cpp` de citizenfx/fivem).
+
+**Si un fichier est refusé**, le message dit ce qui pèse :
+
+- les textures : les réduire à 1024 px au plus (512 px pour un chargeur), en DXT1
+  ou DXT5 avec mipmaps, avec OpenIV ou CodeWalker ;
+- la forme 3D : prendre une version plus simple du modèle, ou réduire le nombre de
+  triangles dans Blender ;
+- en dernier recours, avec l'accord de l'utilisateur : ajouter la ligne donnée par
+  le message dans `scripts/poids_modeles.json` (`exceptions_octets`).
+
+**Réglages** : `scripts/poids_modeles.json` contient les deux seuils
+(`avertir_mio`, `refuser_mio`) et une exception par fichier déjà trop lourd. La
+liste ne doit que rétrécir : en ajouter une est une décision à faire valider par
+l'utilisateur. La CI échoue si un fichier excepté grossit ou s'allège (l'exception
+ne colle plus à sa taille), et si une exception ne sert plus. Après avoir allégé ou
+supprimé un modèle :
+
+```powershell
+py scripts/poids_modeles.py --nettoyer
+```
+
+Cette commande retire ou abaisse des exceptions. Elle n'en ajoute jamais.
+
+**Voir les plus lourds** (mémoire, disque, arme concernée) :
+
+```powershell
+py scripts/poids_modeles.py
+py scripts/poids_modeles.py --seuil 32 --limite 0
+```
+
+**Copie partielle** : si `gf_weapons/stream` n'est pas sur le disque, le contrôle
+ne dit pas « bon ». Il est sauté, `verifier.sh` affiche « copie partielle : au
+moins … modèles NON contrôlés », et son bilan annonce une vérification incomplète.
+Un nouveau modèle trop lourd reste contrôlé, même dans une copie partielle. La CI
+a tous les fichiers : elle contrôle tout.
 
 ## Gros pack de voitures (hors Git)
 
@@ -217,6 +271,7 @@ familles.
 |---|---|
 | Le véhicule n'apparaît pas, « Modèle inconnu » en console F8 | serveur non redémarré, ou FiveM pas complètement quitté ; vérifie `Started resource gf_vehicles` dans les logs |
 | Véhicule invisible quelques secondes | textures trop lourdes (avertissement « oversized » au démarrage) : réduire la `.ytd` (OpenIV, textures en 2K/1K) |
+| `Refusé, rien n'est écrit : … trop lourd(s)` | un fichier dépasse 32 Mio en mémoire : voir « Poids d'un modèle » |
 | Véhicule silencieux | le son du pack est absent : relance le script avec `--son lg247hemi57` |
 | `Modèle 3D … absent du pack` | le pack ne contient que les `.meta` : il faut le dossier `stream/` ou le `dlc.rpf` complet |
 | `archive chiffrée` | le `dlc.rpf` est chiffré : extrais-le avec OpenIV ou CodeWalker, puis donne le dossier au script |

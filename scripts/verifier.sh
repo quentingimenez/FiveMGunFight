@@ -22,6 +22,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 echecs=0
+sautes_total=0
 titre() { printf '\n== %s\n' "$1"; }
 ok() { printf '   ok      %s\n' "$1"; }
 echec() { printf '   ECHEC   %s\n' "$1"; echecs=$((echecs + 1)); }
@@ -361,6 +362,14 @@ else
   if sortie="$(GF_OUTILS_OBLIGATOIRES=1 "$python" -m unittest discover -s tests -v 2>&1)"; then
     resume="$(printf '%s\n' "$sortie" | sed '/^[[:space:]]*$/d' | tail -n 1)"
     ok "${resume:-tests unittest}"
+    # Un test sauté n'est pas un test passé : sa raison reste visible, et le
+    # bilan ne dit plus « tout est passé ».
+    sautes="$(printf '%s\n' "$sortie" | sed -n "s/^.* \.\.\. skipped ['\"]\(.*\)['\"]\$/   saute   \1/p")"
+    if [ -n "$sautes" ]; then
+      printf '%s\n' "$sautes"
+      printf '%s\n' "   attention  des tests sont sautés : la vérification n'est pas complète"
+      sautes_total=1
+    fi
   else
     echec "unittest"
     printf '%s\n' "$sortie" | details
@@ -370,8 +379,15 @@ fi
 # --- Bilan ------------------------------------------------------------------
 printf '\n'
 if [ "$echecs" -eq 0 ]; then
-  echo "Toutes les vérifications sont passées."
+  if [ "$sautes_total" -eq 0 ]; then
+    echo "Toutes les vérifications sont passées."
+  else
+    echo "Vérifications passées, mais des tests ont été sautés : ce n'est pas une vérification complète."
+  fi
   exit 0
 fi
 echo "$echecs vérification(s) en échec : corrige-les avant d'ouvrir la pull request." >&2
+if [ "$sautes_total" -ne 0 ]; then
+  echo "Des tests ont aussi été sautés : ce n'est pas une vérification complète." >&2
+fi
 exit 1
