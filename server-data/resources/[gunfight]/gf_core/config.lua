@@ -11,6 +11,21 @@ Config.PlayerModel = 'mp_m_freemode_01'
 -- Permission des administrateurs (voir server.cfg et ADMIN_IDENTIFIERS dans .env)
 Config.AdminAce = 'gunfight.admin'
 
+-- Bannissements (gf_core/bans.lua). Le joueur entre si le contrôle dépasse le
+-- délai ; la vérification est alors relancée toutes les BanReverificationMs.
+Config.BanDelaiConnexionMs = 4000
+Config.BanReverificationMs = 20000
+-- Attente d'un identifiant temporaire (sans nom) : purgée après ce délai si le
+-- joueur n'a jamais reçu son identifiant définitif.
+Config.BanAttenteTempMaxMs = 900000
+-- Cache des rôles par licence (gf_core/roles.lua) : durée de vie en millisecondes.
+Config.RoleCacheMs = 5000
+-- Durée d'un ban : 1 minute au minimum, 3650 jours au maximum (en secondes).
+Config.BanDureeMinS = 60
+Config.BanDureeMaxS = 315360000
+-- Lignes par page de la liste des bans du panneau.
+Config.PageBans = 15
+
 -- Point d'apparition du lobby (aéroport de Los Santos)
 Config.Lobby = { x = -1037.7, y = -2737.9, z = 20.2, heading = 330.0 }
 

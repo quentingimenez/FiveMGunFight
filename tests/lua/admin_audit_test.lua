@@ -49,6 +49,9 @@ local env = setmetatable({
             writes[#writes + 1] = { sql = sql, params = params }
         end,
     },
+    -- Thread de revidage de la file : non démarré dans ce bac à sable.
+    CreateThread = function() end,
+    Wait = function() end,
     GetResourceState = function(resource)
         return resource == 'gf_db' and dbState or 'started'
     end,
@@ -69,6 +72,9 @@ local env = setmetatable({
     end,
 }, { __index = _G })
 
+-- La file mémoire (FileJournal) est chargée avant audit.lua, comme dans le manifeste.
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_admin/texte.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_admin/file_journal.lua', 't', env))()
 assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_admin/audit.lua', 't', env))()
 local logAction = assert(exported.LogAction, 'export LogAction absent')
 

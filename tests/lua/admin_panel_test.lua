@@ -41,8 +41,12 @@ local catalogue = {
     { id = 'pistol', name = 'WEAPON_PISTOL', label = 'Pistolet', category = 'pistol' },
 }
 
+-- Compteurs : l'ouverture du panneau lit les rôles en une seule fois (Roles), jamais par joueur (Role).
+local rolesAppels, roleAppels = 0, 0
 local core = {
-    IsAdmin = function(_, src) return admins[src] == true end,
+    Peut = function(_, src) return admins[src] == true end,
+    Role = function() roleAppels = roleAppels + 1 return 'joueur' end,
+    Roles = function() rolesAppels = rolesAppels + 1 return {} end,
     Notify = function(_, src, message)
         notices[#notices + 1] = { src = src, message = message }
     end,
@@ -94,6 +98,8 @@ local env = setmetatable({
     GetPlayerName = function(id) return names[id] end,
     GetPlayerPing = function(id) return pings[id] end,
     GetGameTimer = function() return now end,
+    -- Journal des refus (audit.lua, chargé avant server.lua dans le manifeste).
+    GfAudit = { refus = function() return false end },
     TriggerClientEvent = function(name, target, data)
         events[#events + 1] = { name = name, target = target, data = data }
     end,
@@ -110,6 +116,7 @@ local env = setmetatable({
 
 local base = root .. '/server-data/resources/[gunfight]/gf_admin/'
 assert(loadfile(base .. 'commands.lua', 't', env))()
+assert(loadfile(base .. 'droits.lua', 't', env))()
 assert(loadfile(base .. 'server.lua', 't', env))()
 
 local build = assert(env.GFAdminCommands and env.GFAdminCommands.build, 'GFAdminCommands.build absent')
@@ -413,7 +420,8 @@ local attendus = {
     { id = 2, name = 'Bravo', mode = 'lobby', team = 'B', ping = 22 },
     { id = 3, name = 'Charlie', mode = 'redzone', team = 'A', ping = 33 },
 }
-local champsAttendus = { id = true, name = true, mode = true, team = true, ping = true }
+-- « role » est un libellé de rôle affiché dans la liste : ce n'est pas un identifiant.
+local champsAttendus = { id = true, name = true, mode = true, team = true, ping = true, role = true }
 
 local function joueurExact(p, attendu)
     if type(p) ~= 'table' then return false end
@@ -422,9 +430,9 @@ local function joueurExact(p, attendu)
         compte = compte + 1
         if not champsAttendus[cle] then return false end
     end
-    if compte ~= 5 then return false end
+    if compte ~= 6 then return false end
     return p.id == attendu.id and p.name == attendu.name and p.mode == attendu.mode
-        and p.team == attendu.team and p.ping == attendu.ping
+        and p.team == attendu.team and p.ping == attendu.ping and p.role == 'joueur'
 end
 
 for i = 1, 3 do
@@ -592,6 +600,18 @@ reinitialiser(); donsVoiture = {}
 env.source = 2
 donnerVoiture(3, 'senna')
 check(#donsVoiture == 0 and evenement('gf_admin:vehicleResult', 2) == nil, 'voiture : non-admin ignoré')
+env.source = 1
+
+-- ---------------------------------------------------------------------------
+-- F. Ouverture du panneau : un seul appel groupé des rôles, aucun appel par joueur.
+-- ---------------------------------------------------------------------------
+reinitialiser()
+now = 900000
+env.source = 1
+rolesAppels, roleAppels = 0, 0
+requestData()
+check(rolesAppels == 1, 'ouverture : une seule lecture groupée des rôles (Roles)')
+check(roleAppels == 0, 'ouverture : aucun appel de rôle par joueur (Role)')
 env.source = 1
 
 print(('%d test(s) réussi(s), 0 échec(s)'):format(ok))

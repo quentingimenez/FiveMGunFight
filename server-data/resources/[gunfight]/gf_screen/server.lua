@@ -32,9 +32,9 @@ local function reply(src, msg)
 end
 
 -- Droits : un refus ne produit RIEN d'autre que la notification d'origine.
-local function estAdmin(src)
+local function estAdmin(src, cible)
     if src == 0 then return true end
-    local ok, admin = pcall(function() return core:IsAdmin(src) end)
+    local ok, admin = pcall(function() return core:Peut(src, 'screen', cible) end)
     return ok and admin == true
 end
 
@@ -162,6 +162,11 @@ RegisterCommand('screen', function(src, args)
     end
     if cible == src then
         reply(src, 'Tu ne peux pas regarder ton propre écran.')
+        return
+    end
+    -- Hiérarchie : jamais sur un rôle égal ou supérieur (Peut, avec la cible).
+    if not estAdmin(src, cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
         return
     end
 

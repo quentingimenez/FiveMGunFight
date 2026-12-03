@@ -31,11 +31,14 @@ local function reply(src, msg)
     end
 end
 
--- Droits : un refus ne produit RIEN d'autre que la notification d'origine.
-local function estAdmin(src)
+-- Droits : gf_core décide (Peut). Un refus ne produit RIEN d'autre que la
+-- notification d'origine. `cible` (id) active la hiérarchie et l'auto-ciblage.
+local function estAdmin(src, action, cible)
     if src == 0 then return true end
-    local ok, admin = pcall(function() return core:IsAdmin(src) end)
-    return ok and admin == true
+    local ok, admin = pcall(function() return core:Peut(src, action, cible) end)
+    admin = ok and admin == true
+    if not admin then GfAudit.refus(src, action, GetGameTimer()) end
+    return admin
 end
 
 -- Cible connectée : GetPlayerName est vérifié avant toute action.
@@ -82,7 +85,7 @@ RegisterNetEvent('gf_admin:requestData', function()
     DERNIERE_DEMANDE[src] = maintenant
 
     -- Les droits sont vérifiés avant toute lecture de données.
-    local okAdmin, admin = pcall(function() return core:IsAdmin(src) end)
+    local okAdmin, admin = pcall(function() return core:Peut(src, 'panneau') end)
     if not okAdmin or admin ~= true then
         core:Notify(src, 'Réservé aux administrateurs.')
         TriggerClientEvent('gf_admin:denied', src)
@@ -90,10 +93,17 @@ RegisterNetEvent('gf_admin:requestData', function()
         return
     end
 
-    local players = {}
+    -- Rôles de toute la liste en une seule lecture (gf_core : Roles), jamais un appel par joueur.
+    local ids = {}
     for _, valeur in ipairs(GetPlayers()) do
         local id = tonumber(valeur)
-        if id then
+        if id then ids[#ids + 1] = id end
+    end
+    local okRoles, roles = pcall(function() return core:Roles(ids) end)
+    if not okRoles or type(roles) ~= 'table' then roles = {} end
+    local players = {}
+    for _, id in ipairs(ids) do
+        do
             local okMode, mode = pcall(function() return core:GetMode(id) end)
             if not okMode then mode = nil end
             local okTeam, team = pcall(function() return core:GetTeam(id) end)
@@ -104,6 +114,7 @@ RegisterNetEvent('gf_admin:requestData', function()
                 mode = mode,
                 team = team,
                 ping = GetPlayerPing(id),
+                role = roles[id] or 'joueur',
             }
         end
     end
@@ -112,7 +123,9 @@ RegisterNetEvent('gf_admin:requestData', function()
     local okCatalogue, catalogue = pcall(function() return core:GetWeaponCatalog() end)
     local weapons = okCatalogue and type(catalogue) == 'table' and catalogue or {}
 
-    TriggerClientEvent('gf_admin:data', src, { players = players, weapons = weapons, vehicles = voituresDeclarees() })
+    TriggerClientEvent('gf_admin:data', src, {
+        players = players, weapons = weapons, vehicles = voituresDeclarees(), droits = GfDroitsAdmin.droitsDe(src),
+    })
 end)
 
 -- ------------------------------------------------------------------ Don d'arme
@@ -128,7 +141,7 @@ local MESSAGES_DON = {
 
 RegisterNetEvent('gf_admin:give', function(cible, arme)
     local src = source
-    if not estAdmin(src) then return end
+    if not estAdmin(src, 'don.arme') then return end
     local function repondre(ok, message)
         TriggerClientEvent('gf_admin:giveResult', src, { ok = ok, message = message })
     end
@@ -167,7 +180,7 @@ local MESSAGES_VOITURE = {
 
 RegisterNetEvent('gf_admin:giveVehicle', function(cible, modele)
     local src = source
-    if not estAdmin(src) then return end
+    if not estAdmin(src, 'don.voiture') then return end
     local function repondre(ok, message)
         TriggerClientEvent('gf_admin:vehicleResult', src, { ok = ok, message = message })
     end
@@ -204,7 +217,7 @@ local DON_TREFLES_MAX = 1000000
 
 RegisterNetEvent('gf_admin:trefles', function(cible, montant)
     local src = source
-    if not estAdmin(src) then return end
+    if not estAdmin(src, 'don.trefles') then return end
     local function repondre(ok, message)
         TriggerClientEvent('gf_admin:trefleResult', src, { ok = ok, message = message })
     end
@@ -243,7 +256,7 @@ end)
 -- ------------------------------------------------------------------ Commandes
 -- kick <id> [raison...]
 RegisterCommand('kick', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'kick') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -253,6 +266,10 @@ RegisterCommand('kick', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'kick', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return
@@ -273,7 +290,7 @@ end, false)
 
 -- goto <id> : déplace l'administrateur près de la cible (en jeu seulement).
 RegisterCommand('goto', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'goto') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -287,6 +304,10 @@ RegisterCommand('goto', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'goto', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return
@@ -312,7 +333,7 @@ end, false)
 
 -- bring <id> : amène la cible près de l'administrateur (en jeu seulement).
 RegisterCommand('bring', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'bring') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -326,6 +347,10 @@ RegisterCommand('bring', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'bring', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return
@@ -352,7 +377,7 @@ end, false)
 
 -- heal <id> : soin accordé, tracé par gf_audit avant le signalement client.
 RegisterCommand('heal', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'soin') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -362,6 +387,10 @@ RegisterCommand('heal', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'soin', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return
@@ -378,7 +407,7 @@ end, false)
 
 -- freeze <id> : bascule le gel côté cible.
 RegisterCommand('freeze', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'freeze') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -388,6 +417,10 @@ RegisterCommand('freeze', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'freeze', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return
@@ -410,7 +443,7 @@ end, false)
 
 -- announce <texte...> : annonce globale, sans identifiant dans le texte.
 RegisterCommand('announce', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'annonce') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -452,7 +485,7 @@ local function stop(admin, message, silencieux)
 end
 
 RegisterCommand('spectate', function(src, args)
-    if not estAdmin(src) then
+    if not estAdmin(src, 'spectate') then
         core:Notify(src, 'Réservé aux administrateurs.')
         return
     end
@@ -472,6 +505,10 @@ RegisterCommand('spectate', function(src, args)
     end
 
     local cible, nom = cibleValide(args)
+    if cible and not estAdmin(src, 'spectate', cible) then
+        reply(src, 'Tu ne peux pas agir sur ce joueur.')
+        return
+    end
     if not cible then
         reply(src, ('Joueur %s introuvable.'):format(tostring(args[1])))
         return

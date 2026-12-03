@@ -10,6 +10,13 @@ shared_script 'config.lua'
 server_script 'validation.lua'
 server_script 'rate_limit.lua'
 server_script 'shot_validation.lua'
+-- Droits et bans : règles pures d'abord, puis le serveur (rôles en base, bans).
+-- Le MySQL de oxmysql sert aux lectures synchrones de Peut() et aux écritures.
+server_script '@oxmysql/lib/MySQL.lua'
+server_script 'droits.lua'
+server_script 'bans_pur.lua'
+server_script 'roles.lua'
+server_script 'bans.lua'
 -- Le garde des state bags doit être chargé avant server.lua : le handler de
 -- changement d'état y est enregistré et s'appuie sur les tables du serveur.
 server_script 'state_guard.lua'
@@ -26,4 +33,5 @@ client_scripts { 'crash_marker.lua', 'ecrasement.lua', 'vehicule_mode.lua', 'chu
 dependencies {
     'baseevents',
     'gf_ui',
+    'oxmysql',
 }

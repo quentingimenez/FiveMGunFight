@@ -195,7 +195,7 @@ class ContratEvenements(unittest.TestCase):
             with self.subTest(evenement=nom):
                 bloc = bloc_handler(texte, nom)
                 self.assertIsNotNone(bloc, f"handler {nom} introuvable")
-                self.assertIn("core:IsAdmin(src)", bloc, f"{nom} doit vérifier les droits admin")
+                self.assertIn("core:Peut(src, 'maps.editer')", bloc, f"{nom} doit vérifier le droit maps.editer")
 
     def test_baseevents_onplayerKilled_n_utilise_plus_killerid(self) -> None:
         texte = sans_commentaires(lire(CORE / "server.lua"))

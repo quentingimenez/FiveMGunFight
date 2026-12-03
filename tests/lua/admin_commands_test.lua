@@ -26,7 +26,7 @@ local RESOURCES = repoRoot() .. '/server-data/resources/[gunfight]/'
 
 local ADMIN_REQUIS = 'Réservé aux administrateurs. Ouvre la console (F8) et tape whoami pour voir ton identifiant.'
 local IDENTIFIANTS = 'Identifiants : license:abc, fivem:42, discord:99'
-local AIDE_ADMIN = 'Pour devenir admin, ajoute un de ces identifiants à la variable ADMIN_IDENTIFIERS du serveur (.env ou gabarit Unraid), puis redémarre-le.'
+local AIDE_ADMIN = 'Un fondateur peut te donner un rôle depuis la fiche joueur du panneau F10.'
 
 local passed, failed = 0, 0
 
@@ -178,7 +178,7 @@ local function newHarness(admin)
             __index = function() return stub end,
         })
         local coreExport = {
-            IsAdmin = function(_self, _src) return h.admin end,
+            Peut = function(_self, _src) return h.admin end,
             Notify = function(_self, src, msg)
                 h.notices[#h.notices + 1] = { src = src, msg = msg }
             end,
@@ -255,6 +255,7 @@ local function newHarness(admin)
         'gf_core/shot_validation.lua', 'gf_core/state_guard.lua',
         'gf_core/modes.lua',
         'gf_core/server_modes.lua',
+        'gf_core/droits.lua', 'gf_core/bans_pur.lua', 'gf_core/roles.lua',
         'gf_core/server.lua',
     })
 
@@ -382,7 +383,7 @@ check('3a. /whoami non-admin : identifiants sans ip puis aide', function()
         'gf_ui:notify', 'gf_ui:notify', 'gf_ui:notify',
     }, 'trois messages')
     expectList(h.notifyMessages(5), {
-        'Administrateur : non', IDENTIFIANTS, AIDE_ADMIN,
+        'Rôle : Joueur', IDENTIFIANTS, AIDE_ADMIN,
     }, 'contenu exact des messages')
     expectList(h.noticesMessages(), {}, 'aucun Notify')
     expectList(h.eventNames(), {}, 'aucun TriggerEvent')
@@ -396,7 +397,7 @@ check('3b. /whoami admin : pas de message d aide', function()
 
     expectList(h.clientNames(), { 'gf_ui:notify', 'gf_ui:notify' }, 'deux messages')
     expectList(h.notifyMessages(5), {
-        'Administrateur : oui', IDENTIFIANTS,
+        'Rôle : Fondateur', IDENTIFIANTS,
     }, 'contenu exact des messages')
     for _, msg in ipairs(h.notifyMessages(5)) do
         if msg == AIDE_ADMIN then error('aide envoyée à un admin', 2) end
@@ -610,24 +611,24 @@ local ACE_CAS = {
 }
 
 for _, cas in ipairs(ACE_CAS) do
-    check(cas.nom .. '. export IsAdmin avec IsPlayerAceAllowed = ' .. cas.label
+    check(cas.nom .. '. export Peut avec IsPlayerAceAllowed = ' .. cas.label
         .. ' : booléen exact ' .. tostring(cas.attendu), function()
         local h = newHarness(true)
         h.aceValue = cas.valeur
 
-        local resultat = h.exportsByName.IsAdmin(5)
-        eq('boolean', type(resultat), 'IsAdmin renvoie un booléen Lua')
-        eq(cas.attendu, resultat, 'valeur exacte renvoyée par IsAdmin')
+        local resultat = h.exportsByName.Peut(5, 'setmode')
+        eq('boolean', type(resultat), 'Peut renvoie un booléen Lua')
+        eq(cas.attendu, resultat, 'valeur exacte renvoyée par Peut')
     end)
 end
 
-check('5f. export IsAdmin : la console (src 0) reste admin même avec Ace false', function()
+check('5f. export Peut : la console (src 0) reste fondateur même avec Ace false', function()
     local h = newHarness(false)
     h.aceValue = false
 
-    local resultat = h.exportsByName.IsAdmin(0)
-    eq('boolean', type(resultat), 'IsAdmin renvoie un booléen Lua')
-    eq(true, resultat, 'la console est admin')
+    local resultat = h.exportsByName.Peut(0, 'setmode')
+    eq('boolean', type(resultat), 'Peut renvoie un booléen Lua')
+    eq(true, resultat, 'la console a tous les droits')
 end)
 
 check('5g. setmode avec IsPlayerAceAllowed = 1 : aucun message ADMIN_REQUIS', function()
@@ -648,7 +649,7 @@ check('5g. setmode avec IsPlayerAceAllowed = 1 : aucun message ADMIN_REQUIS', fu
         'aucun refus dans les notifications client')
 end)
 
-check('5h. whoami avec IsPlayerAceAllowed = 1 : Administrateur oui, sans aide', function()
+check('5h. whoami avec IsPlayerAceAllowed = 1 : rôle Fondateur, sans aide', function()
     local h = newHarness(true)
     h.aceValue = 1
     h.resetRecords()
@@ -657,11 +658,11 @@ check('5h. whoami avec IsPlayerAceAllowed = 1 : Administrateur oui, sans aide', 
     local messages = h.notifyMessages(5)
     local trouve = false
     for _, msg in ipairs(messages) do
-        if msg == 'Administrateur : oui' then trouve = true end
+        if msg == 'Rôle : Fondateur' then trouve = true end
         if msg == AIDE_ADMIN then error('AIDE_ADMIN envoyé à un admin', 2) end
     end
-    eq(true, trouve, 'Administrateur : oui affiché')
-    eq(false, hasMessage(messages, 'Administrateur : non'), 'pas de refus dans whoami')
+    eq(true, trouve, 'Rôle : Fondateur affiché')
+    eq(false, hasMessage(messages, 'Rôle : Joueur'), 'pas de rôle Joueur dans whoami')
 end)
 
 print(('%d passed, %d failed'):format(passed, failed))

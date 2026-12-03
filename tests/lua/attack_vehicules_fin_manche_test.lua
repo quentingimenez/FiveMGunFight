@@ -17,7 +17,7 @@ local core = setmetatable({}, { __index = function(_, nom)
     if nom == 'DeleteVehicle' then
         return function(_, src) supprimes[#supprimes + 1] = src end
     end
-    if nom == 'IsAdmin' then return function() return true end end
+    if nom == 'Peut' then return function() return true end end
     if nom == 'GetMode' then return function() return 'attack' end end
     if nom == 'GetSelectionSettings' then return function() return { count = 2 } end end
     return function() end

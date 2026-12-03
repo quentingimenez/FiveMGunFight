@@ -511,7 +511,7 @@ serveur.
 
 - serveur : `gf:modeJoined`, `gf:modeLeft`, `playerDropped`,
   `exports.gf_core:SetMode`, `GetMode`, `CountPlayersInMode` (nombre de joueurs,
-  puis nombre de places), `CheckModePlaces`, `IsAdmin` ;
+  puis nombre de places), `CheckModePlaces`, `Peut` ;
 - client : `gf_core:modeChanged`, `gf_core:spawned`,
   `LocalPlayer.state.gf_mode`.
 

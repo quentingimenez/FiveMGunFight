@@ -118,6 +118,7 @@ RegisterNetEvent('gf_admin:data', function(data)
     local players = type(data.players) == 'table' and data.players or {}
     local weapons = type(data.weapons) == 'table' and data.weapons or {}
     local vehicles = type(data.vehicles) == 'table' and data.vehicles or {}
+    local droits = type(data.droits) == 'table' and data.droits or {}
 
     local noms = {}
     for _, weapon in ipairs(weapons) do
@@ -138,7 +139,7 @@ RegisterNetEvent('gf_admin:data', function(data)
         if ouvert then
             SendNUIMessage({
                 type = 'data',
-                data = { players = players, weapons = weapons, vehicles = vehicles },
+                data = { players = players, weapons = weapons, vehicles = vehicles, droits = droits },
                 photos = photos,
             })
         end
@@ -460,4 +461,97 @@ AddEventHandler('onResourceStop', function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
     if spectateEnCours then arreter() end
     if ouvert then fermer() end
+end)
+
+-- ----------------------------------------------------------------------------
+-- Panneau : sanctions, messages privés, rôles et journal. La NUI demande ; le
+-- serveur décide (droits, cible, débit, taille). Le client ne contrôle que la
+-- forme des arguments et répond toujours au callback.
+local function nombreArg(valeur)
+    return type(valeur) == 'number' and valeur == valeur and valeur > -1e9 and valeur < 1e9
+end
+
+local function texteArg(valeur, max)
+    return type(valeur) == 'string' and #valeur <= max
+end
+
+local function ouvertPourPanneau(data)
+    return type(data) == 'table' and ouvert
+end
+
+RegisterNUICallback('panelBan', function(data, cb)
+    if ouvertPourPanneau(data) and nombreArg(data.cible) and texteArg(data.unite, 4)
+        and (data.unite == 'perm' or nombreArg(data.nombre))
+        and (data.raison == nil or texteArg(data.raison, 200)) then
+        TriggerServerEvent('gf_admin:panelBan', data.cible, data.nombre, data.unite, data.raison)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelBanHors', function(data, cb)
+    if ouvertPourPanneau(data) and texteArg(data.nom, 256) and texteArg(data.unite, 4)
+        and (data.unite == 'perm' or nombreArg(data.nombre))
+        and (data.raison == nil or texteArg(data.raison, 200)) then
+        TriggerServerEvent('gf_admin:panelBanHors', data.nom, data.nombre, data.unite, data.raison)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelUnban', function(data, cb)
+    if ouvertPourPanneau(data) and nombreArg(data.numero) then
+        TriggerServerEvent('gf_admin:panelUnban', data.numero)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelMp', function(data, cb)
+    if ouvertPourPanneau(data) and nombreArg(data.cible) and texteArg(data.texte, 400) then
+        TriggerServerEvent('gf_admin:panelMp', data.cible, data.texte)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelRole', function(data, cb)
+    if ouvertPourPanneau(data) and nombreArg(data.cible) and texteArg(data.role, 16) then
+        TriggerServerEvent('gf_admin:panelRole', data.cible, data.role)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelBans', function(data, cb)
+    if ouvertPourPanneau(data) then
+        TriggerServerEvent('gf_admin:panelBans', nombreArg(data.page) and data.page or 1)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelJournal', function(data, cb)
+    if ouvertPourPanneau(data) then
+        TriggerServerEvent('gf_admin:panelJournal', nombreArg(data.page) and data.page or 1)
+    end
+    repondre(cb, { ok = true })
+end)
+
+RegisterNUICallback('panelErase', function(_, cb)
+    if ouvert then TriggerServerEvent('gf_admin:panelErase') end
+    repondre(cb, { ok = true })
+end)
+
+-- Résultats serveur relayés à la NUI (aucun identifiant n'y figure).
+RegisterNetEvent('gf_admin:panelResult', function(resultat)
+    if type(resultat) ~= 'table' then return end
+    SendNUIMessage({
+        type = 'panelResult', action = tostring(resultat.action or ''),
+        ok = resultat.ok == true, message = tostring(resultat.message or ''),
+    })
+end)
+
+RegisterNetEvent('gf_admin:panelBansData', function(donnees)
+    if type(donnees) ~= 'table' then return end
+    SendNUIMessage({ type = 'bansData', data = donnees })
+end)
+
+RegisterNetEvent('gf_admin:panelJournalData', function(donnees)
+    if type(donnees) ~= 'table' then return end
+    SendNUIMessage({ type = 'journalData', data = donnees })
 end)

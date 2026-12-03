@@ -382,7 +382,7 @@ end)
 
 RegisterCommand('armes', function(src)
     if src == 0 then return print('[gf_inventory] La commande /armes s’utilise en jeu.') end
-    if not core:IsAdmin(src) then return core:Notify(src, 'Réservé aux administrateurs.') end
+    if not core:Peut(src, 'don.arme') then return core:Notify(src, 'Réservé aux administrateurs.') end
     withInventory(src, function()
         TriggerClientEvent('gf_inventory:openAdmin', src, adminData(src))
     end)
@@ -390,9 +390,9 @@ end, false)
 
 RegisterNetEvent('gf_inventory:adminGive', function(weaponId)
     local src = source
-    if type(weaponId) ~= 'string' or #weaponId > 48 or not core:IsAdmin(src) then return end
+    if type(weaponId) ~= 'string' or #weaponId > 48 or not core:Peut(src, 'don.arme') then return end
     withInventory(src, function()
-        if not core:IsAdmin(src) then return end
+        if not core:Peut(src, 'don.arme') then return end
         local ok, status, chosen = grantWeapon(src, weaponId)
         if not ok or (status ~= 'granted' and status ~= 'already') then return end
         core:Notify(src, ('%s ajoutée à ton Casier.'):format(chosen.label))
@@ -419,7 +419,7 @@ RegisterCommand('give', function(src, args)
     local function reply(msg)
         if src == 0 then print('[gf_inventory] ' .. msg) else core:Notify(src, msg) end
     end
-    if src ~= 0 and not core:IsAdmin(src) then
+    if src ~= 0 and not core:Peut(src, 'don.arme') then
         reply('Réservé aux administrateurs.')
         return
     end

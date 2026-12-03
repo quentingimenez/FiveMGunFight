@@ -9,11 +9,13 @@ local files = { ['thumbs/weapons/WEAPON_TEST.png'] = 'photo' }
 local sb = F.sandbox({
     resource = 'gf_thumbs',
     globals = {
+        -- gf_admin non démarré dans ce bac à sable : pas de journal d'admin.
+        GetResourceState = function() return 'stopped' end,
         Config = { Kinds = { weapons = {} }, Folder = 'thumbs', MaxImageBytes = 1024 },
         Base64 = { decode = function() return '\137PNG\r\n\26\nimage' end },
         RegisterCommand = function() end,
     },
-    exports = { gf_core = { IsAdmin = function() return true end } },
+    exports = { gf_core = { Peut = function() return true end } },
     files = files,
     overrides = {
         SaveResourceFile = function(resource, path, content, length)

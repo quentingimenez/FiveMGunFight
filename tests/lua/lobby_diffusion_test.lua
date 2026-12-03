@@ -116,6 +116,7 @@ local function nouveauServeur(intervalle)
             for _, m in pairs(s.modes) do if m == mode then n = n + 1 end end
             return n
         end,
+        Peut = function() return true end,
         CheckModePlaces = function() return nil end, -- jamais plein ici (redzone_places_test.lua)
     }
     local attack = {

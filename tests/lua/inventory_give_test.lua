@@ -47,7 +47,7 @@ local function registryOf(src)
 end
 
 local core = {
-    IsAdmin = function(_, src) return src == 0 or src == 1 end,
+    Peut = function(_, src) return src == 0 or src == 1 end,
     GetWeaponCatalog = function()
         return {
             { id = 'carbine', name = 'WEAPON_CARBINE', label = 'Carbine', category = 'rifle' },

@@ -15,6 +15,7 @@
     "gf_core:CheckModePlaces",
     "gf_core:CountPlayersInMode",
     "gf_core:GetMode",
+    "gf_core:Peut",
     "gf_core:SetMode",
     "gf_db:Pret",
     "gf_thumbs:Get"

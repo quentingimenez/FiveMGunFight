@@ -80,7 +80,7 @@ end
 -- ---------------------------------------------------------------- Prise de photos
 RegisterCommand('thumbs', function(src, args)
     if src == 0 then return print('[gf_thumbs] La commande /thumbs s\'utilise en jeu.') end
-    if not core:IsAdmin(src) then return core:Notify(src, 'Réservé aux administrateurs.') end
+    if not core:Peut(src, 'photos') then return core:Notify(src, 'Réservé aux administrateurs.') end
     local kind, id = args[1], args[2]
     if not Config.Kinds[kind] then
         local names = {}
@@ -94,7 +94,7 @@ end, false)
 
 RegisterNetEvent('gf_thumbs:save', function(kind, id, url, automatic)
     local src = source
-    if not core:IsAdmin(src) then return end
+    if not core:Peut(src, 'photos') then return end
     if not Config.Kinds[kind] or not validId(id) then return end
     if type(url) ~= 'string' or url:sub(1, #PNG_PREFIX) ~= PNG_PREFIX then return end
     -- Une capture automatique ne remplace jamais une photo déjà disponible.
@@ -113,6 +113,10 @@ RegisterNetEvent('gf_thumbs:save', function(kind, id, url, automatic)
     if Cache[kind] then Cache[kind][id] = nil end
     TriggerClientEvent('gf_thumbs:updated', -1, kind, id)
     print(('[gf_thumbs] Photo %s/%s enregistrée (%d Ko)'):format(kind, id, math.ceil(#raw / 1024)))
+    -- Prise manuelle d'un admin journalisée ; les captures automatiques ne le sont pas.
+    if automatic ~= true and GetResourceState('gf_admin') == 'started' then
+        pcall(function() exports.gf_admin:LogAction(src, 'photo', nil, ('%s/%s'):format(kind, id)) end)
+    end
 end)
 
 -- Arrivée d'un joueur au lobby : si c'est un admin, son jeu prend les photos
@@ -121,7 +125,7 @@ local lastAuto = {}
 RegisterNetEvent('gf_thumbs:lobbyReady', function()
     local src = source
     if not Config.AutoCapture then return end
-    if not core:IsAdmin(src) then return end
+    if not core:Peut(src, 'photos') then return end
     local now = GetGameTimer()
     if lastAuto[src] and now - lastAuto[src] < 3000 then return end
     lastAuto[src] = now

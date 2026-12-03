@@ -63,7 +63,7 @@ local archive = {
 }
 
 local core = {
-    IsAdmin = function(_, src) return admins[src] == true end,
+    Peut = function(_, src) return admins[src] == true end,
     Notify = function(_, src, message)
         notices[#notices + 1] = { src = src, message = message }
     end,
@@ -103,6 +103,8 @@ local env = setmetatable({
     GetPlayerPed = function(id) return peds[id] end,
     GetEntityCoords = function(ped) return coords[ped] end,
     GetGameTimer = function() return now end,
+    -- Journal des refus (audit.lua, chargé avant server.lua dans le manifeste).
+    GfAudit = { refus = function() return false end },
     GetResourceState = function() return 'started' end,
     DropPlayer = function(src, reason)
         drops[#drops + 1] = { src = src, reason = reason, ordre = prochainOrdre() }
@@ -128,6 +130,7 @@ local env = setmetatable({
 
 local base = root .. '/server-data/resources/[gunfight]/gf_admin/'
 assert(loadfile(base .. 'commands.lua', 't', env))()
+assert(loadfile(base .. 'droits.lua', 't', env))()
 assert(loadfile(base .. 'server.lua', 't', env))()
 
 local onDrop = assert(eventHandlers.playerDropped, 'handler playerDropped absent')

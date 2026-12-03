@@ -66,7 +66,7 @@ local function nouveauServeur()
     local core = setmetatable({
         GetMode = function() return 'redzone' end,
         GetEquippedWeapons = function() return {} end,
-        IsAdmin = function() return true end,
+        Peut = function() return true end,
     }, { __index = function() return function() end end })
     local env = setmetatable({
         exports = setmetatable({ gf_core = core }, { __call = function() end }),

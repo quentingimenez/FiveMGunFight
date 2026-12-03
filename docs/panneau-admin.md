@@ -20,13 +20,19 @@ Le panneau s'ouvre de deux façons :
   ferme le menu, déclenche l'événement **client local** `gf_admin:open` et répond
   `{ ok = true }`.
 
-L'entrée **ADMIN** du menu n'est visible que si l'état serveur indique
-`isAdmin === true`. Cet état client ne sert qu'à l'affichage : il n'ouvre aucun
-accès par lui-même. Le panneau n'est pas accessible aux non-admins.
+L'entrée **ADMIN** du menu n'est visible que si le serveur indique que le joueur
+a le droit `panneau` (helper et plus, voir « Rôles et bannissements » ci-dessous).
+Cet état client ne sert qu'à l'affichage : il n'ouvre aucun accès par lui-même.
+Un joueur sans rôle ne peut pas ouvrir le panneau.
 
 ## Onglets
 
-Le panneau propose trois onglets : **JOUEURS**, **PARTIES** et **OUTILS**.
+Le panneau propose les onglets **JOUEURS**, **PARTIES** et **OUTILS**, puis
+**SANCTIONS** et **JOURNAL** (visibles selon le rôle). La fiche joueur contient
+le bloc de sanction : bannir (durée et raison), message privé et, pour le
+fondateur, le rôle. Chaque bouton n'apparaît que si le serveur indique le droit
+(`gf_admin:data`, champ `droits`) ; le serveur décide de chaque action dans tous
+les cas, même si l'interface en propose une.
 
 ### JOUEURS
 
@@ -84,7 +90,7 @@ Chaque bouton exécute côté client la commande serveur existante au moyen de
 `ExecuteCommand`. La source de la commande est l'administrateur : le serveur
 revérifie ses droits avant de l'appliquer. Les actions ci-dessus sont enregistrées
 côté serveur avec `RegisterCommand` et réservées aux admins : même si le client
-affiche `isAdmin === true`, c'est bien le serveur qui décide de l'accès. La liste
+affiche l'entrée, c'est bien le serveur qui décide de l'accès. La liste
 des commandes et leurs effets sont décrits dans le
 [README](../README.md#4-commandes-en-jeu).
 
@@ -162,11 +168,51 @@ d'un flux vidéo continu.
 d'autres joueurs. Le contrat réseau de `gf_screen` est décrit dans
 [les événements serveur](evenements-serveur.md).
 
+## Rôles et bannissements
+
+Les droits d'administration ne sont plus « tout ou rien ». Quatre niveaux, chacun
+avec les droits des niveaux inférieurs :
+
+- **helper** : voir la liste des joueurs, les bans et le journal ;
+- **modérateur** : expulser, bannir, lever un ban posé par un modérateur, observer,
+  voir l'écran, `goto`, `bring`, geler, message privé ;
+- **admin** : gérer les parties (`startround`, `endmatch`, `nextzone`, `endgame`,
+  `nextmap`), lever tout ban, `resetchar`. Aucun don ;
+- **fondateur** : tout. Seul il fait les dons (arme, voiture, trèfles), donne et
+  retire les rôles, efface le journal, et a les actions non attribuées (annonce,
+  soin, `setmode`, `setteam`, éditeur de cartes, photos, personnalisation de
+  véhicule).
+
+Le fondateur est défini sur la machine hôte (`ADMIN_IDENTIFIERS`, ACE
+`gunfight.admin`), par l'un de ses identifiants (licence, Discord, Steam...). Il ne
+reçoit jamais de rôle. Connecté, il ne peut être banni ni par nom ni par id. Un
+ban posé sur lui hors ligne ne l'empêche pas d'entrer : la console écrit alors
+« ban n°X ignoré : fondateur », sans identifiant. Les rôles helper, modérateur et admin sont donnés par le
+fondateur (fiche joueur, ou `role <id> <rôle>`) et stockés dans `gf_admin_roles`.
+Ils ne donnent aucune ACE. Un retrait fait par le panneau ou la commande prend
+effet tout de suite ; le rôle est lu en cache pendant 5 secondes au plus, et un
+retrait fait directement en base prend effet à l'expiration de ce cache.
+
+Les règles de cible : `mp` et `goto` n'ont pas de condition de rang (un
+modérateur écrit à un collègue ou le rejoint). `setmode`, `setteam`, `soin`,
+`resetchar` et `freeze` peuvent viser le fondateur lui-même (outils de test).
+Le reste (`kick`, `ban`, `spectate`, `screen`, `bring`) exige un rang strictement
+inférieur et ne vise jamais soi-même. La règle de chaque action est
+dans `gf_core/droits.lua`, et la décision de `gf_core` (`Peut`). Voir
+[l'ADR 0018](adr/0018-roles-et-bannissements.md).
+
+Un ban empêche la connexion : le joueur voit la raison et la fin. Un ban se pose
+sur les identifiants license, license2, fivem, discord et steam, jamais sur
+l'adresse IP. Le contrôle attend au plus 4 secondes ; si la base est indisponible,
+le joueur entre et la vérification est relancée. Un joueur banni déjà connecté
+est expulsé tout de suite. Un joueur absent se banit par son nom exact.
+
 ## Sécurité
 
 - Les droits sont revérifiés côté serveur sur `gf_admin:requestData`
-  (`core:IsAdmin(src)`) **et** sur chaque commande exécutée depuis le panneau,
-  même si le client affiche déjà `isAdmin === true`. Les commandes d'action
+  (`core:Peut(src, 'panneau')`) **et** sur chaque commande exécutée depuis le
+  panneau, avec le droit précis de l'action et la cible, même si le client
+  affiche déjà l'entrée. Les commandes d'action
   (`kick`, `goto`, `bring`, `heal`, `freeze`, `announce`, `spectate`, `screen`)
   sont enregistrées avec `RegisterCommand` côté serveur : **aucun nouveau
   message client → serveur** n'est ajouté pour ces commandes. En revanche,
@@ -200,7 +246,11 @@ quand il y en a un ; pour une map ou un véhicule, le kind, l'id ou le modèle
 sont précisés dans `details` (`VARCHAR(255)`, nullable), qui contient les
 informations complémentaires de l'action.
 
-Les actions journalisées sont `setmode`, `setteam`, `startround`, `endmatch`,
+Les actions journalisées sont aussi `ban`, `unban`, `role`, `mp` (avec son texte),
+`trefles` (commande comprise), `coins`, `photo` (prise manuelle) et `journal_efface`. Une
+action refusée n'est pas journalisée. Pendant une panne de la base, les lignes
+attendent en mémoire (200 au plus) et partent au retour de la base. Les actions
+journalisées sont `setmode`, `setteam`, `startround`, `endmatch`,
 `nextzone`, `endgame`, `nextmap`, `give`, `admin_give`, `resetchar`, `kick`,
 `goto`, `bring`, `heal`, `freeze`, `announce`, `spectate`, `screen`, `map_save`,
 `map_enable`, `map_delete` et `vehicle_custom`. L'écriture a lieu **uniquement
@@ -210,8 +260,10 @@ est asynchrone et ne se fait que si `gf_db` est démarrée et prête
 ligne dans la console du serveur, **sans identifiant** : aucune licence ni
 adresse IP n'y figure.
 
-Le panneau ne dispose pas encore d'un affichage de ce journal : la consultation
-se fait par SQL sur la base `gunfight`. Par exemple :
+La commande `journal [page]` (helper et plus) affiche le journal sans identifiant,
+par pages de 15 lignes. `journal effacer` (fondateur seul) efface tout le journal
+et laisse une ligne `journal_efface` avec le nombre de lignes effacées. Pour une
+lecture SQL sur la base `gunfight` :
 
 ```sql
 SELECT created_at, admin_name, action, target_name, details
@@ -240,3 +292,32 @@ l'écran exact du joueur.
 5. Les commandes de test existantes sont décrites dans le
    [README](../README.md#4-commandes-en-jeu) et la procédure de test local dans
    [`debug-test.md`](debug-test.md).
+
+## Panneau : sanctions, messages et journal
+
+- **Fiche joueur** : BANNIR (nombre et unité minutes, heures, jours ou définitif,
+  raison facultative), MESSAGE PRIVÉ (160 caractères), et RÔLE (fondateur seul).
+  Le rôle actuel s'affiche à côté du joueur dans la liste.
+- **Onglet SANCTIONS** (helper et plus) : liste paginée des bans (joueur, raison,
+  auteur, début, fin ou définitif, levé par qui). LEVER n'apparaît que si le rôle
+  le permet. BANNIR UN JOUEUR ABSENT se fait par nom exact (espaces permis).
+- **Onglet JOURNAL** (helper et plus) : liste paginée, sans identifiant.
+  EFFACER LE JOURNAL (fondateur) demande deux clics, et laisse une trace.
+- Chaque événement de la NUI est revérifié par le serveur (type, plage, taille,
+  débit d'une seconde) avant toute action, et n'émet aucun identifiant
+  (license, discord, steam) vers l'interface. Voir [les événements serveur](evenements-serveur.md).
+- Un ban hors ligne par nom expulse le joueur s'il est connecté sous ce nom ; le
+  ban garde alors tous ses identifiants (license, discord, steam...). Le compte
+  est retrouvé par `gf_stats_players`, dont l'identifiant est une licence quand
+  elle existe, sinon un identifiant fivem, steam ou discord.
+- La date du journal est lue en secondes Unix (`UNIX_TIMESTAMP`) et affichée
+  `JJ/MM/AAAA HH:MM`. La liste des joueurs lit les rôles en une seule requête.
+- Les flèches gauche et droite parcourent les seuls onglets visibles.
+- Les textes saisis sont coupés par caractères UTF-8 (80 pour la raison, 64 pour
+  un nom, 160 pour un message, 255 pour les détails du journal) sans casser un
+  caractère.
+
+## Limites connues
+
+- Une liste de 15 lignes tient dans l'onglet ; au-delà, on passe à la page suivante.
+- Le contournement Discord reste réservé au fondateur (ACE), comme avant.

@@ -670,3 +670,14 @@ button { color: inherit; cursor: pointer; }
 .veh-item:hover { border-color: var(--gf-line-strong); }
 .veh-item.is-selected { border-color: var(--gf-accent); background: var(--gf-accent-weak); }
 .veh-item small { opacity: 0.6; font-size: 11px; }
+
+/* Panneau : sanctions, messages privés, rôles et journal. */
+.sheet-block { display: grid; gap: 10px; margin-top: 12px; }
+.sheet-form { display: grid; gap: 6px; max-width: 480px; margin-bottom: 14px; }
+.sheet-role { margin: 0; font-size: 13px; opacity: 0.85; }
+.player-role { grid-column: 2; justify-self: start; margin-top: 4px; padding: 1px 6px; color: var(--gf-accent); font-size: var(--gf-micro); border: 1px solid currentColor; }
+.sanction-list { display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+.sanction-row { display: grid; gap: 4px; padding: 8px; border: 1px solid rgba(255, 255, 255, 0.15); }
+.sanction-text { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.give-status.is-ok { color: #7fd97f; }
+.give-status.is-error { color: #ff7a7a; }

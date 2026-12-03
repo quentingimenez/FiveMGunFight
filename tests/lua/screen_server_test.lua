@@ -93,7 +93,7 @@ local function journaliser(kind, name, target, data, bytes)
 end
 
 local core = {
-    IsAdmin = function(_, src) return admins[src] == true end,
+    Peut = function(_, src) return admins[src] == true end,
     Notify = function(_, src, message)
         notices[#notices + 1] = { src = src, message = message, ordre = prochainOrdre() }
     end,

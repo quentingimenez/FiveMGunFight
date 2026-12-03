@@ -150,14 +150,6 @@ local function playersInMode(mode)
     return list
 end
 
-local function isAdmin(src)
-    if src == 0 then return true end
-    -- En Lua FiveM un natif BOOL rend 1 pour vrai (false pour faux) : on
-    -- normalise ici pour tous les appelants, export IsAdmin compris.
-    local allowed = IsPlayerAceAllowed(src, Config.AdminAce)
-    return allowed == true or allowed == 1
-end
-
 local function setProtected(src, on)
     on = on and true or false
     -- La table est la vérité : elle est posée avant le state:set (voir garde).
@@ -348,7 +340,6 @@ exports('SetTeam', setTeam)
 exports('GetTeam', getTeam)
 exports('IsProtected', isProtected)
 exports('Freeze', freeze)
-exports('IsAdmin', isAdmin)
 exports('Notify', notify)
 exports('DeleteVehicle', deleteVehicle)
 
@@ -865,21 +856,21 @@ RegisterCommand('whoami', function(src)
         end
     end
 
-    local admin = isAdmin(src)
-    notify(src, admin and 'Administrateur : oui' or 'Administrateur : non')
+    local role = GfRoles.roleDe(src)
+    notify(src, 'Rôle : ' .. Droits.libelle(role))
     if #ids > 0 then
         notify(src, 'Identifiants : ' .. table.concat(ids, ', '))
     else
         notify(src, 'Identifiants : aucun')
     end
-    if not admin then
-        notify(src, 'Pour devenir admin, ajoute un de ces identifiants à la variable ADMIN_IDENTIFIERS du serveur (.env ou gabarit Unraid), puis redémarre-le.')
+    if role == 'joueur' then
+        notify(src, 'Un fondateur peut te donner un rôle depuis la fiche joueur du panneau F10.')
     end
 end, false)
 
 -- Admin : /setmode [id] [lobby|attack|redzone]
 RegisterCommand('setmode', function(src, args)
-    if not isAdmin(src) then
+    if not GfRoles.peut(src, 'setmode', tonumber(args[1])) then
         notify(src, ADMIN_REQUIS)
         return
     end

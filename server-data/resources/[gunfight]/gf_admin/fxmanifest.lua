@@ -8,10 +8,18 @@ version '1.0.0'
 
 ui_page 'html/index.html'
 
-shared_script 'commands.lua'
+shared_scripts {
+    'config.lua',
+    'commands.lua',
+}
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
+    'texte.lua',
+    'file_journal.lua',
     'audit.lua',
+    'sanctions.lua',
+    'panneau.lua',
+    'droits.lua',
     'server.lua',
 }
 client_script 'client.lua'
@@ -25,6 +33,9 @@ files {
     'html/don.js',
     'html/trefles.js',
     'html/vehicules.js',
+    'html/sanctions.js',
+    'html/onglets.js',
+    'html/sanctions_ui.js',
     'html/fonts/saira-condensed-400.woff2',
     'html/fonts/saira-condensed-500.woff2',
     'html/fonts/saira-condensed-800.woff2',

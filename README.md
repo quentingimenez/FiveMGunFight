@@ -150,27 +150,34 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 | touche **TAB** (maintenue) | tous | classement |
 | touches **1** et **2** | tous | sortir l'arme choisie en 1re / 2e position (la roue des armes de GTA est désactivée) |
 | touche **Échap** | tous | ouvre le menu pause GUNFIGHT (profil, règlement, Discord, quitter) à la place du menu natif |
-| touche **F10** | admin | ouvre le panneau d'administration (aussi depuis le menu Échap) |
+| touche **F10** | helper et plus | ouvre le panneau d'administration (aussi depuis le menu Échap) ; les actions y sont revérifiées par le serveur |
 | `startround` | admin | force le lancement : fait entrer l'admin et toute la file du lobby (escouades entières, sans seuil, dans la limite des places), puis lance la manche (possible en solo) |
 | `endmatch` | admin | arrête le match, scores à zéro |
 | `nextzone` | admin | zone d'attaque suivante (hors match) |
-| `setteam [id] [A\|B]` | admin | change l'équipe d'un joueur |
+| `setteam [id] [A\|B]` | fondateur | change l'équipe d'un joueur |
 | `endgame` | admin | termine la partie Redzone en cours (podium puis map suivante) |
 | `nextmap` | admin | relance une partie Redzone sur la map suivante |
-| `setmode [id] [lobby\|attack\|redzone]` | admin | déplace un joueur ; refusé vers une Redzone pleine, comme pour un joueur ([ADR 0016](docs/adr/0016-redzone-100-places.md)) |
-| `whoami` | tous | affiche si tu es admin et tes identifiants à mettre dans ADMIN_IDENTIFIERS |
-| `editor` ou `maps` | admin | éditeur et liste des maps (voir ci-dessous) |
+| `setmode [id] [lobby\|attack\|redzone]` | fondateur | déplace un joueur ; refusé vers une Redzone pleine, comme pour un joueur ([ADR 0016](docs/adr/0016-redzone-100-places.md)) |
+| `whoami` | tous | affiche ton rôle (fondateur, helper, modérateur, admin ou joueur) et tes identifiants à mettre dans ADMIN_IDENTIFIERS |
+| `editor` ou `maps` | fondateur | éditeur et liste des maps (voir ci-dessous) |
 | `resetchar [id]` | admin | efface le personnage d'un joueur pour retester la création |
-| `give [id] [arme]` | admin | ajoute une arme du catalogue (ex. `carbine`) au Casier d'un joueur ; aussi depuis la console serveur |
-| `kick <id> [raison...]` | admin | expulse un joueur ; raison nettoyée (défaut « aucune raison »), pas de soi-même |
-| `goto <id>` | admin | en jeu seulement : téléporte l'admin à +1,5 m sur x de la cible ; même mode requis (sinon utilise d'abord `setmode`) ; pas de soi-même |
-| `bring <id>` | admin | en jeu seulement : amène la cible à +1,5 m sur x de l'admin ; même mode requis, cible notifiée ; pas de soi-même |
-| `heal <id>` | admin | soigne la cible (santé maximale si elle n'est pas morte) ; émet `gf:healGranted` avant `gf_admin:heal` |
-| `freeze <id>` | admin | bascule gel/dégel de la cible, notifiée ; le gel est oublié à la déconnexion |
-| `spectate [id]` | admin | en jeu seulement : `spectate [id]` regarde le joueur, `spectate` seul arrête ; même monde, cible non prévenue, arrêt automatique si elle part |
-| `screen [id]` | admin | en jeu seulement : `screen <id>` regarde l'écran réel du joueur (2 à 5 images/s), `screen` seul arrête ; cible non prévenue, arrêt automatique après 10 min |
-| `killcams` | admin | en jeu seulement : ouvre la liste des killcams gardées 10 minutes en mémoire (vidéo de l'écran du tueur) ; même action que le bouton KILLCAMS du panneau F10, onglet OUTILS |
-| `announce <texte...>` | admin | annonce à tous (titre ANNONCE, 8 s) ; texte nettoyé de 1 à 120 caractères, auteur et texte journalisés |
+| `give [id] [arme]` | fondateur | ajoute une arme du catalogue (ex. `carbine`) au Casier d'un joueur ; aussi depuis la console serveur |
+| `kick <id> [raison...]` | modérateur | expulse un joueur ; raison nettoyée (défaut « aucune raison »), pas de soi-même |
+| `goto <id>` | modérateur | en jeu seulement : téléporte l'admin à +1,5 m sur x de la cible ; même mode requis (sinon utilise d'abord `setmode`) ; pas de soi-même |
+| `bring <id>` | modérateur | en jeu seulement : amène la cible à +1,5 m sur x de l'admin ; même mode requis, cible notifiée ; pas de soi-même |
+| `heal <id>` | fondateur | soigne la cible (santé maximale si elle n'est pas morte) ; émet `gf:healGranted` avant `gf_admin:heal` |
+| `freeze <id>` | modérateur | bascule gel/dégel de la cible, notifiée ; le gel est oublié à la déconnexion |
+| `spectate [id]` | modérateur | en jeu seulement : `spectate [id]` regarde le joueur, `spectate` seul arrête ; même monde, cible non prévenue, arrêt automatique si elle part |
+| `screen [id]` | modérateur | en jeu seulement : `screen <id>` regarde l'écran réel du joueur (2 à 5 images/s), `screen` seul arrête ; cible non prévenue, arrêt automatique après 10 min |
+| `killcams` | fondateur | en jeu seulement : ouvre la liste des killcams gardées 10 minutes en mémoire (vidéo de l'écran du tueur) ; même action que le bouton KILLCAMS du panneau F10, onglet OUTILS |
+| `announce <texte...>` | fondateur | annonce à tous (titre ANNONCE, 8 s) ; texte nettoyé de 1 à 120 caractères, auteur et texte journalisés |
+| `ban <id> <durée> [raison]` | modérateur | bannit un joueur connecté (expulsé tout de suite) ; durée `30m`, `2h`, `7j` ou `perm` (1 minute à 3650 jours) ; pas de rôle égal ou supérieur, pas de soi-même ; l'adresse IP n'est jamais retenue |
+| `banhors <nom exact> <durée> [raison]` | modérateur | bannit un joueur absent, retrouvé par son nom dans la base ; refusé si le nom est ambigu |
+| `unban <numéro>` | modérateur | lève un ban : un modérateur ne lève que les bans posés par un modérateur ; l'admin et le fondateur lèvent tout |
+| `bans [page]` | helper | liste les bans (numéro, nom, fin, auteur), sans identifiant |
+| `mp <id> <texte>` | modérateur | message privé à un joueur en jeu, 160 caractères au plus, un envoi toutes les 3 s ; le texte est journalisé |
+| `role <id> <helper\|moderateur\|admin\|aucun>` | fondateur | donne ou retire un rôle d'administration, pris en compte tout de suite |
+| `journal [page]` | helper | journal des actions d'administration, sans identifiant ; `journal effacer` (fondateur) efface tout et laisse une trace |
 | touche **E** en Redzone | tous | prendre son véhicule sur un point véhicule |
 | touche **F** en Redzone | tous | sortir du véhicule (il disparaît) |
 

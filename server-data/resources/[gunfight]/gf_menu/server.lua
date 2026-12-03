@@ -101,10 +101,10 @@ local function envoyerEtat(src)
     end
 
     local okAdmin, isAdmin = pcall(function()
-        return exports.gf_core:IsAdmin(src)
+        return exports.gf_core:Peut(src, 'panneau')
     end)
     if not okAdmin then
-        print(('[gf_menu] gf_core:IsAdmin: %s'):format(tostring(isAdmin)))
+        print(('[gf_menu] gf_core:Peut(panneau) : %s'):format(tostring(isAdmin)))
         isAdmin = false
     end
 

@@ -118,7 +118,7 @@ end
 -- ---------------------------------------------------------------- Éditeur
 local function openEditor(src)
     if src == 0 then return print('[gf_maps] La commande /editor s\'utilise en jeu.') end
-    if not core:IsAdmin(src) then
+    if not core:Peut(src, 'maps.editer') then
         return core:Notify(src, 'Réservé aux administrateurs.')
     end
     core:SetMode(src, 'lobby')
@@ -129,7 +129,7 @@ RegisterCommand('maps', openEditor, false)
 
 RegisterNetEvent('gf_maps:save', function(kind, data)
     local src = source
-    if not core:IsAdmin(src) then return end
+    if not core:Peut(src, 'maps.editer') then return end
     if not Maps[kind] then return end
 
     local clean, err = validate(kind, data)
@@ -168,7 +168,7 @@ end)
 -- Cocher / décocher une map (en jeu ou non)
 RegisterNetEvent('gf_maps:setEnabled', function(kind, id, enabled)
     local src = source
-    if not core:IsAdmin(src) or not Maps[kind] then return end
+    if not core:Peut(src, 'maps.editer') or not Maps[kind] then return end
     for _, m in ipairs(Maps[kind]) do
         if m.id == id then
             m.enabled = enabled and true or false
@@ -187,7 +187,7 @@ end)
 
 RegisterNetEvent('gf_maps:delete', function(kind, id)
     local src = source
-    if not core:IsAdmin(src) or not Maps[kind] then return end
+    if not core:Peut(src, 'maps.editer') or not Maps[kind] then return end
     for i, m in ipairs(Maps[kind]) do
         if m.id == id then
             table.remove(Maps[kind], i)
