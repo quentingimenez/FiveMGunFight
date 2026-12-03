@@ -25,6 +25,18 @@ local DerniereListe = {}
 local LISTE_INTERVALLE = 1000
 -- Envoi admin en cours, par admin : un seul à la fois.
 local EnvoiAdmin = {}
+-- Clip complet que la victime peut regarder : victime -> { id, debut }. debut (horloge
+-- serveur) est posé au premier viewing(true) accepté ; nil tant que la lecture n'a pas commencé.
+local Vues = {}
+-- Dernier viewing(true) accepté, par joueur (rate-limit).
+local DerniereVue = {}
+
+-- Visionnage : chaque viewing(true) repousse la fin de l'attente de 2,5 s, sans dépasser
+-- MaxWatchMs depuis le premier message ; un message true par 400 ms et par joueur. Après
+-- le transfert du dernier morceau, la lecture a 5 s pour démarrer.
+local FENETRE_VUE_MS = 2500
+local VUE_INTERVALLE = 400
+local DEMARRAGE_LECTURE_MS = 5000
 
 local PREFIXE_WEBM = 'GkXf'
 local IDENTIFIANT_MAX = 48
@@ -81,6 +93,8 @@ local function abandonner(ticket)
     if t == nil then return end
     Tickets[ticket] = nil
     Restants[t.victime] = nil
+    -- Garde : un ticket abandonné n'a jamais de clip complet, donc aucun visionnage à effacer.
+    if Vues[t.victime] and Vues[t.victime].id == ticket then Vues[t.victime] = nil end
     if not t.victimeAbsente and joueurConnecte(t.victime) then
         TriggerClientEvent('gf_killcam:videoAbort', t.victime, ticket)
     end
@@ -162,6 +176,7 @@ AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode)
     local secondes = math.max(3, math.min(12, Config.ReplaySeconds))
     local durationMs = secondes * 1000
     local ticket = nouveauTicket()
+    local victimeAbsente = not joueurConnecte(id)
 
     Tickets[ticket] = {
         victime = id,
@@ -186,11 +201,15 @@ AddEventHandler('gf:playerKilled', function(victime, tueur, arme, mode)
         total = nil,
         chars = 0,
         recus = {},
-        victimeAbsente = not joueurConnecte(id),
+        victimeAbsente = victimeAbsente,
     }
 
     Restants[id] = maintenant + Config.Video.WaitMs
     TriggerClientEvent('gf_killcam:clipRequest', tueur, ticket, durationMs)
+    -- La victime, si elle est là, affiche aussitôt l'écran d'attente du clip annoncé.
+    if not victimeAbsente then
+        TriggerClientEvent('gf_killcam:pending', id, ticket, GetPlayerName(tueur) or '?')
+    end
     SetTimeout(Config.Video.WaitMs, function()
         abandonner(ticket)
     end)
@@ -259,9 +278,12 @@ RegisterNetEvent('gf_killcam:clipPart', function(ticket, index, total, data)
         mode = t.meta.mode,
         durationMs = t.meta.durationMs,
     })
+    -- La victime attend le transfert du dernier morceau puis 5 s pour démarrer la lecture ;
+    -- ensuite, c'est son visionnage qui garde la fenêtre ouverte.
     if not t.victimeAbsente and joueurConnecte(t.victime) then
         Restants[t.victime] = maintenant + math.ceil(#data * 1000 / Config.Video.ForwardBps)
-            + t.durationMs + Config.Video.EndMarginMs + 200
+            + DEMARRAGE_LECTURE_MS
+        Vues[t.victime] = { id = ticket, debut = nil }
     end
 end)
 
@@ -303,6 +325,36 @@ RegisterNetEvent('gf_killcam:adminWatch', function(id)
     diffuserAdmin(src, clip)
 end)
 
+-- ---------------------------------------------------------------- Visionnage
+
+-- La victime regarde son clip : viewing(id, true) repousse la fin de son attente de
+-- réapparition de 2,5 s, sans dépasser MaxWatchMs depuis le premier message ;
+-- viewing(id, false) la lève aussitôt. Seul le clip complet de la victime compte
+-- (identifiant vérifié, joueur vérifié). Un true par 400 ms et par joueur, les autres
+-- sont ignorés sans repousser l'échéance ; un false n'est pas limité, pour que la
+-- fermeture ne soit jamais ignorée.
+RegisterNetEvent('gf_killcam:viewing', function(id, ouvert)
+    local src = source
+    if not identifiantValide(id) or type(ouvert) ~= 'boolean' then return end
+    if not joueurConnecte(src) then return end
+    local vue = Vues[src]
+    if vue == nil or vue.id ~= id then return end
+
+    if ouvert == false then
+        Vues[src] = nil
+        Restants[src] = nil
+        return
+    end
+
+    local maintenant = GetGameTimer()
+    local precedent = DerniereVue[src]
+    if precedent and maintenant - precedent < VUE_INTERVALLE then return end
+    DerniereVue[src] = maintenant
+
+    if vue.debut == nil then vue.debut = maintenant end
+    Restants[src] = math.min(maintenant + FENETRE_VUE_MS, vue.debut + Config.Video.MaxWatchMs)
+end)
+
 -- ------------------------------------------------------------------ Départs
 
 -- Un joueur qui part ne reçoit plus rien, et ses attentes sont levées.
@@ -313,7 +365,9 @@ AddEventHandler('playerDropped', function()
     Restants[src] = nil
     DerniereHeure[src] = nil
     DerniereListe[src] = nil
+    DerniereVue[src] = nil
     EnvoiAdmin[src] = nil
+    Vues[src] = nil
 
     local aAbandonner = {}
     for ticket, t in pairs(Tickets) do

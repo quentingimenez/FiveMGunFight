@@ -322,6 +322,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
   - Aucun.
 - Événements écoutés
   - gf:playerKilled
+  - gf_core:spawned
   - gf_ui:hudMessage
 - State bags écrits
   - Aucun.

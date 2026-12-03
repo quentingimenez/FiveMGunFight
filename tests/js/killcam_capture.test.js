@@ -5,6 +5,7 @@
 // Aucun vrai DOM, aucune vraie horloge, aucun vrai timer : tout est injecte.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
@@ -748,4 +749,25 @@ test('q. anneau sans keyframe : aucune fenetre decodable, clip refuse proprement
   anneau.push({ timestampUs: 0, keyFrame: false, data: new Uint8Array([1, 2]) });
   await capture.stop();
   assert.deepEqual(await capture.clip(1000), { ok: false, reason: 'anneau vide' });
+});
+
+test('r. 720p : canvas, renderer, isConfigSupported et configure suivent la config (1280x720, 2 Mbit/s)', async () => {
+  const env = creerEnvironnement();
+  const capture = env.creerCapture({
+    config: { width: 1280, height: 720, fps: 30, bitrate: 2000000, ringMs: 30000 }
+  });
+  assert.equal(await capture.start(), true);
+  const attendu = {
+    codec: 'vp8', width: 1280, height: 720, framerate: 30, bitrate: 2000000, latencyMode: 'realtime'
+  };
+  assert.deepEqual(env.configsSupport, [attendu]);
+  assert.deepEqual(env.encodeurs[0].configs, [attendu]);
+  assert.deepEqual(env.renderer.setSizeCalls, [[1280, 720, false]]);
+  assert.deepEqual(env.canvases.map((canvas) => [canvas.width, canvas.height]), [[1280, 720], [1280, 720]]);
+  await capture.stop();
+});
+
+test('r2. capture.js ne porte aucune taille 854 ou 480 : la config fait foi', () => {
+  const source = fs.readFileSync(path.join(HTML, 'capture.js'), 'utf8');
+  assert.doesNotMatch(source, /\b(854|480)\b/);
 });

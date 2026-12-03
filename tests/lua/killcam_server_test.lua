@@ -19,9 +19,9 @@ local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
 -- GetGameTimer() vaut 0 au chargement : killedAt = BASE_HEURE + GetGameTimer().
 local BASE_HEURE = 1700000000 * 1000
 local PREFIXE = 'GkXf'
-local PARTIE = 65536
-local DEBIT = 256000
--- Un morceau de PARTIE caractères attend ceil(65536 * 1000 / 256000) + 50 ms.
+local PARTIE = 131072
+local DEBIT = 786432
+-- Un morceau de PARTIE caractères attend ceil(131072 * 1000 / 786432) + 50 ms.
 local PAUSE_PARTIE = math.ceil(PARTIE * 1000 / DEBIT) + 50
 local NOMS = { [1] = 'Victime', [2] = 'Tueur', [3] = 'Temoin', [4] = 'Admin', [5] = 'Autre' }
 local CHAMPS_LISTE = {
@@ -165,22 +165,23 @@ do
     T.equal(C.ReplaySeconds, 8, 'config : ReplaySeconds 8')
     T.deepEqual(C.Modes, { attack = true, redzone = true }, 'config : modes attack et redzone')
     T.equal(C.Video.Enabled, true, 'config : vidéo activée')
-    T.equal(C.Video.Width, 854, 'config : largeur 854')
-    T.equal(C.Video.Height, 480, 'config : hauteur 480')
+    T.equal(C.Video.Width, 1280, 'config : largeur 1280')
+    T.equal(C.Video.Height, 720, 'config : hauteur 720')
     T.equal(C.Video.Fps, 30, 'config : 30 images par seconde')
-    T.equal(C.Video.Bitrate, 600000, 'config : débit vidéo 600000 bit/s')
+    T.equal(C.Video.Bitrate, 2000000, 'config : débit vidéo 2000000 bit/s')
     T.equal(C.Video.RingMs, 30000, 'config : anneau de 30 s')
     T.equal(C.Video.ClockMs, 60000, 'config : horloge incrustée rafraîchie toutes les 60 s')
-    T.equal(C.Video.PartChars, PARTIE, 'config : morceau de 64 Ki caractères')
-    T.equal(C.Video.MaxParts, 32, 'config : 32 morceaux au plus')
-    T.equal(C.Video.MaxClipChars, 2 * 1024 * 1024, 'config : clip de 2 Mi caractères au plus')
-    T.equal(C.Video.UploadBps, DEBIT, 'config : envoi tueur vers serveur à 256000 o/s')
-    T.equal(C.Video.ForwardBps, DEBIT, 'config : relais serveur vers victime à 256000 o/s')
-    T.equal(C.Video.WaitMs, 7000, 'config : 7 s pour recevoir tout le clip')
-    T.equal(C.Video.EndMarginMs, 3000, 'config : marge de fin de lecture 3 s')
+    T.equal(C.Video.PartChars, PARTIE, 'config : morceau de 128 Ki caractères')
+    T.equal(C.Video.MaxParts, 48, 'config : 48 morceaux au plus')
+    T.equal(C.Video.MaxClipChars, 6 * 1024 * 1024, 'config : clip de 6 Mi caractères au plus')
+    T.equal(C.Video.UploadBps, DEBIT, 'config : envoi tueur vers serveur à 786432 o/s')
+    T.equal(C.Video.ForwardBps, DEBIT, 'config : relais serveur vers victime à 786432 o/s')
+    T.equal(C.Video.WaitMs, 12000, 'config : 12 s pour recevoir tout le clip')
+    T.equal(C.Video.MaxWatchMs, 30000, 'config : visionnage de la victime plafonné à 30 s')
+    T.equal(C.Video.EndMarginMs, 3000, 'config : marge de fin de lecture 3 s (plus lue)')
     T.equal(C.Video.KeepMs, 600000, 'config : clips gardés 10 minutes')
     T.equal(C.Video.MaxClips, 100, 'config : 100 clips au plus')
-    T.equal(C.Video.MaxStoreChars, 64 * 1024 * 1024, 'config : 64 Mi caractères en RAM au plus')
+    T.equal(C.Video.MaxStoreChars, 160 * 1024 * 1024, 'config : 160 Mi caractères en RAM au plus')
     for _, cle in ipairs({ 'BufferSeconds', 'SampleMs', 'BatchMs', 'MaxOthers', 'OthersRadius' }) do
         T.equal(C[cle], nil, 'config : ' .. cle .. ' supprimé')
     end
@@ -209,10 +210,10 @@ do
     T.check(type(ticket) == 'string' and #ticket <= 48 and ticket:match('^[%w%-]+$') ~= nil,
         'kill : ticket de 48 caractères au plus, [%w%-] uniquement')
     T.equal(demandes[1] and demandes[1].args[2], 8000, 'kill : durée demandée = ReplaySeconds')
-    T.equal(sb.provided.RemainingMs(1), 7000, 'kill : victime retenue WaitMs')
+    T.equal(sb.provided.RemainingMs(1), 12000, 'kill : victime retenue WaitMs')
     T.equal(sb.provided.RemainingMs(9), 0, 'kill : joueur sans attente = 0')
     sb:advance(1000)
-    T.equal(sb.provided.RemainingMs(1), 6000, 'kill : attente décroissante')
+    T.equal(sb.provided.RemainingMs(1), 11000, 'kill : attente décroissante')
 end
 
 do
@@ -290,9 +291,9 @@ do
     sb.sent = {}
     envoyerClip(sb, ticket, { donnees(100), donnees(200), 'AAAA' })
     T.equal(#relais(sb, 1), 3, 'clip : chaque morceau relayé à la victime')
-    -- Dernier morceau de 4 caractères : ceil(4 * 1000 / 256000) + 8000 + 3000 + 200.
-    T.equal(sb.provided.RemainingMs(1), math.ceil(4 * 1000 / DEBIT) + 8000 + 3000 + 200,
-        'clip : attente = transfert du dernier morceau, durée, marges')
+    -- Dernier morceau de 4 caractères : ceil(4 * 1000 / 786432) + 5000 pour démarrer la lecture.
+    T.equal(sb.provided.RemainingMs(1), math.ceil(4 * 1000 / DEBIT) + 5000,
+        'clip : attente = transfert du dernier morceau + 5 s de démarrage')
 end
 
 -- ---------------------------------------------------------------- refus : abandon
@@ -317,7 +318,7 @@ refuse('index nul', function(sb, t) morceau(sb, 2, t, 0, 2, donnees(16)) end)
 refuse('index au-delà du total', function(sb, t) morceau(sb, 2, t, 3, 2, donnees(16)) end)
 refuse('index non entier', function(sb, t) morceau(sb, 2, t, 1.5, 2, donnees(16)) end)
 refuse('total nul', function(sb, t) morceau(sb, 2, t, 1, 0, donnees(16)) end)
-refuse('total au-delà de MaxParts', function(sb, t) morceau(sb, 2, t, 1, 33, donnees(16)) end)
+refuse('total au-delà de MaxParts', function(sb, t) morceau(sb, 2, t, 1, 49, donnees(16)) end)
 refuse('données vides', function(sb, t) morceau(sb, 2, t, 1, 2, '') end)
 refuse('données hors base64', function(sb, t) morceau(sb, 2, t, 1, 2, 'GkXf!') end)
 refuse('données trop longues', function(sb, t) morceau(sb, 2, t, 1, 2, donnees(PARTIE + 1)) end)
@@ -386,7 +387,7 @@ do
     local t = tueEtDemande(sb)
     morceau(sb, 2, t, 1, 2, donnees(16))
     sb.sent = {}
-    sb:advance(6999)
+    sb:advance(11999)
     T.equal(#abandons(sb, 1), 0, 'attente : pas d abandon avant WaitMs')
     sb:advance(1)
     T.equal(#abandons(sb, 1), 1, 'attente : abandon à WaitMs si le clip n est pas complet')
@@ -400,7 +401,7 @@ do
     local t = tueEtDemande(sb)
     envoyerClip(sb, t, { donnees(16) })
     sb.sent = {}
-    sb:advance(7001)
+    sb:advance(12001)
     T.equal(#abandons(sb, 1), 0, 'attente : clip complet, aucun abandon à WaitMs')
 end
 

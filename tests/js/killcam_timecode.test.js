@@ -50,7 +50,9 @@ function creerCtx(options = {}) {
     },
     measureText(t) {
       ops.push({ op: 'measureText', args: [String(t)] });
-      return { width: String(t).length * 6 };
+      /* Option : largeur proportionnelle a la taille de police (0,56 fois), comme hud_dessin. */
+      const taille = parseFloat(/([0-9.]+)px/.exec(this.font || '')?.[1] || '0');
+      return { width: String(t).length * (options.mesureParTaille ? taille * 0.56 : 6) };
     }
   };
   return { ctx, ops };
@@ -194,6 +196,50 @@ test('dessiner : une ligne trop large est coupee avec trois points', () => {
   const textes = ops.filter(o => o.op === 'fillText').map(o => o.args[0]);
   assert.ok(textes[0].endsWith('...'));
   verifierCadre(ops, 854, 480);
+  assert.equal(compte(ops, 'save'), 1);
+  assert.equal(compte(ops, 'restore'), 1);
+});
+
+/* --- 720p : k = h / 480 vaut 1,5 : marge 9 px, police 16,5 px, interligne 22,5 px. --- */
+
+test('720p : timecode a k = 1,5 : x 15, lignes en y 25,5, 48 et 70,5, police 16,5 px', () => {
+  const { ctx, ops } = creerCtx({ mesureParTaille: true });
+  Timecode.dessiner(ctx, ['A', 'B', 'C'], 1280, 720);
+  const textes = ops.filter(o => o.op === 'fillText');
+  assert.deepEqual(textes.map(o => o.args[1]), [15, 15, 15]);
+  assert.deepEqual(textes.map(o => o.args[2]), [25.5, 48, 70.5]);
+  textes.forEach(o => assert.ok(o.font.includes('16.5px'), o.font));
+  verifierCadre(ops, 1280, 720);
+});
+
+test('720p : chaque operation vaut 1,5 fois celle de 854x480 (trois lignes, sans coupe)', () => {
+  const lignes = ['2024-01-02 03:04:05.123 UTC', 'T+00:00:12.345 #000123', 'Warden [12]'];
+  const petit = creerCtx({ mesureParTaille: true });
+  const grand = creerCtx({ mesureParTaille: true });
+  Timecode.dessiner(petit.ctx, lignes, 854, 480);
+  Timecode.dessiner(grand.ctx, lignes, 1280, 720);
+  assert.deepEqual(grand.ops.map(o => o.op), petit.ops.map(o => o.op));
+  petit.ops.forEach((a, i) => {
+    const b = grand.ops[i];
+    if (a.op !== 'fillRect' && a.op !== 'fillText') return;
+    const [ax, ay, aw, ah] = a.op === 'fillRect' ? a.args : [a.args[1], a.args[2], 0, 0];
+    const [bx, by, bw, bh] = b.op === 'fillRect' ? b.args : [b.args[1], b.args[2], 0, 0];
+    assert.ok(Math.abs(bx - ax * 1.5) < 0.01, i + ' x : ' + bx);
+    assert.ok(Math.abs(by - ay * 1.5) < 0.01, i + ' y : ' + by);
+    if (a.op === 'fillRect') {
+      assert.ok(Math.abs(bw - aw * 1.5) < 0.01, i + ' largeur : ' + bw);
+      assert.ok(Math.abs(bh - ah * 1.5) < 0.01, i + ' hauteur : ' + bh);
+    }
+  });
+  verifierCadre(grand.ops, 1280, 720);
+});
+
+test('720p : une ligne trop longue reste coupee dans le cadre 1280x720', () => {
+  const { ctx, ops } = creerCtx({ mesureParTaille: true });
+  Timecode.dessiner(ctx, ['A'.repeat(500), 'B', 'C'], 1280, 720);
+  const textes = ops.filter(o => o.op === 'fillText').map(o => o.args[0]);
+  assert.ok(textes[0].endsWith('...'));
+  verifierCadre(ops, 1280, 720);
   assert.equal(compte(ops, 'save'), 1);
   assert.equal(compte(ops, 'restore'), 1);
 });

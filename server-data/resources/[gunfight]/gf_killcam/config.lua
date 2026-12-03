@@ -29,29 +29,36 @@ Config.Modes = {
 Config.Video = {
     -- Coupée : aucun ticket, aucune capture, aucune attente de la victime.
     Enabled = true,
-    -- Capture : résolution, images par seconde et débit visé de l'encodeur.
-    Width = 854,
-    Height = 480,
+    -- Capture : résolution, images par seconde et débit visé de l'encodeur (720p).
+    Width = 1280,
+    Height = 720,
     Fps = 30,
-    Bitrate = 600000,               -- bit/s (≈ 600 Ko pour 8 s)
+    Bitrate = 2000000,              -- bit/s (≈ 2 Mo pour 8 s)
     -- Anneau conservé par la page (dernières secondes).
     RingMs = 30000,
     -- Intervalle entre deux demandes de l'heure du serveur (horloge incrustée).
     ClockMs = 60000,
     -- Morceaux : taille maximale d'un morceau, nombre maximal, plafond du clip.
-    PartChars = 65536,              -- caractères base64 par morceau
-    MaxParts = 32,                  -- donc clip de 2 Mi caractères au plus
-    MaxClipChars = 2 * 1024 * 1024,
-    -- Débits des transferts latents, en octets par seconde.
-    UploadBps = 256000,             -- tueur vers serveur (3e argument de TriggerLatentServerEvent)
-    ForwardBps = 256000,            -- serveur vers victime ou admin
-    -- Délai maximal pour recevoir tout le clip du tueur, depuis le kill.
-    WaitMs = 7000,
-    -- Focus NUI gardé après la fin annoncée du clip : la victime ne réapparaît
-    -- pas sous une page encore ouverte.
+    PartChars = 131072,             -- caractères base64 par morceau (128 Ki)
+    MaxParts = 48,                  -- donc clip de 6 Mi caractères au plus
+    MaxClipChars = 6 * 1024 * 1024,
+    -- Débits des transferts latents, en octets par seconde (768 Kio/s). Mesure dans un vrai
+    -- Chromium (VP8 720p à 2 Mbit/s, scène très agitée) : clip de 8 s de 3,09 Mo, soit 4,12 M
+    -- caractères en 32 morceaux (+50 % au-dessus du débit visé). À 524288 o/s, l'envoi prenait
+    -- 9,5 s, trop juste pour WaitMs = 10 s.
+    UploadBps = 786432,             -- tueur vers serveur (3e argument de TriggerLatentServerEvent)
+    ForwardBps = 786432,            -- serveur vers victime ou admin
+    -- Délai maximal pour recevoir tout le clip du tueur, depuis le kill : ≈ 7 s dans le cas
+    -- agité mesuré, cas typique (≈ 2 Mo) ≈ 4,5 s.
+    WaitMs = 12000,
+    -- Non lu depuis la v2 : la victime n'est plus libérée à la fin du clip mais à la fin de
+    -- son visionnage (MaxWatchMs). Réglage conservé, à retirer avec une PR dédiée.
     EndMarginMs = 3000,
+    -- Visionnage de la victime : la killcam reste ouverte tant qu'elle la regarde, au plus
+    -- MaxWatchMs après le premier message (Échap, Passer ou fin de clip ferment plus tôt).
+    MaxWatchMs = 30000,
     -- Conservation en RAM, pour les admins uniquement.
     KeepMs = 10 * 60 * 1000,        -- dix minutes, puis effacement
     MaxClips = 100,                 -- au-delà, le plus ancien est effacé
-    MaxStoreChars = 64 * 1024 * 1024, -- plafond mémoire total (caractères), le plus ancien part d'abord
+    MaxStoreChars = 160 * 1024 * 1024, -- plafond mémoire total (caractères), le plus ancien part d'abord
 }

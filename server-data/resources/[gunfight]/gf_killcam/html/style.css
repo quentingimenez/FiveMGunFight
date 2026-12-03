@@ -183,6 +183,57 @@ body {
   color: #cfcfcf;
 }
 
+/* Attente victime : le calque noir reste celui de #replay, sans commandes ni image. */
+.attente {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.attente-texte {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  color: #cfcfcf;
+}
+
+/* Barre indeterminee : un segment jaune glisse sur une piste fine. */
+.attente-barre {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.attente-barre span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: #ffd479;
+  animation: attente-glisse 1.2s ease-in-out infinite;
+}
+
+@keyframes attente-glisse {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attente-barre span {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+}
+
 /* --- Liste admin -------------------------------------------------------- */
 
 #liste {

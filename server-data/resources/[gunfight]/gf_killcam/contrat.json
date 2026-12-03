@@ -12,6 +12,7 @@
   "emet": [],
   "ecoute": [
     "gf:playerKilled",
+    "gf_core:spawned",
     "gf_ui:hudMessage"
   ],
   "state_bags": {

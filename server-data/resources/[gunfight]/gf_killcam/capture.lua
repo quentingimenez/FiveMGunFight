@@ -3,9 +3,12 @@
 --  Le tueur : la page NUI encode l'anneau des dernières secondes ; le client
 --  envoie le clip rendu au serveur, morceau par morceau.
 --  La victime (ou un admin) : le client rassemble les morceaux relayés par le
---  serveur, puis confie le clip complet à la page pour lecture.
---  Ce fichier ne décide d'aucune règle : destinataires et délais viennent du
---  serveur.
+--  serveur, puis confie le clip complet à la page pour lecture. La victime voit
+--  d'abord un écran d'attente, puis regarde le clip : le visionnage (viewing)
+--  garde sa réapparition ouverte. Le corps n'est pas gelé ici : gf_redzone le gèle
+--  au moment où il devient invisible.
+--  Le serveur décide des destinataires et des fins d'attente ; les délais de
+--  l'écran (attente, battement) sont ceux de ce fichier et de config.lua.
 -- =============================================================================
 
 -- Tickets reçus et non encore rendus : ticket -> échéance (horloge client).
@@ -27,12 +30,6 @@ local assemblage = GFKillcamParts.assembleur({
     maxParts = Config.Video.MaxParts,
     partChars = Config.Video.PartChars,
 })
-
--- Délai de sécurité après la fin annoncée du clip (rendu du focus NUI). Lu à
--- chaque lecture : une configuration rechargée s'applique sans redémarrage.
-local function margeFinMs()
-    return Config.Video.EndMarginMs or 3000
-end
 
 -- Vrai si la valeur est un identifiant de ticket ou de clip valide.
 local function identifiantValide(valeur)
@@ -305,16 +302,91 @@ local function retirerCalque()
     pcall(function() exports.gf_ui:PopLayer(CALQUE) end)
 end
 
+-- ------------------------------------------------------------ Écran d'attente
+
+-- Ticket annoncé par gf_killcam:pending, écran d'attente affiché (nil : aucun). La
+-- victime est morte : cet écran n'a ni focus NUI ni calque.
+local attenteId = nil
+-- Jeton de la minuterie d'attente : une minuterie périmée ne fait rien.
+local attenteJeton = 0
+-- Marge après WaitMs : l'écran se ferme au plus tard à WaitMs + 3 s si aucun clip n'arrive.
+local MARGE_ATTENTE_MS = 3000
+
+-- Quitte l'attente sans message : le lecteur ou la liste prend l'écran.
+local function quitterAttente()
+    attenteId = nil
+    attenteJeton = attenteJeton + 1
+end
+
+-- Ferme l'écran d'attente. Rien à rendre côté focus : il n'en a jamais pris.
+local function fermerAttente()
+    if attenteId == nil then return end
+    quitterAttente()
+    SendNUIMessage({ action = 'close' })
+end
+
+-- Le serveur annonce le clip du kill : l'écran d'attente remplace le vide pendant le
+-- transfert. Ignoré pendant une lecture ou une liste admin, qui ont déjà l'écran.
+RegisterNetEvent('gf_killcam:pending', function(id, killerName)
+    if not identifiantValide(id) or calquePose then return end
+    attenteJeton = attenteJeton + 1
+    local jeton = attenteJeton
+    attenteId = id
+    SendNUIMessage({
+        action = 'pending',
+        id = id,
+        killerName = type(killerName) == 'string' and killerName or '?',
+    })
+    SetTimeout(Config.Video.WaitMs + MARGE_ATTENTE_MS, function()
+        if attenteJeton == jeton then fermerAttente() end
+    end)
+end)
+
+-- ------------------------------------------------------------- Visionnage victime
+
+-- Clip que la victime regarde et visionnage ouvert (nil : aucun). Le serveur garde la
+-- fin de l'attente de réapparition tant que ce visionnage dure.
+local vueId = nil
+-- Intervalle entre deux viewing(true), en millisecondes.
+local BATTEMENT_VUE_MS = 1000
+
+-- Fin du visionnage : le serveur est prévenu, la victime peut réapparaître.
+local function arreterVue()
+    if vueId == nil then return end
+    TriggerServerEvent('gf_killcam:viewing', vueId, false)
+    vueId = nil
+end
+
+-- Envoie viewing(id, true), puis le répète toutes les BATTEMENT_VUE_MS tant que
+-- la lecture de ce jeton est ouverte et que le visionnage n'a pas été arrêté.
+local function battementVue(jeton)
+    if session ~= jeton or vueId == nil then return end
+    TriggerServerEvent('gf_killcam:viewing', vueId, true)
+    SetTimeout(BATTEMENT_VUE_MS, function() battementVue(jeton) end)
+end
+
 -- Ferme l'affichage en cours : rendu du focus NUI, fermeture de la page. Le jeton
 -- change pour que la minuterie de sécurité ne fasse rien ensuite.
 local function fermerLecture()
     session = session + 1
     affichageAdmin = false
+    arreterVue()
     SetNuiFocus(false, false)
     SendNUIMessage({ action = 'close' })
     -- En dernier : le lobby reprend le focus après nous.
     retirerCalque()
 end
+
+-- Réapparition réelle (info.spectator à false) : l'écran d'attente se ferme, et une lecture
+-- victime aussi, pour que la victime ne rejoue jamais sous la killcam. gf_redzone force la
+-- réapparition ~33 s après le kill, pendant que le visionnage peut encore durer. Un passage
+-- en spectateur (attaque) ne ferme rien : la victime regarde encore sa killcam. Une lecture
+-- ou une liste admin (vueId nil) reste ouverte.
+AddEventHandler('gf_core:spawned', function(info)
+    if type(info) == 'table' and info.spectator == true then return end
+    fermerAttente()
+    if vueId ~= nil then fermerLecture() end
+end)
 
 -- Affiche un clip complet. La victime voit le clip puis la page se ferme seule ;
 -- l'admin reste sur la dernière image jusqu'à revenir à la liste.
@@ -323,6 +395,9 @@ local function jouer(clip)
     if type(meta.durationMs) ~= 'number' then return end
     local admin = meta.admin == true
 
+    -- Le clip remplace l'écran d'attente, et un visionnage précédent se termine.
+    quitterAttente()
+    arreterVue()
     session = session + 1
     local jeton = session
     affichageAdmin = admin
@@ -339,8 +414,11 @@ local function jouer(clip)
     })
 
     if not admin then
-        -- Sécurité : si la page ne rend jamais la main, focus rendu et page fermée.
-        SetTimeout(meta.durationMs + margeFinMs(), function()
+        -- La victime regarde : le serveur garde sa réapparition ouverte, battement après battement.
+        vueId = clip.id
+        battementVue(jeton)
+        -- Sécurité : au plus MaxWatchMs de visionnage, puis focus rendu et page fermée.
+        SetTimeout(Config.Video.MaxWatchMs, function()
             if session ~= jeton then return end
             fermerLecture()
         end)
@@ -356,6 +434,8 @@ end)
 -- Le serveur annonce l'abandon d'un clip : le morceau en cours est jeté.
 RegisterNetEvent('gf_killcam:videoAbort', function(id)
     assemblage:abandonner(id)
+    -- Le clip annoncé ne viendra pas : l'écran d'attente se ferme (sauf lecture ouverte).
+    if attenteId == id and not calquePose then fermerAttente() end
 end)
 
 -- Fin de clip ou Échap côté victime : fermeture. Côté admin, la page garde la
@@ -391,6 +471,9 @@ end)
 -- Liste des clips gardés, réponse du serveur à la commande /killcams (admins).
 RegisterNetEvent('gf_killcam:adminList', function(liste)
     if type(liste) ~= 'table' then return end
+    -- La liste remplace la lecture et l'écran d'attente : plus de visionnage, plus de minuterie.
+    arreterVue()
+    quitterAttente()
     session = session + 1
     affichageAdmin = true
     pousserCalque()
@@ -414,9 +497,10 @@ RegisterNUICallback('killcamAdminClose', function(_, cb)
     cb({ ok = true })
 end)
 
--- Arrêt de la ressource : rendu du focus NUI, sinon le joueur reste bloqué.
+-- Arrêt de la ressource : fin du visionnage, rendu du focus NUI, sinon le joueur reste bloqué.
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
+        arreterVue()
         SetNuiFocus(false, false)
         retirerCalque()
     end

@@ -14,9 +14,11 @@ const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunf
 const SOURCE_LISTE = fs.readFileSync(path.join(HTML, 'liste_admin.js'), 'utf8');
 const SOURCE_APP = fs.readFileSync(path.join(HTML, 'app.js'), 'utf8');
 const SOURCE_INDEX = fs.readFileSync(path.join(HTML, 'index.html'), 'utf8');
+const SOURCE_CSS = fs.readFileSync(path.join(HTML, 'style.css'), 'utf8');
 
 const DELAI_CHARGEMENT_MS = 20000;
-const MARGE_GARDE_MS = 5000;
+/* Garde-fou victime : 30 s de visionnage (Config.Video.MaxWatchMs) plus 1 s. */
+const GARDE_VICTIME_MS = 31000;
 const OCTETS = [0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3];
 const SEGMENT = Buffer.from(OCTETS).toString('base64');
 const META_VICTIME = {
@@ -235,12 +237,132 @@ test('fin de lecture victime : killcamEnded une seule fois, puis fermeture', () 
   assert.equal(cachee(page.elements.replay), true);
 });
 
-test('garde-fou victime : sans fin annoncee, killcamEnded apres la duree plus la marge', () => {
+test('garde-fou victime : killcamEnded a 31 s, seulement, et pas avant', () => {
   const page = ouvrirPage();
   page.envoyer(PLAY_VICTIME);
-  page.declencher(PLAY_VICTIME.durationMs + MARGE_GARDE_MS);
+  assert.deepEqual([...page.minuteries.values()].map((m) => m.delai), [GARDE_VICTIME_MS]);
+  page.declencher(PLAY_VICTIME.durationMs + 5000);
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+  assert.equal(cachee(page.elements.replay), false);
+  page.declencher(GARDE_VICTIME_MS);
   assert.deepEqual(endpoints(page), ['killcamReady', 'killcamEnded']);
   assert.equal(cachee(page.elements.replay), true);
+});
+
+test('pause et retour en arriere victime : rien ne ferme la lecture avant le garde-fou', () => {
+  const page = ouvrirPage();
+  page.envoyer(Object.assign({}, PLAY_VICTIME, { durationMs: 8000 }));
+  page.elements.lecture.ecouteurs.click[0]();   /* pause */
+  page.elements.moins2.ecouteurs.click[0]();    /* -2 s */
+  page.touche(' ');                             /* reprise */
+  page.touche(' ');                             /* pause */
+  page.touche('ArrowLeft');                     /* -2 s */
+  page.declencher(8000 + 5000);                 /* ancien garde-fou : sans effet */
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+  assert.equal(cachee(page.elements.replay), false);
+  page.declencher(GARDE_VICTIME_MS);
+  assert.deepEqual(endpoints(page), ['killcamReady', 'killcamEnded']);
+  assert.equal(cachee(page.elements.replay), true);
+});
+
+/* --- Attente victime (message « pending ») : calque noir, sans commandes ni focus. */
+
+test('pending : calque noir avec le tueur et le chargement, sans commandes, sans message', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Alpha' });
+  assert.equal(cachee(page.elements.replay), false);
+  assert.equal(cachee(page.elements.attente), false);
+  assert.equal(cachee(page.elements.commandes), true);
+  assert.equal(cachee(page.elements.ecran), true);
+  assert.equal(cachee(page.elements.liste), true);
+  assert.equal(page.elements.tueur.textContent, 'Alpha');
+  assert.equal(cachee(page.elements.detail), true);
+  assert.equal(page.lecteurs.length, 0);
+  assert.equal(page.minuteries.size, 0);
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+});
+
+test('pending sans nom de tueur : le nom est remplace par ?', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'pending', id: 't-9' });
+  assert.equal(page.elements.tueur.textContent, '?');
+});
+
+test('pending : Echap ne fait rien, aucun message', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Alpha' });
+  page.touche('Escape');
+  page.touche(' ');
+  assert.equal(cachee(page.elements.replay), false);
+  assert.equal(cachee(page.elements.attente), false);
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+});
+
+test('pending pendant une lecture : ignore, la lecture continue', () => {
+  const page = ouvrirPage();
+  page.envoyer(PLAY_VICTIME);
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Gamma' });
+  assert.equal(page.elements.tueur.textContent, 'Alpha');
+  assert.equal(cachee(page.elements.attente), true);
+  assert.equal(cachee(page.elements.commandes), false);
+  assert.equal(page.lecteurs[0].detruit, false);
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+});
+
+test('pending pendant la liste admin : ignore, la liste garde le focus', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'adminList', clips: [uneKillcam('k1-a')] });
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Gamma' });
+  assert.equal(cachee(page.elements.liste), false);
+  assert.equal(cachee(page.elements.replay), true);
+  assert.equal(cachee(page.elements.attente), true);
+});
+
+test('play remplace l attente par le lecteur, sur le meme calque', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Alpha' });
+  page.envoyer(PLAY_VICTIME);
+  assert.equal(page.lecteurs.length, 1);
+  assert.equal(cachee(page.elements.replay), false);
+  assert.equal(cachee(page.elements.attente), true);
+  assert.equal(cachee(page.elements.commandes), false);
+  assert.equal(cachee(page.elements.ecran), false);
+  assert.equal(page.elements.tueur.textContent, 'Alpha');
+});
+
+test('close ferme l attente sans rien envoyer', () => {
+  const page = ouvrirPage();
+  page.envoyer({ action: 'pending', id: 't-9', killerName: 'Alpha' });
+  page.envoyer({ action: 'close' });
+  assert.equal(cachee(page.elements.replay), true);
+  assert.equal(cachee(page.elements.attente), true);
+  assert.deepEqual(endpoints(page), ['killcamReady']);
+});
+
+test('pending apres une lecture terminee : nouvel ecran d attente', () => {
+  const page = ouvrirPage();
+  page.envoyer(PLAY_VICTIME);
+  page.lecteurs[0].deps.onFin();
+  page.envoyer({ action: 'pending', id: 't-10', killerName: 'Beta' });
+  assert.equal(cachee(page.elements.replay), false);
+  assert.equal(cachee(page.elements.attente), false);
+  assert.equal(page.elements.tueur.textContent, 'Beta');
+  assert.deepEqual(endpoints(page), ['killcamReady', 'killcamEnded']);
+});
+
+test('attente : texte « Chargement de la killcam… » et animation CSS sobre, figee si reduite', () => {
+  assert.match(SOURCE_INDEX, /Chargement de la killcam…/);
+  assert.match(SOURCE_CSS, /@keyframes attente-glisse/);
+  assert.match(SOURCE_CSS, /prefers-reduced-motion/);
+});
+
+test('calque de lecture et d attente : noir opaque en plein ecran', () => {
+  const bloc = /#replay\s*\{([^}]*)\}/.exec(SOURCE_CSS);
+  assert.ok(bloc, '#replay absent de style.css');
+  assert.match(bloc[1], /position:\s*fixed;/);
+  assert.match(bloc[1], /top:\s*0;/);
+  assert.match(bloc[1], /bottom:\s*0;/);
+  assert.match(bloc[1], /background:\s*#000;/);
 });
 
 test('Echap pendant la lecture victime : killcamSkip une seule fois', () => {

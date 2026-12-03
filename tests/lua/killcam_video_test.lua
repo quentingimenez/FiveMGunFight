@@ -14,12 +14,12 @@ local F = require('fivem')
 local T = require('assert')
 
 local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
-local PARTIE = 65536
-local DEBIT = 256000
--- Un morceau de PARTIE caractères attend ceil(65536 * 1000 / 256000) + 50 ms.
+local PARTIE = 131072
+local DEBIT = 786432
+-- Un morceau de PARTIE caractères attend ceil(131072 * 1000 / 786432) + 50 ms.
 local PAUSE = math.ceil(PARTIE * 1000 / DEBIT) + 50
-local ATTENTE_MS = 7000
-local MARGE_MS = 3000
+local ATTENTE_MS = 12000
+local MAX_VISIONNAGE_MS = 30000
 local EPOCH = 1700000000000
 
 -- Client de test : ped 10 vivant, mode attack, joueur 1 (Tueur), serveur 2.
@@ -117,12 +117,12 @@ scenario('init', function()
     local inits = messages(sb, 'init')
     T.equal(#inits, 1, 'init : envoyé au chargement')
     local c = inits[1] and inits[1].config or {}
-    T.equal(c.width, 854, 'init : largeur 854')
-    T.equal(c.height, 480, 'init : hauteur 480')
+    T.equal(c.width, 1280, 'init : largeur 1280')
+    T.equal(c.height, 720, 'init : hauteur 720')
     T.equal(c.fps, 30, 'init : 30 images par seconde')
-    T.equal(c.bitrate, 600000, 'init : débit 600000 bit/s')
+    T.equal(c.bitrate, 2000000, 'init : débit 2000000 bit/s')
     T.equal(c.ringMs, 30000, 'init : anneau de 30 s')
-    T.equal(c.maxClipChars, 2 * 1024 * 1024, 'init : clip de 2 Mi caractères au plus')
+    T.equal(c.maxClipChars, 6 * 1024 * 1024, 'init : clip de 6 Mi caractères au plus')
     local reponse = sb:nuiCall('killcamReady', {})
     T.equal(reponse and reponse.ok, true, 'init : killcamReady répond ok')
     T.equal(#messages(sb, 'init'), 2, 'init : renvoyé à la page quand elle se recharge')
@@ -227,7 +227,7 @@ end)
 scenario('envoi par morceaux', function()
     local sb = client()
     sb:emit('gf_killcam:clipRequest', 'k1-abc', 8000)
-    -- 65546 caractères : deux morceaux, le second de 10 caractères.
+    -- PARTIE + 10 caractères : deux morceaux, le second de 10 caractères.
     local segment = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
     local reponse = sb:nuiCall('killcamClip', { ticket = 'k1-abc', ok = true, segments = { segment } })
     T.equal(reponse and reponse.ok, true, 'envoi : la page reçoit ok aussitôt')
@@ -237,7 +237,7 @@ scenario('envoi par morceaux', function()
     T.equal(premiers[1] and premiers[1].args[2], 'k1-abc', 'envoi : ticket transmis')
     T.equal(premiers[1] and premiers[1].args[3], 1, 'envoi : index 1')
     T.equal(premiers[1] and premiers[1].args[4], 2, 'envoi : total de 2 morceaux')
-    T.equal(premiers[1] and #premiers[1].args[5], PARTIE, 'envoi : premier morceau de 65536 caractères')
+    T.equal(premiers[1] and #premiers[1].args[5], PARTIE, 'envoi : premier morceau de 131072 caractères')
     sb:advance(PAUSE - 1)
     T.equal(#envois(sb, 'gf_killcam:clipPart'), 1, 'envoi : le suivant attend le transfert du premier')
     sb:advance(1)
@@ -247,7 +247,7 @@ scenario('envoi par morceaux', function()
     T.equal(tous[2] and tous[2].args[5], string.rep('B', 10), 'envoi : dernier morceau')
     T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'envoi : aucun échec annoncé')
     sb:nuiCall('killcamClip', { ticket = 'k1-abc', ok = true, segments = { segment } })
-    sb:advance(10000)
+    sb:advance(ATTENTE_MS)
     T.equal(#envois(sb, 'gf_killcam:clipPart'), 2, 'envoi : ticket consommé, rien de plus envoyé')
 end)
 
@@ -307,44 +307,47 @@ scenario('file d envoi : un clip à la fois', function()
     T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : aucun échec annoncé')
 end)
 
--- Un clip qui ne peut plus partir entier avant son échéance (7000 ms depuis la demande)
+-- Un clip qui ne peut plus partir entier avant son échéance (WaitMs depuis la demande)
 -- est abandonné par clipFailed, sans morceau envoyé ; le clip suivant de la file part
--- quand même. L'estimation porte sur tout le clip : 21 morceaux pleins et un de
--- 44500 caractères occupent 6650 ms. Le clip k22 (306 + 51 ms) finirait à 7007 ms,
--- alors que son premier morceau seul tiendrait (6650 + 306 = 6956 ms).
+-- quand même. Huit morceaux pleins (217 ms chacun) occupent 1736 ms. Le clip k22, de 48
+-- morceaux pleins (10416 ms), finirait à 12152 ms, après WaitMs = 12000 ms : il est
+-- abandonné à 1736 ms. Le clip k23 (un morceau, 51 ms) tient encore et part à 1736 ms.
 scenario('file d envoi : clip trop tardif abandonné, le suivant part', function()
     local sb = client()
     sb:emit('gf_killcam:clipRequest', 'k21-abc', 8000)
     sb:emit('gf_killcam:clipRequest', 'k22-abc', 8000)
     sb:emit('gf_killcam:clipRequest', 'k23-abc', 8000)
-    local longue = 'GkXf' .. string.rep('A', 21 * PARTIE + 44500 - 4)
-    local courte = 'GkXf' .. string.rep('A', PARTIE - 4) .. string.rep('B', 10)
-    sb:nuiCall('killcamClip', { ticket = 'k21-abc', ok = true, segments = { longue } })
-    sb:nuiCall('killcamClip', { ticket = 'k22-abc', ok = true, segments = { courte } })
+    local huit = 'GkXf' .. string.rep('A', 8 * PARTIE - 4)
+    local quaranteHuit = 'GkXf' .. string.rep('A', 48 * PARTIE - 4)
+    sb:nuiCall('killcamClip', { ticket = 'k21-abc', ok = true, segments = { huit } })
+    sb:nuiCall('killcamClip', { ticket = 'k22-abc', ok = true, segments = { quaranteHuit } })
     sb:nuiCall('killcamClip', { ticket = 'k23-abc', ok = true, segments = { 'GkXfAAAA' } })
-    -- Vingt et une pauses de 306 ms : les 22 morceaux du premier clip sont partis.
-    for _ = 1, 21 do sb:advance(PAUSE) end
-    T.equal(#morceauxDe(sb, 'k21-abc'), 22, 'file : 22 morceaux du premier clip partis')
-    sb:advance(223)
-    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : rien décidé avant la fin de la pause du premier clip (6649 ms)')
-    T.equal(#morceauxDe(sb, 'k23-abc'), 0, 'file : le clip suivant n a pas encore démarré (6649 ms)')
+    -- Sept pauses : les huit morceaux du premier clip sont partis (1519 ms).
+    for _ = 1, 7 do sb:advance(PAUSE) end
+    T.equal(#morceauxDe(sb, 'k21-abc'), 8, 'file : huit morceaux du premier clip partis')
+    -- Pause du dernier morceau : le clip suivant n est examiné qu à 1736 ms.
+    sb:advance(PAUSE - 1)
+    T.equal(#envois(sb, 'gf_killcam:clipFailed'), 0, 'file : rien décidé avant la fin de la pause du premier clip (1735 ms)')
+    T.equal(#morceauxDe(sb, 'k23-abc'), 0, 'file : le clip suivant n a pas encore démarré (1735 ms)')
     sb:advance(1)
     local echecs = envois(sb, 'gf_killcam:clipFailed')
-    T.equal(#echecs, 1, 'file : clip trop tardif annoncé au serveur (6650 ms)')
+    T.equal(#echecs, 1, 'file : clip trop tardif annoncé au serveur (1736 ms)')
     T.equal(echecs[1] and echecs[1].args[1], 'k22-abc', 'file : le clip abandonné est k22')
     T.equal(#morceauxDe(sb, 'k22-abc'), 0, 'file : aucun morceau du clip abandonné')
     local suivants = morceauxDe(sb, 'k23-abc')
-    T.equal(#suivants, 1, 'file : le clip suivant tient encore et part (6650 ms)')
+    T.equal(#suivants, 1, 'file : le clip suivant tient encore et part (1736 ms)')
     T.equal(suivants[1] and suivants[1].args[3], 1, 'file : clip suivant, morceau 1')
     T.equal(suivants[1] and suivants[1].args[4], 1, 'file : clip suivant, un seul morceau')
 end)
 
--- Un clip qui ne tiendrait pas entre sa demande et son échéance n'est pas envoyé du tout :
--- 30 morceaux pleins occupent 9180 ms, pour 7000 ms.
+-- Un clip qui ne tient pas entre sa demande et son échéance n'est pas envoyé du tout.
+-- Avec WaitMs = 12 s, le clip le plus long (48 morceaux, 10416 ms) tient toujours : ce
+-- cas est donc joué avec WaitMs réduit à 10 s, dans ce seul scénario.
 scenario('file d envoi : clip trop long abandonné sans envoi', function()
     local sb = client()
+    sb.env.Config.Video.WaitMs = 10000
     sb:emit('gf_killcam:clipRequest', 'k31-abc', 8000)
-    sb:nuiCall('killcamClip', { ticket = 'k31-abc', ok = true, segments = { 'GkXf' .. string.rep('A', 30 * PARTIE - 4) } })
+    sb:nuiCall('killcamClip', { ticket = 'k31-abc', ok = true, segments = { 'GkXf' .. string.rep('A', 48 * PARTIE - 4) } })
     T.equal(#morceauxDe(sb, 'k31-abc'), 0, 'trop long : aucun morceau envoyé')
     local echecs = envois(sb, 'gf_killcam:clipFailed')
     T.equal(#echecs, 1, 'trop long : clipFailed envoyé au serveur')
@@ -365,10 +368,10 @@ scenario('lecture victime', function()
     T.equal(lectures[1] and lectures[1].meta.admin, false, 'victime : meta transmise')
     T.deepEqual(sb.focus, { true, true }, 'victime : focus NUI pris')
     T.deepEqual(sb.calques.push, { 'gf_killcam' }, 'victime : calque empilé une fois')
-    sb:advance(8000 + MARGE_MS - 1)
-    T.equal(#messages(sb, 'close'), 0, 'victime : page ouverte jusqu à durationMs + EndMarginMs')
+    sb:advance(MAX_VISIONNAGE_MS - 1)
+    T.equal(#messages(sb, 'close'), 0, 'victime : page ouverte jusqu à MaxWatchMs (30 s)')
     sb:advance(1)
-    T.equal(#messages(sb, 'close'), 1, 'victime : fermeture à durationMs + EndMarginMs')
+    T.equal(#messages(sb, 'close'), 1, 'victime : fermeture à MaxWatchMs (30 s)')
     T.deepEqual(sb.focus, { false, false }, 'victime : focus rendu à la fermeture')
     T.deepEqual(sb.calques.pop, { 'gf_killcam' }, 'victime : calque retiré une fois')
 end)
@@ -415,6 +418,93 @@ scenario('lecture admin', function()
     sb:nuiCall('killcamSkip', {})
     T.equal(#messages(sb, 'close'), 0, 'admin : Échap géré par la page, sans fermeture')
     T.equal(#sb.calques.push, 1, 'admin : calque empilé une fois')
+end)
+
+-- ---------------------------------------------------------------- visionnage victime
+-- La victime garde la killcam ouverte tant qu'elle la regarde : viewing(id, true)
+-- au début de la lecture puis toutes les 1000 ms, viewing(id, false) à la fermeture.
+local function visionnages(sb, valeur)
+    local liste = {}
+    for _, envoi in ipairs(envois(sb, 'gf_killcam:viewing')) do
+        if envoi.args[2] == valeur then liste[#liste + 1] = envoi end
+    end
+    return liste
+end
+
+scenario('visionnage : début puis battement toutes les 1000 ms', function()
+    local sb = client()
+    recevoirClipVictime(sb, 'k40-abc')
+    local debuts = envois(sb, 'gf_killcam:viewing')
+    T.equal(#debuts, 1, 'visionnage : viewing au début de la lecture')
+    T.equal(debuts[1] and debuts[1].args[1], 'k40-abc', 'visionnage : identifiant du clip')
+    T.equal(debuts[1] and debuts[1].args[2], true, 'visionnage : ouvert vrai')
+    sb:advance(1000)
+    T.equal(#visionnages(sb, true), 2, 'visionnage : battement à 1000 ms')
+    sb:advance(1000)
+    T.equal(#visionnages(sb, true), 3, 'visionnage : battement à 2000 ms')
+    sb:advance(500)
+    T.equal(#visionnages(sb, true), 3, 'visionnage : pas de battement avant 1000 ms')
+end)
+
+scenario('visionnage : fermeture par fin, Échap, Passer ou erreur', function()
+    for _, nom in ipairs({ 'killcamEnded', 'killcamSkip', 'killcamError' }) do
+        local sb = client()
+        recevoirClipVictime(sb, 'k41-abc')
+        sb:advance(1000)
+        sb:nuiCall(nom, {})
+        local fermes = visionnages(sb, false)
+        T.equal(#fermes, 1, 'visionnage (' .. nom .. ') : viewing false à la fermeture')
+        T.equal(fermes[1] and fermes[1].args[1], 'k41-abc', 'visionnage (' .. nom .. ') : identifiant du clip')
+        local avant = #visionnages(sb, true)
+        sb:advance(5000)
+        T.equal(#visionnages(sb, true), avant, 'visionnage (' .. nom .. ') : plus aucun battement après la fermeture')
+    end
+end)
+
+scenario('visionnage : fermeture forcée à MaxWatchMs', function()
+    local sb = client()
+    recevoirClipVictime(sb, 'k42-abc')
+    sb:advance(MAX_VISIONNAGE_MS - 1)
+    T.equal(#visionnages(sb, false), 0, 'visionnage : pas de fermeture avant MaxWatchMs')
+    sb:advance(1)
+    T.equal(#visionnages(sb, false), 1, 'visionnage : fermeture forcée à MaxWatchMs')
+    local avant = #visionnages(sb, true)
+    sb:advance(5000)
+    T.equal(#visionnages(sb, true), avant, 'visionnage : plus aucun battement après la fermeture forcée')
+end)
+
+scenario('visionnage : aucun message pour un administrateur', function()
+    local sb = client()
+    sb:emit('gf_killcam:videoPart', 'k43-abc', 1, 1, 'GkXfAAAA', metaVictime(true))
+    sb:advance(5000)
+    sb:nuiCall('killcamSkip', {})
+    T.equal(#envois(sb, 'gf_killcam:viewing'), 0, 'visionnage : lecture admin, aucun viewing')
+end)
+
+scenario('visionnage : un nouveau clip ferme le précédent visionnage', function()
+    local sb = client()
+    recevoirClipVictime(sb, 'k44-abc')
+    recevoirClipVictime(sb, 'k45-abc')
+    local fermes = visionnages(sb, false)
+    T.equal(#fermes, 1, 'visionnage : le clip précédent est fermé')
+    T.equal(fermes[1] and fermes[1].args[1], 'k44-abc', 'visionnage : identifiant du clip fermé')
+    local ouverts = visionnages(sb, true)
+    T.equal(ouverts[#ouverts] and ouverts[#ouverts].args[1], 'k45-abc', 'visionnage : le nouveau clip est ouvert')
+end)
+
+scenario('visionnage : arrêt de la ressource et liste admin ferment le visionnage', function()
+    local sb = client()
+    recevoirClipVictime(sb, 'k46-abc')
+    sb:emit('onResourceStop', 'gf_killcam')
+    T.equal(#visionnages(sb, false), 1, 'visionnage : arrêt de la ressource, viewing false')
+
+    local sb2 = client()
+    recevoirClipVictime(sb2, 'k47-abc')
+    sb2:emit('gf_killcam:adminList', {})
+    T.equal(#visionnages(sb2, false), 1, 'visionnage : la liste admin remplace la lecture, viewing false')
+    local avant = #visionnages(sb2, true)
+    sb2:advance(5000)
+    T.equal(#visionnages(sb2, true), avant, 'visionnage : plus aucun battement sous la liste')
 end)
 
 -- ---------------------------------------------------------------- liste admin
