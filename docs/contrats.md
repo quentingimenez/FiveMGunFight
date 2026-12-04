@@ -467,7 +467,7 @@ Ce document est généré par `python scripts/contrats.py --doc` : il ne se modi
 - State bags écrits
   - Aucun.
 - State bags lus
-  - Aucun.
+  - gf_mode
 - Dépendances dures
   - gf_core
   - gf_ui

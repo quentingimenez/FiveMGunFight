@@ -1,0 +1,52 @@
+-- =============================================================================
+--  gf_lobby - MAINTIEN DU PERSONNAGE SUR LA SCÈNE (client)
+--  La scène du lobby est dans le vide : seul le gel porte le personnage. Tout
+--  ce qui le dégèle le fait tomber : une page qui se ferme (vu en jeu avec
+--  l'éditeur de maps), une action d'administration, une autre ressource.
+--  Ce fichier le remet à sa place ; la mise en place elle-même reste dans
+--  client.lua (GFLobbyClient).
+-- =============================================================================
+
+-- Remet à sa place un personnage qui n'est plus gelé. Un ped gelé n'est jamais
+-- touché : une page ouverte peut l'avoir emprunté (custom de voiture sur le
+-- toit de la Maze Bank, vue d'un admin).
+local function tenir()
+    local slot, count, angle = GFLobbyClient.place()
+    -- Sans place connue (vidée à la sortie du lobby), rien à tenir : la mise en
+    -- place viendra du prochain état.
+    if not slot then return end
+    local ped = PlayerPedId()
+    if not ped or ped == 0 or not DoesEntityExist(ped) or IsEntityPositionFrozen(ped) then return end
+    if GFLobbyClient.placer(slot, count) and angle ~= 0 then
+        -- Éditeur de personnage : garder la rotation choisie dans la page.
+        SetEntityHeading(PlayerPedId(), (Config.Stage.heading + angle) % 360)
+    end
+end
+
+-- Masque la NUI du lobby tant que gf_ui signale une page ouverte.
+AddEventHandler('gf_ui:layersChanged', function(count)
+    if not GFLobbyClient.etat() or type(count) ~= 'number' then return end
+    SendNUIMessage({ type = 'menuOverlay', data = { open = count > 0 } })
+    if count > 0 then return end
+    SetNuiFocus(true, true)
+    SetNuiFocusKeepInput(false)
+    -- La page fermée a pu laisser le personnage dégelé, masqué ou ailleurs : la
+    -- scène se vérifie tout de suite, sans attendre le prochain état. Sans
+    -- scène à refaire (éditeur de personnage, interface suspendue), le
+    -- personnage est au moins tenu.
+    GFLobbyClient.reprendre()
+    tenir()
+end)
+
+-- Filet : à chaque frame passée au lobby, un personnage dégelé est replacé
+-- avant d'avoir eu le temps de tomber (0,2 m en 200 ms, mesuré).
+CreateThread(function()
+    while true do
+        if GFLobbyClient.etat() then
+            tenir()
+            Wait(0)
+        else
+            Wait(250)
+        end
+    end
+end)

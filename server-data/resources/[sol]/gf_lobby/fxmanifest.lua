@@ -15,6 +15,7 @@ client_scripts {
   'backdrop.lua',
   'scene.lua',
   'client.lua',
+  'maintien.lua',
   'file_client.lua',
   'touches.lua',
   'hub.lua',
