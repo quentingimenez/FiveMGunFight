@@ -8,7 +8,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local BASE = 'server-data/resources/[gunfight]/'
+local BASE = 'server-data/resources/[sol]/'
 
 -- ------------------------------------------------------------------ module pur
 local sbTouches = F.sandbox({})

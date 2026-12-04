@@ -19,7 +19,7 @@ local function racineDuDepot()
 end
 
 local RACINE = racineDuDepot()
-local MODULES = RACINE .. '/server-data/resources/[gunfight]/gf_db/'
+local MODULES = RACINE .. '/server-data/resources/[sol]/gf_db/'
 
 dofile(MODULES .. 'plan.lua')
 

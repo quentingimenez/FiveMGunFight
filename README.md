@@ -1,4 +1,4 @@
-# Serveur FiveM Gunfight — Attaque de zone & Redzone
+# Serveur FiveM SOL PVP — Attaque de zone & Redzone
 
 Serveur FiveM « standalone » (sans ESX/QBCore), qui tourne dans **Docker**.
 Deux modes de jeu :
@@ -149,7 +149,7 @@ Le chat est retiré : les commandes se tapent dans la console F8, sans barre obl
 | `lobbyui` | tous | réaffiche l'interface du lobby si elle a disparu |
 | touche **TAB** (maintenue) | tous | classement |
 | touches **1** et **2** | tous | sortir l'arme choisie en 1re / 2e position (la roue des armes de GTA est désactivée) |
-| touche **Échap** | tous | ouvre le menu pause GUNFIGHT (profil, règlement, Discord, quitter) à la place du menu natif |
+| touche **Échap** | tous | ouvre le menu pause SOL PVP (profil, règlement, Discord, quitter) à la place du menu natif |
 | touche **F10** | helper et plus | ouvre le panneau d'administration (aussi depuis le menu Échap) ; les actions y sont revérifiées par le serveur |
 | `startround` | admin | force le lancement : fait entrer l'admin et toute la file du lobby (escouades entières, sans seuil, dans la limite des places), puis lance la manche (possible en solo) |
 | `endmatch` | admin | arrête le match, scores à zéro |
@@ -220,7 +220,7 @@ La caméra passe en **vue du ciel** :
 3. *Départ des défenseurs* : un clic, à l'intérieur de la zone.
 4. *Nom* puis **Enregistrer**.
 
-Les maps sont sauvegardées dans `server-data/resources/[gunfight]/gf_maps/data/maps.json`
+Les maps sont sauvegardées dans `server-data/resources/[sol]/gf_maps/data/maps.json`
 (pense à le sauvegarder !). Une nouvelle map est utilisée à la **prochaine partie / prochain match**.
 Tant qu'aucune map n'est cochée pour un mode, les zones de secours des `config.lua` sont utilisées.
 
@@ -234,11 +234,11 @@ Les autres réglages sont dans les fichiers `config.lua` :
 
 | Fichier | Contenu |
 |---|---|
-| `server-data/resources/[gunfight]/gf_core/config.lua` | lobby, catalogue d'armes et armes de départ (choix des 2 armes), gilet, régénération, délai des multi-kills |
-| `server-data/resources/[gunfight]/gf_lobby/config.lua` | scène et caméra du lobby, taille d'escouade, catalogue des modes, apparence |
-| `server-data/resources/[gunfight]/gf_attack/config.lua` | durées (choix, placement, combat), voiture, manches gagnantes, couleurs d'équipes, opacité de la zone sur la carte, zones de secours |
-| `server-data/resources/[gunfight]/gf_redzone/config.lua` | nombre de places (`MaxPlayers`), durée de partie, véhicule, délai de réapparition, zones de secours |
-| `server-data/resources/[gunfight]/gf_vehicles/` | modèles 3D (`stream/`) et réglages (`data/*.meta`) des véhicules ajoutés ; changer de véhicule de base = `Config.Vehicle` dans `gf_attack` et `gf_redzone` (un véhicule ajouté demande un redémarrage complet du serveur) |
+| `server-data/resources/[sol]/gf_core/config.lua` | lobby, catalogue d'armes et armes de départ (choix des 2 armes), gilet, régénération, délai des multi-kills |
+| `server-data/resources/[sol]/gf_lobby/config.lua` | scène et caméra du lobby, taille d'escouade, catalogue des modes, apparence |
+| `server-data/resources/[sol]/gf_attack/config.lua` | durées (choix, placement, combat), voiture, manches gagnantes, couleurs d'équipes, opacité de la zone sur la carte, zones de secours |
+| `server-data/resources/[sol]/gf_redzone/config.lua` | nombre de places (`MaxPlayers`), durée de partie, véhicule, délai de réapparition, zones de secours |
+| `server-data/resources/[sol]/gf_vehicles/` | modèles 3D (`stream/`) et réglages (`data/*.meta`) des véhicules ajoutés ; changer de véhicule de base = `Config.Vehicle` dans `gf_attack` et `gf_redzone` (un véhicule ajouté demande un redémarrage complet du serveur) |
 
 Le volume des sons de touche et de kill se règle en haut de
 `gf_ui/html/app.js` (`const VOLUME = 0.35`).
@@ -253,8 +253,8 @@ le serveur : **Ctrl+P puis Ctrl+Q**.
 Dockerfile              image du serveur (Debian + FXServer + server-data par défaut)
 docker-compose.yml      socle commun : fxserver + MariaDB (ne se lance jamais seul)
 docker-compose.dev.yml  surcouche dev : build local et montage de ./server-data
-docker-compose.prod.yml surcouche prod : image GHCR, volumes gunfight-prod-*
-docker-compose.staging.yml préproduction autonome : projet gunfight-staging, ports 30121/40121
+docker-compose.prod.yml surcouche prod : image GHCR, volumes sol-prod-*
+docker-compose.staging.yml préproduction autonome : projet sol-staging, ports 30121/40121
 docker/entrypoint.sh    démarrage : secrets.cfg, amorçage de maps.json en prod
 docker/mariadb.cnf      réglages MariaDB (cache, connexions, encodage)
 docker/db/init/         encore monté dans MariaDB (scripts exécutés sur volume vide), schéma géré par gf_db
@@ -291,7 +291,7 @@ SECURITY.md             signalement de faille, gestion des secrets
 server-data/
   server.cfg            configuration FiveM
   resources/[cfx-default]/   ressources officielles Cfx.re (spawn, events)
-  resources/[gunfight]/
+  resources/[sol]/
     gf_db       migrations du schéma MariaDB au démarrage (gf_schema_version)
     gf_core     modes, apparition, armes, morts, anti-tir sur coéquipier
     gf_killcam  killcam : la victime revoit la vidéo de l'écran de son tueur ; les admins relisent les clips 10 minutes
@@ -341,7 +341,7 @@ Le serveur démarre sans base, mais les statistiques persistantes (`gf_stats` vi
 `oxmysql`) en dépendent. Le schéma est créé et mis à jour par la ressource
 `gf_db` au démarrage de FXServer, même sur une base existante. Ce qui est déjà en place :
 
-- Base `gunfight`, utilisateur `gunfight` et mot de passe root créés au premier démarrage
+- Base `sol`, utilisateur `sol` et mot de passe root créés au premier démarrage
   à partir des valeurs `MARIADB_*` de `.env`.
 - **Aucun port n'est exposé** : la base n'est joignable que depuis le réseau Docker,
   via le nom d'hôte `mariadb`. Rien à ouvrir sur le pare-feu.
@@ -357,14 +357,14 @@ Le serveur démarre sans base, mais les statistiques persistantes (`gf_stats` vi
 Ouvrir la console SQL :
 
 ```
-docker compose -f docker-compose.yml -f docker-compose.dev.yml exec mariadb mariadb -u gunfight -p gunfight
+docker compose -f docker-compose.yml -f docker-compose.dev.yml exec mariadb mariadb -u sol -p sol
 ```
 
 Sauvegarder la base en développement :
 
 ```
 docker compose -f docker-compose.yml -f docker-compose.dev.yml exec mariadb \
-  mariadb-dump -u root -p gunfight > sauvegarde.sql
+  mariadb-dump -u root -p sol > sauvegarde.sql
 ```
 
 En production, utilise plutôt [`scripts/sauvegarder.sh`](scripts/sauvegarder.sh) :
@@ -397,8 +397,8 @@ Particularités du mode moniteur :
 - les commandes tapées dans `console.bat` vont au **mode moniteur**, pas au serveur de jeu :
   utilise la console de txAdmin pour les commandes de jeu.
 
-Ses comptes administrateurs et sa configuration sont conservés dans le volume `gunfight_txdata`
-en développement (`gunfight-prod-txdata` en production), monté sur `/opt/fivem/txData` :
+Ses comptes administrateurs et sa configuration sont conservés dans le volume `sol_txdata`
+en développement (`sol-prod-txdata` en production), monté sur `/opt/fivem/txData` :
 un `docker compose -f docker-compose.yml -f docker-compose.dev.yml down` ne les efface pas.
 Pour repartir de zéro, ajoute `-v` (**attention : efface aussi la base de données et les maps ;
 ne le fais jamais sur les volumes de production sans sauvegarde**).
@@ -452,7 +452,7 @@ ressources`** :
 - sur une **pull request**, lorsque le secret est disponible, l'image est construite
   localement (sans envoi au registre) puis démarrée avec `TXADMIN=false` ;
 - sur `main` et les tags, l'image est publiée sur GitHub Container Registry
-  (`ghcr.io/<compte>/fivemgunfight`), puis le job télécharge et démarre cette image.
+  (`ghcr.io/<compte>/sol`), puis le job télécharge et démarre cette image.
 
 Le test vérifie que le serveur scanne bien ses ressources et que les six
 ressources de jeu `gf_*` démarrent réellement. Il utilise le secret dédié
@@ -536,7 +536,7 @@ conservé séparément pour que les maps créées en jeu survivent aux mises à 
    **4 vCPU / 8 Go** pour une trentaine de joueurs simultanés, **8 vCPU / 16 Go**
    pour viser plusieurs centaines de places.
 2. Installe Docker : `curl -fsSL https://get.docker.com | sh`
-3. Crée un dossier de déploiement (par exemple `/opt/gunfight`) et copies-y les fichiers
+3. Crée un dossier de déploiement (par exemple `/opt/sol`) et copies-y les fichiers
    listés ci-dessus depuis ton poste (WinSCP, `scp`). Git n'est pas nécessaire sur le VPS.
 4. L'image GHCR est **privée** : connecte-toi avec un token GitHub limité à
    `read:packages` (Settings → Developer settings → Personal access tokens).
@@ -547,9 +547,9 @@ conservé séparément pour que les maps créées en jeu survivent aux mises à 
 5. `cp .env.example .env`, remplis `LICENSE_KEY`, `MAX_PLAYERS` et les mots de passe
    `MARIADB_*`, puis renseigne `IMAGE_REF` avec un **digest** (pas un tag), par exemple :
    ```
-   IMAGE_REF=ghcr.io/compte/fivemgunfight@sha256:0123456789abcdef...
+   IMAGE_REF=ghcr.io/compte/sol@sha256:0123456789abcdef...
    ```
-   Le digest se lit avec `docker buildx imagetools inspect ghcr.io/compte/fivemgunfight:v1.2.3`
+   Le digest se lit avec `docker buildx imagetools inspect ghcr.io/compte/sol:v1.2.3`
    (ligne `Digest`). Un tag peut être réécrit ; le digest non.
 6. Contrôle le plan, puis déploie :
    ```
@@ -570,11 +570,11 @@ conservé séparément pour que les maps créées en jeu survivent aux mises à 
    le tunnel SSH de la section 9.
 8. Les joueurs se connectent avec `connect IP_DU_VPS` (ou via la liste des serveurs FiveM).
 
-Les volumes de production s'appellent **`gunfight-prod-txdata`** (comptes txAdmin),
-**`gunfight-prod-dbdata`** (base MariaDB), **`gunfight-prod-maps`** (`maps.json`),
-**`gunfight-prod-characters`** (ancien fichier des personnages, importé en base), **`gunfight-prod-thumbs`** (photos des menus,
-`/thumbs`) et **`gunfight-prod-vehicles`** (véhicule de base et customs). Ils
-sont distincts de ceux du développement (`gunfight_txdata`, `gunfight_dbdata`) : lancer
+Les volumes de production s'appellent **`sol-prod-txdata`** (comptes txAdmin),
+**`sol-prod-dbdata`** (base MariaDB), **`sol-prod-maps`** (`maps.json`),
+**`sol-prod-characters`** (ancien fichier des personnages, importé en base), **`sol-prod-thumbs`** (photos des menus,
+`/thumbs`) et **`sol-prod-vehicles`** (véhicule de base et customs). Ils
+sont distincts de ceux du développement (`sol_txdata`, `sol_dbdata`) : lancer
 le mauvais fichier Compose ne peut donc pas écrire dans l'autre environnement.
 
 Au premier démarrage, la base est initialisée par MariaDB et Docker recopie le contenu
@@ -593,8 +593,8 @@ digest. Valide-le en préproduction (`docker-compose.staging.yml`), sauvegarde,
 puis déploie :
 
 ```
-IMAGE_REF='ghcr.io/compte/fivemgunfight@sha256:...' bash scripts/deployer.sh --dry-run
-IMAGE_REF='ghcr.io/compte/fivemgunfight@sha256:...' bash scripts/deployer.sh --force
+IMAGE_REF='ghcr.io/compte/sol@sha256:...' bash scripts/deployer.sh --dry-run
+IMAGE_REF='ghcr.io/compte/sol@sha256:...' bash scripts/deployer.sh --force
 ```
 
 Le script mémorise le digest précédent dans `backups/.image-precedente` et
@@ -611,11 +611,15 @@ ressources de l'image et figerait le badge du lobby. Seuls `gf_maps/data`,
 `gf_lobby/data` et `txData` doivent persister. Migration et gabarit de conteneur neuf :
 [docs/runbooks/deploiement-unraid.md](docs/runbooks/deploiement-unraid.md).
 
+Une installation créée avant le renommage du projet en SOL (volumes
+`gunfight-prod-*`, base `gunfight`) se migre une fois, avant de recevoir une
+image récente : [docs/runbooks/renommage-sol.md](docs/runbooks/renommage-sol.md).
+
 La préproduction se lance avec une image désignée par digest et n'expose pas
 les ports de production :
 
 ```
-export STAGING_IMAGE_REF='ghcr.io/compte/fivemgunfight@sha256:...'
+export STAGING_IMAGE_REF='ghcr.io/compte/sol@sha256:...'
 docker compose -f docker-compose.staging.yml up -d --wait
 docker compose -f docker-compose.staging.yml down   # sans -v : volumes conservés
 ```
@@ -639,7 +643,7 @@ plus `jeu.tar.gz` (ancien fichier des personnages, photos des menus, véhicules)
 Options facultatives :
 
 - `AGE_RECIPIENT=age1…` : chiffre chaque archive en `.age` et supprime le clair ;
-- `RCLONE_REMOTE=s3:bucket/gunfight` : copie le dossier horodaté hors site ;
+- `RCLONE_REMOTE=s3:bucket/sol` : copie le dossier horodaté hors site ;
 - verrou `backups/.sauvegarde.lock` : refuse deux sauvegardes simultanées.
 
 La rétention conserve les **14 sauvegardes quotidiennes** les plus récentes
@@ -654,7 +658,7 @@ bash scripts/restaurer.sh --verifier backups/<horodatage>
 ```
 
 Pour l'extraire hors production et l'importer dans une pile jetable
-(`gunfight-restore`, volumes séparés, aucun port publié) :
+(`sol-restore`, volumes séparés, aucun port publié) :
 
 ```
 bash scripts/restaurer.sh --oui --destination restauration/<horodatage> backups/<horodatage>
@@ -662,7 +666,7 @@ bash scripts/restaurer.sh --oui --destination restauration/<horodatage> backups/
 
 La procédure complète, y compris la bascule réelle en production, est dans
 [docs/runbooks/restauration.md](docs/runbooks/restauration.md). Le script
-`restaurer.sh` ne touche **jamais** aux volumes `gunfight-prod-*`.
+`restaurer.sh` ne touche **jamais** aux volumes `sol-prod-*`.
 
 ## 13. Problèmes fréquents
 
@@ -683,7 +687,7 @@ La procédure complète, y compris la bascule réelle en production, est dans
 | Le personnage n'apparaît pas / est invisible | attends la fin du fondu de connexion ; vérifie que `gf_core` et `gf_lobby` sont démarrées dans cet ordre |
 | Je veux recommencer la création de personnage | un admin lance `/resetchar [id]` ; le joueur retourne à l'écran de création |
 | `fxserver` reste `unhealthy` | normal en mode moniteur tant que txAdmin n'est pas configuré : termine l'assistant du panneau, le healthcheck passe ensuite au vert |
-| Comptes txAdmin, base ou maps vides en production | vérifie `docker volume ls` : la prod utilise `gunfight-prod-*`, pas `gunfight_txdata`/`gunfight_dbdata` ; un `up` avec la surcouche dev ne voit pas les données de prod |
+| Comptes txAdmin, base ou maps vides en production | vérifie `docker volume ls` : la prod utilise `sol-prod-*`, pas `sol_txdata`/`sol_dbdata` ; un `up` avec la surcouche dev ne voit pas les données de prod |
 | `denied` ou `manifest unknown` au `pull` | l'image GHCR est privée : reconnecte-toi avec un token `read:packages` (`docker login ghcr.io`) |
 | Le smoke est « sauté » sur une PR | normal sans secret `CFX_LICENSE_KEY` (PR de fork ou Dependabot) : la CI le signale sans échouer |
 
@@ -699,15 +703,15 @@ runbooks courts, à suivre le jour de l'incident plutôt qu'à réinventer :
 | sauvegarder | `scripts/sauvegarder.sh` | [restauration](docs/runbooks/restauration.md) |
 | vérifier/extraire une sauvegarde | `scripts/restaurer.sh` | [restauration](docs/runbooks/restauration.md) |
 | remplacer un secret | procédures manuelles | [rotation](docs/runbooks/rotation-secrets.md) |
-| vérifier la protection de `main` | `gh api repos/quentingimenez/FiveMGunFight/rulesets` | [protection](docs/protection-branche.md) |
+| vérifier la protection de `main` | `gh api repos/quentingimenez/SOL/rulesets` | [protection](docs/protection-branche.md) |
 
 Structure cible :
 
 ```
 production   docker-compose.yml + docker-compose.prod.yml, digest GHCR
-préprod      docker-compose.staging.yml, projet gunfight-staging, ports 30121/40121
+préprod      docker-compose.staging.yml, projet sol-staging, ports 30121/40121
 sauvegardes  backups/ (14 quotidiennes + 4 hebdomadaires, chiffrement age optionnel)
-restauration restauration/ (extraction locale, pile jetable gunfight-restore)
+restauration restauration/ (extraction locale, pile jetable sol-restore)
 décisions    docs/adr/ (protection de branche, FXServer épinglé, méthode, architecture cible, charte NUI)
 ```
 
@@ -721,8 +725,9 @@ puis [ADR 0013 — classement sur TAB](docs/adr/0013-classement-touche-tab.md)
 et [ADR 0014 — pass de combat v1](docs/adr/0014-pass-de-combat-v1.md),
 puis [ADR 0015 — boutique v1 sans paiement réel](docs/adr/0015-boutique-v1-sans-paiement-reel.md)
 et [ADR 0016 — redzone à 100 places](docs/adr/0016-redzone-100-places.md),
-puis [ADR 0017 — personnages en base](docs/adr/0017-personnages-en-base.md)
-et [ADR 0020 — préférences d'affichage sur le poste](docs/adr/0020-preferences-affichage-sur-le-poste.md).
+puis [ADR 0017 — personnages en base](docs/adr/0017-personnages-en-base.md),
+[ADR 0020 — préférences d'affichage sur le poste](docs/adr/0020-preferences-affichage-sur-le-poste.md)
+et [ADR 0021 — le projet s'appelle SOL](docs/adr/0021-renommage-sol.md).
 
 État réel à ne pas surinterpréter :
 
@@ -739,7 +744,7 @@ et [ADR 0020 — préférences d'affichage sur le poste](docs/adr/0020-preferenc
   mots de passe base, clé Steam), mais dans des volumes et des noms distincts.
   Ne la lance pas en parallèle sans accepter le partage de la licence et des
   identifiants de base ;
-- les volumes `gunfight-prod-*` créés avant le passage non-root appartiennent à
+- les volumes `sol-prod-*` créés avant le passage non-root appartiennent à
   `root` : avant le premier démarrage durci, applique la procédure de migration
   décrite dans [docs/runbooks/mise-a-jour.md](docs/runbooks/mise-a-jour.md).
 

@@ -13,7 +13,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 local EPOCH = 1700000000000
 -- Écran d'attente : fermé au plus tard WaitMs + 3 s après l'annonce.
 local ATTENTE_MS = 12000

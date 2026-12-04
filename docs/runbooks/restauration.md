@@ -33,7 +33,7 @@ bash scripts/restaurer.sh --oui --destination restauration/20260101-030000 \
 ```
 
 Le script extrait `base.sql`, `txdata/` et `maps/` dans `restauration/` et
-**ne touche pas** aux volumes `gunfight-prod-*`. Sans `--oui`, il demande une
+**ne touche pas** aux volumes `sol-prod-*`. Sans `--oui`, il demande une
 confirmation ; sans terminal interactif, il refuse.
 
 ## 3. Importer dans une pile jetable
@@ -41,14 +41,14 @@ confirmation ; sans terminal interactif, il refuse.
 Crée `restauration/20260101-030000/restore-compose.yml` :
 
 ```yaml
-name: gunfight-restore
+name: sol-restore
 services:
   mariadb:
     image: mariadb:11.4@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b
     environment:
       MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gunfight}
-      MARIADB_USER: ${MARIADB_USER:-gunfight}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-sol}
+      MARIADB_USER: ${MARIADB_USER:-sol}
       MARIADB_PASSWORD_FILE: /run/secrets/db_password
     secrets:
       - db_root_password
@@ -80,7 +80,7 @@ services:
       - db_password
     volumes:
       - restore-txdata:/opt/fivem/txData
-      - restore-maps:/opt/fivem/server-data/resources/[gunfight]/gf_maps/data
+      - restore-maps:/opt/fivem/server-data/resources/[sol]/gf_maps/data
     depends_on:
       mariadb:
         condition: service_healthy
@@ -94,11 +94,11 @@ services:
       - restore-maps:/data-maps
 volumes:
   restore-db:
-    name: gunfight-restore-db
+    name: sol-restore-db
   restore-txdata:
-    name: gunfight-restore-txdata
+    name: sol-restore-txdata
   restore-maps:
-    name: gunfight-restore-maps
+    name: sol-restore-maps
 secrets:
   license_key:
     file: ../../secrets/license_key
@@ -112,28 +112,28 @@ Puis, depuis `restauration/20260101-030000` :
 
 ```bash
 export RESTORE_IMAGE_REF='ghcr.io/...@sha256:...'   # digest de production
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   up -d --wait mariadb
 
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   exec -T mariadb sh -c \
   'MYSQL_PWD="$(cat /run/secrets/db_root_password)" mariadb -uroot "$MARIADB_DATABASE" \
      -e "SHOW TABLES; SELECT COUNT(*) AS tables FROM information_schema.tables WHERE table_schema=DATABASE();"'
 ```
 
 Le dump est importé automatiquement au premier démarrage du volume
-`gunfight-restore-db` (fichier monté dans `/docker-entrypoint-initdb.d`). Si la
+`sol-restore-db` (fichier monté dans `/docker-entrypoint-initdb.d`). Si la
 requête renvoie 0 table, attends la fin de l'import et relance le contrôle ; ne
 supprime pas le volume avant d'avoir lu les logs.
 
 Copie ensuite txdata et maps dans les volumes jetables :
 
 ```bash
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   --profile outils run --rm --no-deps --entrypoint sh \
   -v "$PWD/txdata:/src:ro" outils -c 'cp -a /src/. /data-txdata/ && ls /data-txdata | head'
 
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   --profile outils run --rm --no-deps --entrypoint sh \
   -v "$PWD/maps:/src:ro" outils -c 'cp -a /src/. /data-maps/ && ls /data-maps | head'
 ```
@@ -141,9 +141,9 @@ docker compose -p gunfight-restore -f restore-compose.yml \
 Démarre le serveur jetable (aucun port publié, aucun contact avec la prod) :
 
 ```bash
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   up -d --wait fxserver
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   logs --tail=100 fxserver
 ```
 
@@ -161,15 +161,15 @@ txAdmin, passe `TXADMIN: "true"` et ajoute temporairement
 - `txData/` contient la configuration et les comptes txAdmin ;
 - le serveur jetable démarre ses ressources sans erreur ;
 - le conteneur `fxserver` jetable reste en marche
-  (`docker compose -p gunfight-restore -f restore-compose.yml ps`) et ses
+  (`docker compose -p sol-restore -f restore-compose.yml ps`) et ses
   journaux montrent `[gf_db] schéma à jour (version N)` sans ligne
   `migration … appliquée` : la base restaurée est déjà au schéma de l'image ;
-- aucun volume `gunfight-prod-*` n'a été modifié (`docker volume ls`).
+- aucun volume `sol-prod-*` n'a été modifié (`docker volume ls`).
 
 Détruis ensuite la pile jetable **et ses volumes uniquement** :
 
 ```bash
-docker compose -p gunfight-restore -f restore-compose.yml \
+docker compose -p sol-restore -f restore-compose.yml \
   down -v
 ```
 
@@ -191,17 +191,17 @@ un essai réussi ci-dessus.
      sh -c 'MYSQL_PWD="$(cat /run/secrets/db_root_password)" exec mariadb -uroot "$MARIADB_DATABASE"'
    ```
 4. Remplace txdata et maps dans leurs volumes, **conteneur fxserver arrêté**,
-   avec un conteneur jetable monté sur `gunfight-prod-txdata` et
-   `gunfight-prod-maps`. Vérifie deux fois les noms de volumes avant la copie :
+   avec un conteneur jetable monté sur `sol-prod-txdata` et
+   `sol-prod-maps`. Vérifie deux fois les noms de volumes avant la copie :
    ```bash
    HORODATAGE='20260101-030000'
    docker run --rm \
-     -v gunfight-prod-txdata:/dest \
+     -v sol-prod-txdata:/dest \
      -v "$PWD/restauration/$HORODATAGE/txdata:/src:ro" \
      --entrypoint sh mariadb:11.4@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b \
      -c 'find /dest -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; cp -a /src/. /dest/'
    docker run --rm \
-     -v gunfight-prod-maps:/dest \
+     -v sol-prod-maps:/dest \
      -v "$PWD/restauration/$HORODATAGE/maps:/src:ro" \
      --entrypoint sh mariadb:11.4@sha256:a8992b5e5404d11e03c54a31d0c1bdea3fd116d283aa6d1a627551f29045309b \
      -c 'find /dest -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; cp -a /src/. /dest/'

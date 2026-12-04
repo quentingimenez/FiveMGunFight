@@ -1,5 +1,5 @@
 # =============================================================================
-#  Réglages MariaDB du serveur Gunfight
+#  Réglages MariaDB du serveur SOL PVP
 #  Monté en lecture seule dans /etc/mysql/conf.d/ par docker-compose.yml.
 #  Après une modification : docker compose restart mariadb
 # =============================================================================

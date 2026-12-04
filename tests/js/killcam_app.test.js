@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_killcam', 'html');
 const SOURCE_LISTE = fs.readFileSync(path.join(HTML, 'liste_admin.js'), 'utf8');
 const SOURCE_APP = fs.readFileSync(path.join(HTML, 'app.js'), 'utf8');

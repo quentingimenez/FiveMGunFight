@@ -21,7 +21,7 @@ local function racineDuDepot()
 end
 
 local RACINE = racineDuDepot()
-dofile(RACINE .. '/server-data/resources/[gunfight]/gf_core/droits.lua')
+dofile(RACINE .. '/server-data/resources/[sol]/gf_core/droits.lua')
 
 local reussis, echecs = 0, 0
 

@@ -1,6 +1,6 @@
 -- Vérifie qu'un départ rapide du lobby ne désactive pas les prochaines photos.
 local root = os.getenv('GF_ROOT') or '.'
-local resource = root .. '/server-data/resources/[gunfight]/gf_thumbs/'
+local resource = root .. '/server-data/resources/[sol]/gf_thumbs/'
 local events, threads, sent, timers = {}, {}, {}, {}
 local mode = { gf_mode = 'lobby' }
 local stub = function() end
@@ -21,7 +21,7 @@ local env = setmetatable({
     TriggerServerEvent = function(name) sent[#sent + 1] = name end,
     Wait = stub,
 }, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/crash_marker.lua', 't', env))()
 assert(loadfile(resource .. 'client.lua', 't', env))()
 local changed = assert(events['gf_core:modeChanged'])
 

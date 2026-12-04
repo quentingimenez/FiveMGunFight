@@ -10,7 +10,7 @@ local T = require('assert')
 local F = require('fivem')
 
 local sb = F.sandbox({ resource = 'gf_core' })
-sb:load('server-data/resources/[gunfight]/gf_core/crash_marker.lua')
+sb:load('server-data/resources/[sol]/gf_core/crash_marker.lua')
 local CrashMarker = assert(sb.env.CrashMarker, 'global CrashMarker')
 
 -- État neuf pour chaque scénario : `store` simule les KVP, `trace` compte les

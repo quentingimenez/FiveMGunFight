@@ -19,7 +19,7 @@ local function racineDuDepot()
     return '.'
 end
 
-local GF = racineDuDepot() .. '/server-data/resources/[gunfight]/gf_core/'
+local GF = racineDuDepot() .. '/server-data/resources/[sol]/gf_core/'
 
 local monde   -- monde simulé : déclaré avant verifier, réinitialisé plus bas
 local reussis, echecs = 0, 0

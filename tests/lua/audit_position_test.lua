@@ -9,7 +9,7 @@ local racine = os.getenv('GF_ROOT') or '.'
 package.path = racine .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 
-local base = racine .. '/server-data/resources/[gunfight]/gf_audit/'
+local base = racine .. '/server-data/resources/[sol]/gf_audit/'
 local env = setmetatable({}, { __index = _G })
 assert(loadfile(base .. 'config.lua', 't', env))()
 assert(loadfile(base .. 'position.lua', 't', env))()

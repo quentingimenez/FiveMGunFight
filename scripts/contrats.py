@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extrait et vérifie le registre des contrats entre ressources FiveMGunFight.
+"""Extrait et vérifie le registre des contrats entre ressources SOL.
 
 Le registre est décrit par un `contrat.json` par ressource démarrée dans
 `server-data/server.cfg`. Chaque contrat est extrait du code Lua de la
@@ -274,13 +274,13 @@ def _fichiers_lua(dossier: Path) -> list[Path]:
 def extraire_contrat(racine: Path, ressource: str) -> dict:
     """Construit le contrat extrait du code d'une ressource démarrée.
 
-    Lit récursivement tous les `.lua` du dossier `ressources/[gunfight]/<nom>/`
+    Lit récursivement tous les `.lua` du dossier `ressources/[sol]/<nom>/`
     et le `fxmanifest.lua`, puis renvoie les huit clés extraites. La clé
     `dette` est présente mais vide : la dette se calcule sur l'ensemble des
     contrats avec `dette_attendue`. Lève OSError si le dossier, un fichier Lua
     ou le manifeste est illisible.
     """
-    dossier = racine / "server-data" / "resources" / "[gunfight]" / ressource
+    dossier = racine / "server-data" / "resources" / "[sol]" / ressource
     manifeste = dossier / "fxmanifest.lua"
     if not dossier.is_dir():
         raise OSError(f"Dossier de ressource introuvable : {dossier}")
@@ -456,7 +456,7 @@ def _lire_contrats(
             racine
             / "server-data"
             / "resources"
-            / "[gunfight]"
+            / "[sol]"
             / ressource
             / "contrat.json"
         )
@@ -536,7 +536,7 @@ def _handlers_locaux(racine: Path, ressource: str) -> set[str]:
     émissions entrantes on scanne donc directement ses fichiers Lua (sans
     commentaires) à la recherche de `AddEventHandler` / `RegisterNetEvent`.
     """
-    dossier = racine / "server-data" / "resources" / "[gunfight]" / ressource
+    dossier = racine / "server-data" / "resources" / "[sol]" / ressource
     if not dossier.is_dir():
         return set()
     code = "\n".join(
@@ -760,7 +760,7 @@ def _initialiser(racine: Path) -> int:
     ressources = lire_ressources(racine)
     contrats: dict[str, dict] = {}
     for ressource in ressources:
-        dossier = racine / "server-data" / "resources" / "[gunfight]" / ressource
+        dossier = racine / "server-data" / "resources" / "[sol]" / ressource
         manifeste = dossier / "fxmanifest.lua"
         if not dossier.is_dir():
             print(f"ERREUR : dossier de ressource introuvable : {dossier}", file=sys.stderr)
@@ -783,7 +783,7 @@ def _initialiser(racine: Path) -> int:
             racine
             / "server-data"
             / "resources"
-            / "[gunfight]"
+            / "[sol]"
             / ressource
             / "contrat.json"
         )

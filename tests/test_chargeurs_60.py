@@ -7,8 +7,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[1] / 'server-data/resources/[gunfight]/gf_weapons/data'
-CONFIG = Path(__file__).resolve().parents[1] / 'server-data/resources/[gunfight]/gf_core/config.lua'
+DATA = Path(__file__).resolve().parents[1] / 'server-data/resources/[sol]/gf_weapons/data'
+CONFIG = Path(__file__).resolve().parents[1] / 'server-data/resources/[sol]/gf_core/config.lua'
 
 
 def read_meta(path: Path) -> ET.Element:

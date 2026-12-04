@@ -41,14 +41,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import poids_modeles  # noqa: E402
 
 RACINE = Path(__file__).resolve().parent.parent
-RESSOURCE = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_vehicles"
+RESSOURCE = RACINE / "server-data" / "resources" / "[sol]" / "gf_vehicles"
 MANIFESTE = RESSOURCE / "fxmanifest.lua"
 CONFIG = RESSOURCE / "config.lua"
 
 MODELES = {".yft", ".ytd", ".ydr", ".ydd", ".ybn"}
 METAS = {"vehicles.meta", "handling.meta", "carcols.meta", "carvariations.meta", "vehiclelayouts.meta"}
 NL = "\n"
-DOSSIER_STREAM = "[gunfight]/gf_vehicles/stream"
+DOSSIER_STREAM = "[sol]/gf_vehicles/stream"
 
 
 # ---------------------------------------------------------------- Archive RPF7

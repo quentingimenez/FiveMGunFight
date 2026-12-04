@@ -24,7 +24,7 @@ local function racine()
     return '.'
 end
 
-local RESSOURCES = racine() .. '/server-data/resources/[gunfight]/'
+local RESSOURCES = racine() .. '/server-data/resources/[sol]/'
 
 local function vecteur(x, y, z)
     return setmetatable({ x = x, y = y, z = z or 0.0 }, {

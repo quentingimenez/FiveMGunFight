@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const NAV_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const NAV_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_menu', 'html', 'js', 'nav.js');
 const nav = require(NAV_JS);
 

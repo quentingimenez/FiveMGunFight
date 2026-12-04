@@ -4,7 +4,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/gf_pass/'
+local base = root .. '/server-data/resources/[sol]/gf_pass/'
 dofile(base .. 'config.lua')
 dofile(base .. 'regles.lua')
 local P = GFPass
@@ -121,8 +121,8 @@ verifier('photos : chaque arme porte son nom GTA du catalogue gf_core, chaque v√
         return false
     end
     local catalogue = { Config = {} }
-    assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/config.lua', 't', catalogue))()
-    local vignettes = root .. '/server-data/resources/[gunfight]/gf_thumbs/thumbs/'
+    assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/config.lua', 't', catalogue))()
+    local vignettes = root .. '/server-data/resources/[sol]/gf_thumbs/thumbs/'
     local armes, vehicules = 0, 0
     for _, r in ipairs(Config.Pass.Rewards) do
         if r.kind == 'arme' then

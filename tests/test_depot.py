@@ -1,4 +1,4 @@
-"""Tests de cohérence du dépôt FiveMGunFight.
+"""Tests de cohérence du dépôt SOL.
 
 Ces tests ne démarrent pas le serveur : le job « Docker » de la CI s'en charge
 (construction de l'image puis démarrage réel des ressources). Ils vérifient que
@@ -24,13 +24,13 @@ from typing import ClassVar
 
 RACINE = Path(__file__).resolve().parents[1]
 RESSOURCES = RACINE / "server-data" / "resources"
-BASE_GUNFIGHT = RESSOURCES / "[gunfight]"
+BASE_SOL = RESSOURCES / "[sol]"
 # Cette liste est calculée au chargement du module à partir des ressources
 # effectivement présentes dans le dépôt : elle n'est pas recopiée à la main.
-RESSOURCES_GUNFIGHT = tuple(
+RESSOURCES_SOL = tuple(
     sorted(
         dossier.name
-        for dossier in BASE_GUNFIGHT.iterdir()
+        for dossier in BASE_SOL.iterdir()
         if dossier.is_dir()
         and dossier.name.startswith("gf_")
         and (dossier / "fxmanifest.lua").is_file()
@@ -39,22 +39,22 @@ RESSOURCES_GUNFIGHT = tuple(
 # Ressources de développement, ensure par le pilote de test et jamais par
 # server.cfg : gf_testbridge ne doit pas démarrer sur une installation réelle.
 RESSOURCES_DEV = frozenset({"gf_testbridge"})
-RESSOURCES_SERVEUR = tuple(r for r in RESSOURCES_GUNFIGHT if r not in RESSOURCES_DEV)
-MAPS_JSON = RESSOURCES / "[gunfight]" / "gf_maps" / "data" / "maps.json"
+RESSOURCES_SERVEUR = tuple(r for r in RESSOURCES_SOL if r not in RESSOURCES_DEV)
+MAPS_JSON = RESSOURCES / "[sol]" / "gf_maps" / "data" / "maps.json"
 
 # Taille maximale tolérée (nombre de lignes) des fichiers déjà au-dessus de 600
 # lignes (règle A6). Cliquet : chaque valeur ne peut que baisser, et une entrée
 # devient caduque dès que le fichier repasse sous la limite ou disparaît.
 TAILLES_TOLEREES = {
-    "server-data/resources/[gunfight]/gf_admin/html/app.js": 830,
-    "server-data/resources/[gunfight]/gf_attack/rules.lua": 693,
-    "server-data/resources/[gunfight]/gf_attack/server.lua": 775,
-    "server-data/resources/[gunfight]/gf_core/server.lua": 913,
-    "server-data/resources/[gunfight]/gf_lobby/client.lua": 1171,
-    "server-data/resources/[gunfight]/gf_lobby/html/js/creator.js": 1804,
-    "server-data/resources/[gunfight]/gf_lobby/html/js/modes.js": 790,
-    "server-data/resources/[gunfight]/gf_lobby/html/js/squad.js": 681,
-    "server-data/resources/[gunfight]/gf_menu/html/js/app.js": 620,
+    "server-data/resources/[sol]/gf_admin/html/app.js": 830,
+    "server-data/resources/[sol]/gf_attack/rules.lua": 693,
+    "server-data/resources/[sol]/gf_attack/server.lua": 775,
+    "server-data/resources/[sol]/gf_core/server.lua": 913,
+    "server-data/resources/[sol]/gf_lobby/client.lua": 1171,
+    "server-data/resources/[sol]/gf_lobby/html/js/creator.js": 1804,
+    "server-data/resources/[sol]/gf_lobby/html/js/modes.js": 790,
+    "server-data/resources/[sol]/gf_lobby/html/js/squad.js": 681,
+    "server-data/resources/[sol]/gf_menu/html/js/app.js": 620,
 }
 
 MOTS_SCRIPTS = (
@@ -88,16 +88,16 @@ def manifestes() -> list[Path]:
     return sorted(RESSOURCES.glob("*/*/fxmanifest.lua"))
 
 
-def scripts_gunfight() -> list[Path]:
-    """Fichiers .lua/.js des ressources gunfight, hors dossiers vendor."""
+def scripts_sol() -> list[Path]:
+    """Fichiers .lua/.js des ressources SOL, hors dossiers vendor."""
     return sorted(
         chemin
-        for chemin in BASE_GUNFIGHT.rglob("*")
+        for chemin in BASE_SOL.rglob("*")
         if chemin.is_file()
         and chemin.suffix in {".lua", ".js"}
         and not any(
             dossier.lower() == "vendor"
-            for dossier in chemin.relative_to(BASE_GUNFIGHT).parent.parts
+            for dossier in chemin.relative_to(BASE_SOL).parent.parts
         )
     )
 
@@ -323,9 +323,9 @@ class ManifestesFiveM(unittest.TestCase):
                         f"txd passé par son nom au lieu du handle de CreateRuntimeTxd : {ligne.strip()}",
                     )
 
-    def test_ressources_gunfight_listees_dans_les_manifestes(self) -> None:
+    def test_ressources_sol_listees_dans_les_manifestes(self) -> None:
         noms = {m.parent.name for m in manifestes()}
-        for ressource in RESSOURCES_GUNFIGHT:
+        for ressource in RESSOURCES_SOL:
             with self.subTest(ressource=ressource):
                 self.assertIn(ressource, noms)
 
@@ -367,14 +367,14 @@ class ManifestesFiveM(unittest.TestCase):
 class ConfigurationServeur(unittest.TestCase):
     """server.cfg, .env.example et fichiers ignorés restent cohérents."""
 
-    def test_server_cfg_demarre_les_ressources_gunfight(self) -> None:
+    def test_server_cfg_demarre_les_ressources_sol(self) -> None:
         texte = lire(RACINE / "server-data" / "server.cfg")
         assurees = re.findall(r"^\s*ensure\s+(\S+)", texte, re.MULTILINE)
         for ressource in RESSOURCES_SERVEUR:
             with self.subTest(ressource=ressource):
                 self.assertIn(ressource, assurees, "ressource absente de server.cfg")
                 self.assertTrue(
-                    (RESSOURCES / "[gunfight]" / ressource).is_dir(),
+                    (RESSOURCES / "[sol]" / ressource).is_dir(),
                     "ressource assurée mais absente du dépôt",
                 )
 
@@ -386,7 +386,7 @@ class ConfigurationServeur(unittest.TestCase):
             "gf_testbridge est une ressource de dev : seul le pilote l'ensure par rcon",
         )
         self.assertTrue(
-            (RESSOURCES / "[gunfight]" / "gf_testbridge").is_dir(),
+            (RESSOURCES / "[sol]" / "gf_testbridge").is_dir(),
             "dossier de la passerelle de test absent du dépôt",
         )
 
@@ -490,7 +490,7 @@ class ConfigurationServeur(unittest.TestCase):
 class GardeReseau(unittest.TestCase):
     """Le garde réseau (SEC-06) reste en place et ne bloque pas le jeu normal."""
 
-    CORE = BASE_GUNFIGHT / "gf_core"
+    CORE = BASE_SOL / "gf_core"
 
     EVENEMENTS = (
         "giveWeaponEvent",
@@ -522,11 +522,11 @@ class GardeReseau(unittest.TestCase):
         ("gf_vehicles/client.lua", "CreateVehicle"): "locale",
     }
 
-    def scripts_client_gunfight(self) -> list[Path]:
+    def scripts_client_sol(self) -> list[Path]:
         return sorted(
             manifeste.parent / chemin
             for manifeste in manifestes()
-            if manifeste.parent.name in RESSOURCES_GUNFIGHT
+            if manifeste.parent.name in RESSOURCES_SOL
             for chemin in scripts_client(manifeste)
             if chemin.endswith(".lua") and not chemin.startswith("@")
         )
@@ -577,19 +577,19 @@ class GardeReseau(unittest.TestCase):
                     self.assertIn(f"AddEventHandler('{nom}', surPersonnage('{nom}'))", texte)
 
     def test_vehicules_des_modes_au_catalogue(self) -> None:
-        vehicules = lire(BASE_GUNFIGHT / "gf_vehicles" / "config.lua")
+        vehicules = lire(BASE_SOL / "gf_vehicles" / "config.lua")
         catalogue = set(re.findall(r"^\s*\{ model = '(\w+)'", vehicules, re.MULTILINE))
         self.assertTrue(catalogue, "catalogue de véhicules illisible")
         autorises = catalogue | set(self.liste_autorisee("vehicles"))
         for ressource in ("gf_attack", "gf_redzone"):
             with self.subTest(ressource=ressource):
-                config = lire(BASE_GUNFIGHT / ressource / "config.lua")
+                config = lire(BASE_SOL / ressource / "config.lua")
                 modele = re.search(r"^Config\.Vehicle = '(\w+)'", config, re.MULTILINE)
                 self.assertIsNotNone(modele, "véhicule du mode introuvable")
                 self.assertIn(modele.group(1), autorises, "véhicule du mode refusé par entityCreating")
 
     def test_aucun_script_client_n_utilise_ce_qui_est_coupe(self) -> None:
-        scripts = self.scripts_client_gunfight()
+        scripts = self.scripts_client_sol()
         self.assertGreater(len(scripts), 20, "scripts client introuvables")
         for script in scripts:
             texte = self.sans_commentaires(script)
@@ -603,7 +603,7 @@ class GardeReseau(unittest.TestCase):
         )
         trouvees = {
             (f"{script.parent.name}/{script.name}", natif)
-            for script in self.scripts_client_gunfight()
+            for script in self.scripts_client_sol()
             for natif in motif.findall(self.sans_commentaires(script))
         }
         self.assertEqual(
@@ -646,7 +646,7 @@ class InfraDocker(unittest.TestCase):
         self.assertIn("mem_limit: ${MARIADB_MEMORY_LIMIT:-2g}", self.service("mariadb"))
 
     def test_nom_de_projet_compose_fixe(self) -> None:
-        self.assertRegex(lire(self.COMPOSE), r"(?m)^name:\s+gunfight\s*$")
+        self.assertRegex(lire(self.COMPOSE), r"(?m)^name:\s+sol\s*$")
 
     def test_secrets_cfg_est_protege(self) -> None:
         texte = lire(self.ENTRYPOINT)
@@ -743,7 +743,7 @@ class EnvironnementsCompose(unittest.TestCase):
         bloc = self.bloc(self.PROD, "fxserver")
         self.assertIn("image: ${IMAGE_REF", bloc, "IMAGE_REF absente de la surcouche prod")
         self.assertIn(
-            "/opt/fivem/server-data/resources/[gunfight]/gf_maps/data",
+            "/opt/fivem/server-data/resources/[sol]/gf_maps/data",
             bloc,
             "le volume maps n'est pas monté au bon endroit",
         )
@@ -762,12 +762,12 @@ class EnvironnementsCompose(unittest.TestCase):
         dev = lire(self.DEV)
         socle = lire(self.SOCLE)
         for volume, nom in (
-            ("txdata", "gunfight-prod-txdata"),
-            ("dbdata", "gunfight-prod-dbdata"),
-            ("maps", "gunfight-prod-maps"),
-            ("characters", "gunfight-prod-characters"),
-            ("thumbs", "gunfight-prod-thumbs"),
-            ("vehicles", "gunfight-prod-vehicles"),
+            ("txdata", "sol-prod-txdata"),
+            ("dbdata", "sol-prod-dbdata"),
+            ("maps", "sol-prod-maps"),
+            ("characters", "sol-prod-characters"),
+            ("thumbs", "sol-prod-thumbs"),
+            ("vehicles", "sol-prod-vehicles"),
         ):
             with self.subTest(volume=volume):
                 self.assertEqual(prod.get(volume), nom, "volume de production mal nommé")
@@ -779,8 +779,8 @@ class EnvironnementsCompose(unittest.TestCase):
         # sans volume, une mise à jour de l'image les effacerait.
         bloc = self.bloc(self.PROD, "fxserver")
         for montage in (
-            "thumbs:/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs",
-            "vehicles:/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom",
+            "thumbs:/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs",
+            "vehicles:/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom",
         ):
             with self.subTest(montage=montage):
                 self.assertIn(montage, bloc, "donnée de jeu non persistée en production")
@@ -804,7 +804,7 @@ class StatistiquesPersistantes(unittest.TestCase):
 
     def test_schema_cree_la_table_gf_stats_players(self) -> None:
         texte = lire(
-            RESSOURCES / "[gunfight]" / "gf_db" / "migrations" / "0001_gf_stats_players.sql"
+            RESSOURCES / "[sol]" / "gf_db" / "migrations" / "0001_gf_stats_players.sql"
         )
         self.assertIn("CREATE TABLE IF NOT EXISTS gf_stats_players", texte)
 
@@ -815,12 +815,12 @@ class StatistiquesPersistantes(unittest.TestCase):
                 self.assertTrue((base / nom).is_file(), "fichier oxmysql manquant")
 
     def test_gf_stats_depend_de_oxmysql(self) -> None:
-        texte = lire(RESSOURCES / "[gunfight]" / "gf_stats" / "fxmanifest.lua")
+        texte = lire(RESSOURCES / "[sol]" / "gf_stats" / "fxmanifest.lua")
         self.assertRegex(texte, r"dependency\s+'oxmysql'")
 
     def test_les_modes_emettent_les_evenements_de_stats(self) -> None:
         for mode in ("gf_attack", "gf_redzone"):
-            texte = lire(RESSOURCES / "[gunfight]" / mode / "server.lua")
+            texte = lire(RESSOURCES / "[sol]" / mode / "server.lua")
             with self.subTest(mode=mode):
                 self.assertIn("gf:modeKill", texte)
                 self.assertIn("gf:matchEnded", texte)
@@ -828,7 +828,7 @@ class StatistiquesPersistantes(unittest.TestCase):
     def test_prod_monte_le_volume_characters(self) -> None:
         texte = lire(RACINE / "docker-compose.prod.yml")
         self.assertIn(
-            "characters:/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data",
+            "characters:/opt/fivem/server-data/resources/[sol]/gf_lobby/data",
             texte,
             "volume characters absent de la production",
         )
@@ -843,7 +843,7 @@ class Migrations(unittest.TestCase):
     gf_stats.
     """
 
-    BASE = RESSOURCES / "[gunfight]" / "gf_db"
+    BASE = RESSOURCES / "[sol]" / "gf_db"
     REGISTRE = BASE / "migrations.lua"
     CONFIG = RACINE / "server-data" / "server.cfg"
 
@@ -902,7 +902,7 @@ class VehiculesDeclares(unittest.TestCase):
     s'afficherait pas en jeu.
     """
 
-    BASE = RESSOURCES / "[gunfight]" / "gf_vehicles"
+    BASE = RESSOURCES / "[sol]" / "gf_vehicles"
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1082,7 +1082,7 @@ class Documentation(unittest.TestCase):
 
     def test_readme_cite_chaque_ressource(self) -> None:
         texte = lire(RACINE / "README.md")
-        for ressource in RESSOURCES_GUNFIGHT:
+        for ressource in RESSOURCES_SOL:
             with self.subTest(ressource=ressource):
                 self.assertIn(ressource, texte)
 
@@ -1113,7 +1113,7 @@ class DocumentationSynchronisee(unittest.TestCase):
 
     def test_architecture_decrit_chaque_ressource(self) -> None:
         architecture = lire(self.ARCHITECTURE)
-        for ressource in RESSOURCES_GUNFIGHT:
+        for ressource in RESSOURCES_SOL:
             with self.subTest(ressource=ressource):
                 self.assertIn(
                     f"| `{ressource}` |",
@@ -1165,7 +1165,7 @@ class DocumentationSynchronisee(unittest.TestCase):
                 )
 
     def test_cliquet_de_taille(self) -> None:
-        for chemin in scripts_gunfight():
+        for chemin in scripts_sol():
             relatif = chemin.relative_to(RACINE).as_posix()
             lignes = len(lire(chemin).splitlines())
             with self.subTest(fichier=relatif):
@@ -1492,8 +1492,8 @@ class ChaineCI(unittest.TestCase):
         self.assertIn(
             "APT_SECURITY_MIRROR=http://azure.archive.ubuntu.com/ubuntu", bloc
         )
-        self.assertIn("GF_VERIFIER_IMAGE: gunfight-verifier:ci", bloc)
-        self.assertIn("tags: gunfight-verifier:ci", bloc)
+        self.assertIn("GF_VERIFIER_IMAGE: sol-verifier:ci", bloc)
+        self.assertIn("tags: sol-verifier:ci", bloc)
         image = lire(RACINE / "docker" / "verifier" / "Dockerfile")
         self.assertIn("ARG APT_MIRROR=http://archive.ubuntu.com/ubuntu", image)
         self.assertIn(
@@ -1788,7 +1788,7 @@ class DepotGit(unittest.TestCase):
         for interdit in (
             ".env",
             "server-data/secrets.cfg",
-            "server-data/resources/[gunfight]/gf_lobby/data/characters.json",
+            "server-data/resources/[sol]/gf_lobby/data/characters.json",
         ):
             with self.subTest(fichier=interdit):
                 self.assertNotIn(interdit, suivis, "fichier sensible versionné")

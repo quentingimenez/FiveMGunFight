@@ -7,7 +7,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/gf_redzone/'
+local base = root .. '/server-data/resources/[sol]/gf_redzone/'
 local handlers, fils, minuteries = {}, {}, {}
 local mort, voiture = false, 77
 local suppressions, visible, collision = 0, true, true

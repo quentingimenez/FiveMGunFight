@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chercher, creerLobby, charger } = require('./lib/faux_dom.js');
 
-const BOUTIQUE_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const BOUTIQUE_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'boutique.js');
 
 const CATALOGUE = [

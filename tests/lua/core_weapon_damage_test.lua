@@ -13,7 +13,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local DOSSIER = 'server-data/resources/[gunfight]/gf_core/'
+local DOSSIER = 'server-data/resources/[sol]/gf_core/'
 
 -- Joueurs : 1 tireur, 2 et 3 ennemis, 4 coéquipier, 5 protégé, 6 au lobby,
 -- 7 hors zone (règle du mode), 9 autre ennemi (netId non contigu).

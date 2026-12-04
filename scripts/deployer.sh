@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Déploiement d'une image FiveMGunFight par digest.
+#  Déploiement d'une image SOL par digest.
 #
 #  Usage :
 #    bash scripts/deployer.sh [--dry-run] [--image-ref <ref>]
@@ -11,7 +11,7 @@
 #  Rien n'est tiré, démarré ou modifié sans --force.
 #
 #  IMAGE_REF doit désigner un digest immuable, par exemple :
-#    ghcr.io/wardenpro/fivem-gunfight@sha256:<64 hexadécimaux>
+#    ghcr.io/compte/sol@sha256:<64 hexadécimaux>
 #
 #  Le script ne lit jamais .env (il ne fait que vérifier sa présence) et
 #  n'affiche aucun secret.
@@ -21,13 +21,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 readonly FICHIERS_COMPOSE=(-f docker-compose.yml -f docker-compose.prod.yml)
-readonly CONTENEUR="gunfight-fxserver"
+readonly CONTENEUR="sol-fxserver"
 readonly ETAT_IMAGE="backups/.image-precedente"
 readonly URL_SANTE="${HEALTH_URL:-http://127.0.0.1:30120/dynamic.json}"
 
 usage() {
   cat <<'EOF'
-Déploiement d'une image FiveMGunFight par digest
+Déploiement d'une image SOL par digest
 
 Usage :
   bash scripts/deployer.sh [--dry-run] [--image-ref <ref>]
@@ -189,7 +189,7 @@ if [ "$ROLLBACK" -eq 0 ] && [ -z "$IMAGE_REF" ]; then
 Aucune image indiquée (IMAGE_REF vide) : rien à planifier.
 
 Exemple :
-  IMAGE_REF=ghcr.io/wardenpro/fivem-gunfight@sha256:<64 hex> \
+  IMAGE_REF=ghcr.io/compte/sol@sha256:<64 hex> \
     bash scripts/deployer.sh --dry-run
 
 Puis, après vérification du plan :

@@ -1,5 +1,5 @@
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/'
+local base = root .. '/server-data/resources/[sol]/'
 local function readFile(resource, path)
     local file = io.open(base .. resource .. '/' .. path, 'rb')
     if not file then return nil end

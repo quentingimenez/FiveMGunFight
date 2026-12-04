@@ -12,7 +12,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 local F = require('fivem')
 
-local RESSOURCES = RACINE .. '/server-data/resources/[gunfight]/'
+local RESSOURCES = RACINE .. '/server-data/resources/[sol]/'
 local ARME, AUTRE_ARME = 111, 222
 local TEXTE_DEPART = 'Tu as quitté un combat : compté comme une mort.'
 
@@ -21,9 +21,9 @@ local TEXTE_DEPART = 'Tu as quitté un combat : compté comme une mort.'
 -- =============================================================================
 do
     local bac = F.sandbox()
-    bac:load('server-data/resources/[gunfight]/gf_core/validation.lua')
+    bac:load('server-data/resources/[sol]/gf_core/validation.lua')
     local present = pcall(function()
-        bac:load('server-data/resources/[gunfight]/gf_core/depart_combat.lua')
+        bac:load('server-data/resources/[sol]/gf_core/depart_combat.lua')
     end)
     local D = bac.env.DepartCombat
     T.check(present and type(D) == 'table', 'gf_core/depart_combat.lua fournit DepartCombat')
@@ -785,7 +785,7 @@ end
 do
     -- Les règles pures : un départ ne programme ni spectateur ni réapparition.
     local bac = F.sandbox()
-    bac:load('server-data/resources/[gunfight]/gf_attack/rules.lua')
+    bac:load('server-data/resources/[sol]/gf_attack/rules.lua')
     local R = bac.env.AttackRules
     local function types(phase, depart)
         local etat = R.nouveau({

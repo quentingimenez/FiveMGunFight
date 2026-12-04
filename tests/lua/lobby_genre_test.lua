@@ -4,7 +4,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-dofile(root .. '/server-data/resources/[gunfight]/gf_lobby/appearance_schema.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_lobby/appearance_schema.lua')
 local S = GFLobbyAppearanceSchema
 
 local reussis, echecs = 0, 0

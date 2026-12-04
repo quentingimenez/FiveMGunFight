@@ -5,7 +5,7 @@ l'image réellement déployée, sans intervention manuelle sur les fichiers à
 l'intérieur du conteneur.
 
 **Périmètre** : serveur de production hébergé sur Unraid, conteneur Docker
-`Gunfight-FXServer`, image `ghcr.io/quentingimenez/fivemgunfight:main`. Les
+`SOL-FXServer`, image `ghcr.io/quentingimenez/sol:main`. Les
 commandes se lancent depuis une console SSH sur Unraid ou depuis le terminal
 Unraid. Aucune commande de ce runbook ne modifie le dépôt ni le registre.
 
@@ -19,7 +19,7 @@ avec `GF_SEED_MAPS: "true"`.
 ## Pourquoi le montage complet casse la version
 
 Le conteneur monte actuellement le dossier complet
-`/mnt/user/appdata/fivemgunfight/server-data` sur `/opt/fivem/server-data`. Un
+`/mnt/user/appdata/sol/server-data` sur `/opt/fivem/server-data`. Un
 montage masque le contenu de l'image à cet emplacement : toutes les ressources
 embarquées dans l'image, y compris `gf_lobby/server.lua`, sont remplacées par les
 fichiers figés de l'appdata. Le `Force Update` ne remplace donc que l'image,
@@ -53,8 +53,8 @@ appliquée ne doit jamais être modifiée, sous peine d'erreur
 Après le démarrage, vérifier les tables et les logs dans cet ordre :
 
 ```bash
-docker exec Gunfight-MariaDB sh -c 'mariadb -ugunfight -p"$MARIADB_PASSWORD" gunfight -e "SHOW TABLES"' | grep -E 'gf_stats_players|gf_schema_version'
-docker logs Gunfight-FXServer 2>&1 | grep '\[gf_db\]'
+docker exec SOL-MariaDB sh -c 'mariadb -usol -p"$MARIADB_PASSWORD" sol -e "SHOW TABLES"' | grep -E 'gf_stats_players|gf_schema_version'
+docker logs SOL-FXServer 2>&1 | grep '\[gf_db\]'
 ```
 
 La première commande doit renvoyer `gf_stats_players` et `gf_schema_version`.
@@ -68,44 +68,46 @@ n'apparaît pas en clair.
 
 Fais cette migration à un moment sans match, en prévenant les joueurs. Les étapes
 1 à 3 se font avec le conteneur arrêté. Vérifie chaque chemin avant de copier :
-les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
+les crochets dans `resources/[sol]/...` exigent des guillemets doubles.
 
 1. Arrête le conteneur et crée une sauvegarde datée de l'ancien dossier :
 
    ```bash
    DATE=$(date +%Y%m%d-%H%M%S)
-   docker stop Gunfight-FXServer
-   mkdir -p "/mnt/user/appdata/fivemgunfight/sauvegardes/$DATE"
-   cp -a /mnt/user/appdata/fivemgunfight/server-data/. \
-     "/mnt/user/appdata/fivemgunfight/sauvegardes/$DATE/server-data/"
+   docker stop SOL-FXServer
+   mkdir -p "/mnt/user/appdata/sol/sauvegardes/$DATE"
+   cp -a /mnt/user/appdata/sol/server-data/. \
+     "/mnt/user/appdata/sol/sauvegardes/$DATE/server-data/"
    ```
 
    Le dossier sauvegardé contient au minimum `server.cfg` et
-   `resources/[gunfight]/gf_maps/data/maps.json`. La copie `-a` conserve les
-   droits et les sous-dossiers.
+   `resources/<dossier>/gf_maps/data/maps.json`, où `<dossier>` vaut `[sol]`
+   ou, dans un `server-data` monté avant le renommage du projet, `[gunfight]`.
+   La copie `-a` conserve les droits et les sous-dossiers.
 
 2. Crée les dossiers de données persistantes et copies-y les fichiers existants :
 
    ```bash
-   mkdir -p /mnt/user/appdata/fivemgunfight/maps
-   src="/mnt/user/appdata/fivemgunfight/server-data/resources/[gunfight]/gf_maps/data/maps.json"
+   mkdir -p /mnt/user/appdata/sol/maps
+   # L'étoile couvre [sol] et l'ancien [gunfight].
+   src="$(ls /mnt/user/appdata/sol/server-data/resources/*/gf_maps/data/maps.json 2>/dev/null | head -n 1)"
    if [ -f "$src" ]; then
-     cp "$src" /mnt/user/appdata/fivemgunfight/maps/maps.json
+     cp "$src" /mnt/user/appdata/sol/maps/maps.json
    fi
-   ls -l /mnt/user/appdata/fivemgunfight/maps/
+   ls -l /mnt/user/appdata/sol/maps/
 
-   mkdir -p /mnt/user/appdata/fivemgunfight/characters
-   src="/mnt/user/appdata/fivemgunfight/server-data/resources/[gunfight]/gf_lobby/data/characters.json"
+   mkdir -p /mnt/user/appdata/sol/characters
+   src="$(ls /mnt/user/appdata/sol/server-data/resources/*/gf_lobby/data/characters.json 2>/dev/null | head -n 1)"
    if [ -f "$src" ]; then
-     cp "$src" /mnt/user/appdata/fivemgunfight/characters/characters.json
+     cp "$src" /mnt/user/appdata/sol/characters/characters.json
    fi
-   chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/characters
-   ls -l /mnt/user/appdata/fivemgunfight/characters/
+   chown -R 10001:10001 /mnt/user/appdata/sol/characters
+   ls -l /mnt/user/appdata/sol/characters/
 
    # Photos des menus et véhicules : dossiers vides, remplis au démarrage
    # depuis l'image (GF_SEED_DATA=true), puis par /thumbs.
-   mkdir -p /mnt/user/appdata/fivemgunfight/thumbs /mnt/user/appdata/fivemgunfight/vehicles
-   chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/thumbs /mnt/user/appdata/fivemgunfight/vehicles
+   mkdir -p /mnt/user/appdata/sol/thumbs /mnt/user/appdata/sol/vehicles
+   chown -R 10001:10001 /mnt/user/appdata/sol/thumbs /mnt/user/appdata/sol/vehicles
    ```
 
    La copie est conditionnelle : si le `maps.json` source est absent, le
@@ -119,18 +121,18 @@ les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
    fichier.
 
 3. Édite le conteneur dans l'UI Unraid (onglet Docker, clic sur
-   `Gunfight-FXServer`, puis *Edit*) :
+   `SOL-FXServer`, puis *Edit*) :
 
-   - supprime le chemin `/mnt/user/appdata/fivemgunfight/server-data` →
+   - supprime le chemin `/mnt/user/appdata/sol/server-data` →
      `/opt/fivem/server-data` ;
-   - ajoute `/mnt/user/appdata/fivemgunfight/maps` →
-     `/opt/fivem/server-data/resources/[gunfight]/gf_maps/data`, en lecture-écriture ;
-   - ajoute `/mnt/user/appdata/fivemgunfight/characters` →
-     `/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data`, en lecture-écriture ;
-   - ajoute `/mnt/user/appdata/fivemgunfight/thumbs` →
-     `/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs`, en lecture-écriture ;
-   - ajoute `/mnt/user/appdata/fivemgunfight/vehicles` →
-     `/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom`, en lecture-écriture ;
+   - ajoute `/mnt/user/appdata/sol/maps` →
+     `/opt/fivem/server-data/resources/[sol]/gf_maps/data`, en lecture-écriture ;
+   - ajoute `/mnt/user/appdata/sol/characters` →
+     `/opt/fivem/server-data/resources/[sol]/gf_lobby/data`, en lecture-écriture ;
+   - ajoute `/mnt/user/appdata/sol/thumbs` →
+     `/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs`, en lecture-écriture ;
+   - ajoute `/mnt/user/appdata/sol/vehicles` →
+     `/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom`, en lecture-écriture ;
    - ajoute les variables `GF_SEED_MAPS=true` et `GF_SEED_DATA=true` ;
    - conserve le montage txdata, le réseau `fivem-net`, les ports 30120 TCP et
      UDP, le port 40120 TCP et toutes les variables déjà présentes (licence,
@@ -138,14 +140,14 @@ les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
 
    Ne monte rien d'autre sur `/opt/fivem/server-data` lui-même : les sous-dossiers
    de données (maps, personnages, txData) sont les seules exceptions. Pour une nouvelle
-   installation, le gabarit `deploy/unraid/Gunfight-FXServer.xml` contient déjà
+   installation, le gabarit `deploy/unraid/SOL-FXServer.xml` contient déjà
    cette configuration.
 
 4. Clique sur *Force Update* pour tirer `:main`, puis démarre le conteneur. Le
    `Force Update` est nécessaire : sans lui, Unraid peut relancer l'ancienne
    image en cache.
 
-5. Lis les logs du conteneur (`docker logs Gunfight-FXServer` ou bouton *Log*
+5. Lis les logs du conteneur (`docker logs SOL-FXServer` ou bouton *Log*
    dans l'UI) et vérifie, dans cet ordre : la ligne d'entrypoint
    `Build            : <sha court>`, `Started resource oxmysql`, `Started resource gf_db`,
    `[gf_db] migration 0001 gf_stats_players appliquée`, `[gf_db] schéma à jour
@@ -160,7 +162,7 @@ les crochets dans `resources/[gunfight]/...` exigent des guillemets doubles.
    `main` :
 
    ```bash
-   gh api repos/quentingimenez/FiveMGunFight/commits/main --jq '.sha[0:7]'
+   gh api repos/quentingimenez/SOL/commits/main --jq '.sha[0:7]'
    ```
 
    Les trois valeurs doivent coïncider : sha dans les logs, sha lu sur GitHub,
@@ -186,24 +188,24 @@ La vérification porte sur trois points : le montage, la convar et le rendu en
 jeu. Après chaque mise à jour ou migration :
 
 ```bash
-docker exec Gunfight-FXServer grep -n gf_build_sha /opt/fivem/server-data/secrets.cfg
-docker inspect Gunfight-FXServer --format '{{json .Mounts}}'
-docker logs Gunfight-FXServer 2>&1 | grep -E 'Build|Started resource gf_'
+docker exec SOL-FXServer grep -n gf_build_sha /opt/fivem/server-data/secrets.cfg
+docker inspect SOL-FXServer --format '{{json .Mounts}}'
+docker logs SOL-FXServer 2>&1 | grep -E 'Build|Started resource gf_'
 ```
 
 - la première commande affiche `set gf_build_sha "<sha>"`, sans `dev` ni valeur
   ancienne ;
 - le `docker inspect` ne contient aucun montage dont la cible est exactement
   `/opt/fivem/server-data` ; il contient exactement les trois cibles
-  `/opt/fivem/server-data/resources/[gunfight]/gf_maps/data`,
-  `/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data` et
+  `/opt/fivem/server-data/resources/[sol]/gf_maps/data`,
+  `/opt/fivem/server-data/resources/[sol]/gf_lobby/data` et
   `/opt/fivem/txData` ;
 - les tables `gf_stats_players` et `gf_schema_version` existent dans la base
-  `gunfight` (commandes du paragraphe Prérequis) ;
+  `sol` (commandes du paragraphe Prérequis) ;
 - si un ancien `characters.json` existait, les logs affichent une fois
   `import des personnages terminé : N en base` et le fichier est toujours là ;
 - un personnage créé en jeu survit à un redémarrage du conteneur :
-  `docker restart Gunfight-FXServer` puis reconnexion au lobby ;
+  `docker restart SOL-FXServer` puis reconnexion au lobby ;
 - les logs affichent `Build            : <sha court>`, `Started resource oxmysql`,
   `Started resource gf_db`, les lignes `[gf_db] migration 0001 gf_stats_players
   appliquée` et `[gf_db] schéma à jour (version 1)`, `Started resource gf_stats`,
@@ -218,7 +220,7 @@ Ne considère pas la migration terminée si l'un de ces contrôles échoue.
 
 Si le serveur ne démarre plus après la migration, réédite le conteneur dans
 l'UI Unraid et remets l'ancien chemin complet
-`/mnt/user/appdata/fivemgunfight/server-data` → `/opt/fivem/server-data`, en
+`/mnt/user/appdata/sol/server-data` → `/opt/fivem/server-data`, en
 retirant les deux nouveaux chemins (maps, personnages) et la variable
 `GF_SEED_MAPS`. Redémarre le conteneur : le code figé de l'appdata reprend le
 service.
@@ -235,10 +237,10 @@ il remet seulement le conteneur dans son état antérieur.
 |---|---|---|
 | `denied` ou `manifest unknown` au *Force Update* | image GHCR privée, session Docker non authentifiée | sur Unraid, `echo "$GHCR_TOKEN" | docker login ghcr.io -u TON_COMPTE --password-stdin` avec un token GitHub limité à `read:packages`, saisi depuis un gestionnaire de secrets ; ne mets jamais le token dans le dépôt ni dans une variable du conteneur |
 | Badge `BUILD dev` | convar absente ou valeur filtrée | vérifie `gf_build_sha` dans `secrets.cfg` ; la valeur doit être hexadécimale (7 caractères), sinon `entrypoint.sh` la remplace par `dev` ; confirme que le code servi vient de l'image |
-| Badge figé sur `b8b4a5c · HOTFIX` | montage complet toujours actif | relis `docker inspect Gunfight-FXServer` : toute cible `/opt/fivem/server-data` exacte masque l'image ; refais l'étape 3 |
-| Maps vides ou éditeur repart de zéro | mauvais chemin de montage ou guillemets oubliés autour de `[gunfight]` | vérifie `ls -l /mnt/user/appdata/fivemgunfight/maps/maps.json` et la cible exacte du montage ; `GF_SEED_MAPS=true` ne remplace pas un fichier existant |
+| Badge figé sur `b8b4a5c · HOTFIX` | montage complet toujours actif | relis `docker inspect SOL-FXServer` : toute cible `/opt/fivem/server-data` exacte masque l'image ; refais l'étape 3 |
+| Maps vides ou éditeur repart de zéro | mauvais chemin de montage ou guillemets oubliés autour de `[sol]` | vérifie `ls -l /mnt/user/appdata/sol/maps/maps.json` et la cible exacte du montage ; `GF_SEED_MAPS=true` ne remplace pas un fichier existant |
 | `[gf_stats] MariaDB sans réponse` | migrations `gf_db` non appliquées, mot de passe différent ou `DB_HOST` erroné | cherche d'abord `[gf_db] ERREUR ...` dans les logs du conteneur jeu et corrige la connexion ou la migration signalée ; vérifie ensuite que `MARIADB_PASSWORD` du conteneur jeu correspond à celui du conteneur MariaDB, et que `DB_HOST=mariadb` sur le réseau `fivem-net`. Ne jamais importer un SQL à la main : `gf_db` applique le schéma au démarrage, même sur une base existante |
-| Pas de ligne `import des personnages terminé` alors que le fichier existe ; joueurs sans personnage provisoires, création refusée | dossier `characters` illisible pour l'uid 10001, ou fichier abîmé (`ERREUR data/characters.json illisible`) | `chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/characters`, ou remets le fichier depuis une sauvegarde, puis redémarre `Gunfight-FXServer` (les joueurs qui ont une ligne en base ne sont pas touchés) |
+| Pas de ligne `import des personnages terminé` alors que le fichier existe ; joueurs sans personnage provisoires, création refusée | dossier `characters` illisible pour l'uid 10001, ou fichier abîmé (`ERREUR data/characters.json illisible`) | `chown -R 10001:10001 /mnt/user/appdata/sol/characters`, ou remets le fichier depuis une sauvegarde, puis redémarre `SOL-FXServer` (les joueurs qui ont une ligne en base ne sont pas touchés) |
 | « personnage provisoire » en jeu | la base ne répond pas | comme pour `[gf_stats] MariaDB sans réponse` ; aucun personnage n'est perdu, ils reviennent seuls. Pendant la panne, une création ou une retouche est refusée (« Enregistrement impossible ») et ne reste pas à moitié enregistrée |
 | `server.cfg` personnalisé perdu après la migration | modifications faites à la main dans l'ancien `server-data` | porte-les dans `server-data/server.cfg` du dépôt par une pull request : un conteneur mis à jour ne lit plus l'ancien fichier |
 | Erreur de licence au démarrage | variable `LICENSE_KEY` retirée par erreur pendant l'édition | conserve toutes les variables existantes ; la valeur est à saisir dans l'UI Unraid, jamais dans un fichier versionné |
@@ -253,15 +255,15 @@ chaque changement de `scripts/carspack_selection.txt`.
    (`py scripts/installer_carspack.py <archive>`, voir
    [`ajouter-un-modele.md`](../ajouter-un-modele.md)).
 2. Copier le dossier `server-data/resources/carspack/` vers
-   `/mnt/user/appdata/fivemgunfight/carspack` (partage réseau ou `scp -r`),
-   puis `chown -R 10001:10001 /mnt/user/appdata/fivemgunfight/carspack`.
-3. Dans le modèle du conteneur `Gunfight-FXServer`, ajouter un chemin
+   `/mnt/user/appdata/sol/carspack` (partage réseau ou `scp -r`),
+   puis `chown -R 10001:10001 /mnt/user/appdata/sol/carspack`.
+3. Dans le modèle du conteneur `SOL-FXServer`, ajouter un chemin
    (*Add another Path*) en lecture seule :
-   `/mnt/user/appdata/fivemgunfight/carspack` →
+   `/mnt/user/appdata/sol/carspack` →
    `/opt/fivem/server-data/resources/carspack`.
    Avec Compose, c'est la variable `CARSPACK_DIR` de `docker-compose.prod.yml`.
 4. Redémarrer le conteneur et vérifier
-   `docker logs Gunfight-FXServer 2>&1 | grep -E "Started resource (carspack|gf_vehicles)"`.
+   `docker logs SOL-FXServer 2>&1 | grep -E "Started resource (carspack|gf_vehicles)"`.
 
 Sans ce dossier, le serveur démarre quand même (« Couldn't find resource
 carspack ») : les voitures du pack manquent seulement dans les menus et la
@@ -271,8 +273,8 @@ caisse.
 
 Le bot Discord (bienvenue, tickets, giveaways, modération, règlement :
 [`docs/discord.md`](../discord.md)) tourne dans son propre conteneur,
-`Gunfight-DiscordBot`. Son image est publiée par la CI à côté de celle du jeu :
-`ghcr.io/quentingimenez/fivemgunfight-discord-bot:main`. Il n'y a rien à
+`SOL-DiscordBot`. Son image est publiée par la CI à côté de celle du jeu :
+`ghcr.io/quentingimenez/sol-discord-bot:main`. Il n'y a rien à
 construire ni à copier depuis le dépôt.
 
 ### Ce que le propriétaire du Discord transmet
@@ -301,19 +303,19 @@ Depuis le terminal Unraid :
    tourne sous l'uid 1000 :
 
    ```bash
-   mkdir -p /mnt/user/appdata/fivemgunfight/discordbot
-   chown -R 1000:1000 /mnt/user/appdata/fivemgunfight/discordbot
+   mkdir -p /mnt/user/appdata/sol/discordbot
+   chown -R 1000:1000 /mnt/user/appdata/sol/discordbot
    ```
 
 2. Gabarit du conteneur :
 
    ```bash
-   wget -O /boot/config/plugins/dockerMan/templates-user/my-Gunfight-DiscordBot.xml \
-     https://raw.githubusercontent.com/quentingimenez/FiveMGunFight/main/deploy/unraid/Gunfight-DiscordBot.xml
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-SOL-DiscordBot.xml \
+     https://raw.githubusercontent.com/quentingimenez/SOL/main/deploy/unraid/SOL-DiscordBot.xml
    ```
 
 3. Dans l'interface Unraid : onglet **Docker** > **Add Container** >
-   **Template** : `Gunfight-DiscordBot`. Les identifiants du serveur Discord
+   **Template** : `SOL-DiscordBot`. Les identifiants du serveur Discord
    SOLPVP (serveur, salons, catégorie, rôles) sont **déjà remplis** : seul
    `DISCORD_BOT_TOKEN` est à coller. Pour un autre serveur Discord, remplacer
    ces identifiants par ceux reçus (`DISCORD_RULES_CHANNEL_ID` et
@@ -325,7 +327,7 @@ Depuis le terminal Unraid :
 4. Vérifier :
 
    ```bash
-   docker logs Gunfight-DiscordBot 2>&1 | tail -n 20
+   docker logs SOL-DiscordBot 2>&1 | tail -n 20
    ```
 
    Attendu : « connecté en tant que … », puis « 8 commandes enregistrées
@@ -336,10 +338,10 @@ Depuis le terminal Unraid :
 
 Le même jeton sert au serveur FiveM : la ressource `gf_discord` refuse
 l'entrée à qui n'est pas membre du serveur Discord, et le lobby affiche la photo
-Discord du joueur. Un conteneur `Gunfight-FXServer` déjà installé ne reçoit
+Discord du joueur. Un conteneur `SOL-FXServer` déjà installé ne reçoit
 pas ces variables tout seul :
 
-1. **Edit** sur `Gunfight-FXServer`, puis, pour chaque variable,
+1. **Edit** sur `SOL-FXServer`, puis, pour chaque variable,
    **Add another Path, Port, Variable, Label or Device** > *Config Type*
    **Variable** :
    - `DISCORD_BOT_TOKEN` : le jeton du bot ;
@@ -352,7 +354,7 @@ pas ces variables tout seul :
 3. Vérifier :
 
    ```bash
-   docker logs Gunfight-FXServer 2>&1 | grep -E 'gf_discord'
+   docker logs SOL-FXServer 2>&1 | grep -E 'gf_discord'
    ```
 
    Attendu : « accès réservé aux membres du serveur Discord … » et
@@ -365,11 +367,11 @@ ne ferme jamais le serveur.
 
 ### Mise à jour et retour arrière
 
-- **Mise à jour** : *Force Update* sur `Gunfight-DiscordBot`, comme pour le jeu.
+- **Mise à jour** : *Force Update* sur `SOL-DiscordBot`, comme pour le jeu.
 - **Couper le bot** : *Stop* sur le conteneur (*Autostart* sur off pour qu'il
   ne revienne pas au redémarrage d'Unraid).
 - **Couper l'accès réservé sans toucher au bot** : `DISCORD_REQUIRED=false`
-  sur `Gunfight-FXServer`, ou vider `DISCORD_BOT_TOKEN` pour couper aussi la
+  sur `SOL-FXServer`, ou vider `DISCORD_BOT_TOKEN` pour couper aussi la
   photo.
 - **Jeton compromis** : *Reset Token* sur le portail développeur Discord, puis
   remplacer la valeur dans **les deux** conteneurs.
@@ -379,7 +381,7 @@ ne ferme jamais le serveur.
 | `denied` au téléchargement de l'image | image GHCR privée, session Docker non authentifiée | même `docker login ghcr.io` que pour le jeu (section Dépannage) |
 | `arrêt : complète la configuration` | un identifiant obligatoire manque ou n'est pas un identifiant Discord | relire la liste affichée juste au-dessus dans les logs |
 | `An invalid token was provided` | jeton mal copié ou régénéré depuis | recopier le jeton actuel du portail développeur |
-| `EACCES` sur `/app/data/etat.json` | dossier `discordbot` créé sans `chown` | `chown -R 1000:1000 /mnt/user/appdata/fivemgunfight/discordbot`, puis *Restart* |
+| `EACCES` sur `/app/data/etat.json` | dossier `discordbot` créé sans `chown` | `chown -R 1000:1000 /mnt/user/appdata/sol/discordbot`, puis *Restart* |
 | Deux messages de bienvenue par arrivée | deux bots tournent avec le même jeton | couper l'autre copie (poste du propriétaire) |
 
 ## Ce que cette migration ne couvre pas
@@ -397,4 +399,4 @@ ne ferme jamais le serveur.
   import SQL manuel n'est à faire ni à prévoir.
 - La migration ne change pas MariaDB, txAdmin ni le réseau `fivem-net`. Elle ne
   modifie pas les sauvegardes, qui restent sous
-  `/mnt/user/appdata/fivemgunfight/`.
+  `/mnt/user/appdata/sol/`.

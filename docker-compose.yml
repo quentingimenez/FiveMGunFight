@@ -13,12 +13,12 @@
 #  production et sont transmis explicitement par docker-compose.dev.yml en
 #  développement.
 # =============================================================================
-# Fige le nom du projet Compose : les volumes restent gunfight_* quel que soit
+# Fige le nom du projet Compose : les volumes restent sol_* quel que soit
 # le nom du dossier de checkout (sinon Compose les préfixe avec ce nom de dossier).
-name: gunfight
+name: sol
 services:
   fxserver:
-    container_name: gunfight-fxserver
+    container_name: sol-fxserver
     restart: unless-stopped
     # Plafond mémoire : protège la machine hôte d'une fuite mémoire du serveur.
     # Surchargeable dans .env (FXSERVER_MEMORY_LIMIT), 4g par défaut.
@@ -47,11 +47,11 @@ services:
 
     environment:
       # --- Configuration non secrète (valeurs lues dans .env par Compose) ---
-      SERVER_NAME: ${SERVER_NAME:-Gunfight}
+      SERVER_NAME: ${SERVER_NAME:-SOL PVP}
       MAX_PLAYERS: ${MAX_PLAYERS:-48}
       ADMIN_IDENTIFIERS: ${ADMIN_IDENTIFIERS:-}
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gunfight}
-      MARIADB_USER: ${MARIADB_USER:-gunfight}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-sol}
+      MARIADB_USER: ${MARIADB_USER:-sol}
       DB_HOST: ${DB_HOST:-mariadb}
       # true (défaut) : FXServer démarre en "mode moniteur", c'est txAdmin qui
       # lance le serveur de jeu et qui fournit le panneau web (port 40120).
@@ -113,7 +113,7 @@ services:
     # Digest figé : MariaDB 11.4 LTS, résolu le 2026-11-25. Dependabot propose
     # les mises à jour ; les montées majeures (11.8) restent manuelles.
     image: mariadb:11.4@sha256:3142de550b6cd60c30636e2b260eb2f923fe10a5675e88dc86a8ea09eacda8c5
-    container_name: gunfight-mariadb
+    container_name: sol-mariadb
     restart: unless-stopped
     # Plafond mémoire : protège la machine hôte d'une fuite mémoire. 2g couvre le
     # buffer pool InnoDB de 1G avec de la marge (voir docker/mariadb.cnf).
@@ -132,14 +132,14 @@ services:
       # Aucun mot de passe ici : la production les fournit par fichiers
       # (MARIADB_*_PASSWORD_FILE dans docker-compose.prod.yml) et le
       # développement les transmet explicitement dans docker-compose.dev.yml.
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gunfight}
-      MARIADB_USER: ${MARIADB_USER:-gunfight}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-sol}
+      MARIADB_USER: ${MARIADB_USER:-sol}
       # met à jour les tables système quand l'image MariaDB est mise à jour
       MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - dbdata:/var/lib/mysql
       # réglages InnoDB / utf8mb4 / connexions (voir docker/mariadb.cnf)
-      - ./docker/mariadb.cnf:/etc/mysql/conf.d/zz-gunfight.cnf:ro
+      - ./docker/mariadb.cnf:/etc/mysql/conf.d/zz-sol.cnf:ro
       # scripts SQL exécutés uniquement au tout premier démarrage (volume vide)
       - ./docker/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
@@ -162,11 +162,11 @@ services:
   # « discord » : il ne démarre qu'avec COMPOSE_PROFILES=discord dans .env (ou
   # --profile discord), une fois le bot créé et configuré (docs/discord.md).
   discord-bot:
-    container_name: gunfight-discord-bot
+    container_name: sol-discord-bot
     profiles: ["discord"]
     build:
       context: ./discord-bot
-    image: gunfight-discord-bot:local
+    image: sol-discord-bot:local
     restart: unless-stopped
     mem_limit: ${DISCORD_BOT_MEMORY_LIMIT:-256m}
     security_opt:
@@ -189,7 +189,7 @@ services:
       DISCORD_STAFF_ROLE_ID: ${DISCORD_STAFF_ROLE_ID:-}
       DISCORD_COLOR: ${DISCORD_COLOR:-}
       FIVEM_CONNECT_URL: ${FIVEM_CONNECT_URL:-}
-      SERVER_NAME: ${SERVER_NAME:-Gunfight}
+      SERVER_NAME: ${SERVER_NAME:-SOL PVP}
     volumes:
       # Numéros de tickets et giveaways en cours, conservés entre deux démarrages.
       - discordbot:/app/data

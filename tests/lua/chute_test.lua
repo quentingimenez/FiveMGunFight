@@ -7,7 +7,7 @@
 
 local root = os.getenv('GF_ROOT') or '.'
 local env = setmetatable({}, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/chute.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/chute.lua', 't', env))()
 local appliquer = assert(env.GFChute and env.GFChute.appliquer, 'GFChute.appliquer absent')
 
 local appels = {}

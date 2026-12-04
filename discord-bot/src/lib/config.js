@@ -29,7 +29,7 @@ function lire(env) {
   const reglages = {
     jeton: (env.DISCORD_BOT_TOKEN || '').trim(),
     couleur: couleur(env.DISCORD_COLOR),
-    nomServeur: (env.SERVER_NAME || 'Gunfight').trim(),
+    nomServeur: (env.SERVER_NAME || 'SOL PVP').trim(),
     connexion: (env.FIVEM_CONNECT_URL || '').trim() || null,
     invitation: (env.DISCORD_INVITE || '').trim() || null,
   };

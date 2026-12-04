@@ -8,7 +8,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local CORE = F.root() .. '/server-data/resources/[gunfight]/gf_core/'
+local CORE = F.root() .. '/server-data/resources/[sol]/gf_core/'
 dofile(CORE .. 'validation.lua')
 dofile(CORE .. 'apparition.lua')
 

@@ -135,7 +135,7 @@ les deux versions sont identiques. Dependabot suit l'image de base
 | `ConfigurationServeur` | chaque ressource `gf_*` du dépôt (liste calculée depuis les dossiers qui ont un `fxmanifest.lua`) est démarrée dans `server.cfg` ; `sessionmanager`/`hardcap` n'y reviennent pas ; les verrous de FXServer y sont posés (`VERROUS_SERVER_CFG`) ; `.env.example` contient toutes les clés attendues et aucun secret ; `.gitignore` et `.dockerignore` protègent `.env`, `secrets.cfg`, le cache et `gf_lobby/data/characters.json` |
 | `GardeReseau` | chaque garde de `Config.NetGuard` est actif et son gestionnaire est enregistré par son nom ; le véhicule de chaque mode reste au catalogue ; aucun script client ne crée d'objet ni ne joue de son en réseau ; inventaire des entités créées par le client |
 | `InfraDocker` | txAdmin limité à 127.0.0.1, healthcheck FXServer, plafonds mémoire des deux services, nom de projet Compose, `secrets.cfg` en 600, `FROM` Debian épinglé par digest, image MariaDB épinglée par digest, `GF_SEED_MAPS`/`MAPS_DEFAUT` dans l'entrypoint |
-| `EnvironnementsCompose` | les trois fichiers Compose existent ; le dev construit l'image et monte `./server-data` ; la prod utilise `${IMAGE_REF}`, le volume `maps` et les volumes `gunfight-prod-*` distincts ; le socle ne déclare ni `build` ni `image` pour `fxserver` |
+| `EnvironnementsCompose` | les trois fichiers Compose existent ; le dev construit l'image et monte `./server-data` ; la prod utilise `${IMAGE_REF}`, le volume `maps` et les volumes `sol-prod-*` distincts ; le socle ne déclare ni `build` ni `image` pour `fxserver` |
 | `ChaineCI` | toutes les actions sont épinglées par SHA ; chaque job a un timeout, des permissions explicites et tourne sur les runners GitHub `ubuntu-24.04` ; les nouveaux contrôles (luacheck, actionlint, hadolint, gitleaks, ruff) sont présents ; `.fxserver-version` est renseigné avec une URL et un SHA256 valides ; Dependabot suit les actions, les images et `docker-compose` et ignore MariaDB ≥ 11.5 ; `docker.yml` a la concurrence de l'image, le smoke avec un groupe de concurrence par référence, l'artefact de journaux et le test statique sans licence ; le nom du check de démarrage et sa présence dans la protection de branche sont inchangés |
 | `MapsEnJeu` | structure de `maps.json` : noms, rayons positifs, polygones d'au moins trois sommets, points de départ présents, identifiants uniques |
 | `Documentation` | les documents (`README`, `CONTRIBUTING`, `SECURITY`, `docs/`, dont `docs/lobby.md`, modèle de PR, `CODEOWNERS`) existent et ne sont pas vides ; le README cite chaque ressource ; chaque workflow déclare `on:` et `jobs:` |
@@ -201,7 +201,7 @@ bash scripts/arbre-suivi.sh "$dossier" &&
 rm -rf -- "$dossier"
 ruff check --extend-ignore EXE002 tests/
 docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
-IMAGE_REF=exemple.invalid/gunfight:test \
+IMAGE_REF=exemple.invalid/sol:test \
   docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
 ```
 
@@ -211,10 +211,10 @@ Pour le test statique du smoke, construire l'image avec les valeurs du fichier
 ```bash
 FX_URL="$(sed -n 's/^FX_URL=//p' .fxserver-version)"
 FX_SHA256="$(sed -n 's/^FX_SHA256=//p' .fxserver-version)"
-docker build --tag gunfight:local \
+docker build --tag sol:local \
   --build-arg "BUILD_SHA=$(git rev-parse --short HEAD)" \
   --build-arg "FX_URL=$FX_URL" --build-arg "FX_SHA256=$FX_SHA256" .
-docker run --rm -e LICENSE_KEY=change_moi gunfight:local
+docker run --rm -e LICENSE_KEY=change_moi sol:local
 echo $?   # doit afficher 1 et citer LICENSE_KEY
 ```
 

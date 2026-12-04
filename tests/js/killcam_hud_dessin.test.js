@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]');
+const RES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]');
 globalThis.Path2D = class { constructor(trace) { this.trace = trace; } };
 const Dessin = require(path.join(RES, 'gf_killcam', 'html', 'hud_dessin.js'));
 const APP = fs.readFileSync(path.join(RES, 'gf_ui', 'html', 'app.js'), 'utf8');

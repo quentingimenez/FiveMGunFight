@@ -2,7 +2,7 @@
 #  Production : image publiée sur GHCR, aucune dépendance au dépôt Git.
 #
 #  Dans .env, renseigne IMAGE_REF (digest immuable, ex.
-#  ghcr.io/compte/fivemgunfight@sha256:<64 hex>), puis :
+#  ghcr.io/compte/sol@sha256:<64 hex>), puis :
 #    docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
 #    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 #
@@ -43,10 +43,10 @@ services:
       - steam_web_api_key
       - discord_bot_token
     volumes:
-      - maps:/opt/fivem/server-data/resources/[gunfight]/gf_maps/data
-      - characters:/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data
-      - thumbs:/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs
-      - vehicles:/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom
+      - maps:/opt/fivem/server-data/resources/[sol]/gf_maps/data
+      - characters:/opt/fivem/server-data/resources/[sol]/gf_lobby/data
+      - thumbs:/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs
+      - vehicles:/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom
       # Voitures du pack hors Git (ADR 0009), copiées une fois sur l'hôte :
       # docs/runbooks/deploiement-unraid.md, « Voitures du pack ».
       - ${CARSPACK_DIR:-./carspack}:/opt/fivem/server-data/resources/carspack:ro
@@ -56,7 +56,7 @@ services:
     # construit rien. DISCORD_BOT_IMAGE_REF permet d'épingler un digest
     # (ghcr.io/…-discord-bot@sha256:…), comme IMAGE_REF pour le serveur.
     build: !reset null
-    image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/fivemgunfight-discord-bot:main}
+    image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/sol-discord-bot:main}
     environment:
       DISCORD_BOT_TOKEN: ""
       DISCORD_BOT_TOKEN_FILE: /run/secrets/discord_bot_token
@@ -79,19 +79,19 @@ volumes:
   # Volumes distincts de ceux du dev : un `up` lancé avec le mauvais fichier ne
   # peut pas écrire dans la base ou les maps de l'autre environnement.
   txdata:
-    name: gunfight-prod-txdata
+    name: sol-prod-txdata
   dbdata:
-    name: gunfight-prod-dbdata
+    name: sol-prod-dbdata
   maps:
-    name: gunfight-prod-maps
+    name: sol-prod-maps
   characters:
-    name: gunfight-prod-characters
+    name: sol-prod-characters
   thumbs:
-    name: gunfight-prod-thumbs
+    name: sol-prod-thumbs
   vehicles:
-    name: gunfight-prod-vehicles
+    name: sol-prod-vehicles
   discordbot:
-    name: gunfight-prod-discordbot
+    name: sol-prod-discordbot
 
 secrets:
   # Chaque entrée est un fichier local lu par Compose au démarrage. Le chemin

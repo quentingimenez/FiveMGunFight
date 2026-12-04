@@ -13,7 +13,7 @@ Décision : [ADR 0008](adr/0008-bot-discord.md).
 ## 1. Créer le bot (une seule fois)
 
 1. <https://discord.com/developers/applications> > **New Application**, nom
-   « Gunfight ».
+   « SOL PVP ».
 2. Onglet **Bot** : **Reset Token**, copier le jeton (c'est un secret : jamais
    dans Git, jamais dans un message).
 3. Toujours dans **Bot**, section *Privileged Gateway Intents*, activer :
@@ -63,7 +63,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f discord-b
 
 Attendu : « connecté en tant que … » puis « 8 commandes enregistrées sur … ».
 L'état (numéro du dernier ticket, giveaways en cours) est gardé dans le volume
-`discordbot` (`gunfight-prod-discordbot` en production).
+`discordbot` (`sol-prod-discordbot` en production).
 
 Production : créer `secrets/discord_bot_token` (même vide) **avant** le
 `up`, sinon Compose refuse de démarrer (voir
@@ -71,12 +71,12 @@ Production : créer `secrets/discord_bot_token` (même vide) **avant** le
 La préproduction (`docker-compose.staging.yml`) ne reçoit pas le jeton : le
 contrôle d'accès et la photo Discord y restent coupés, volontairement.
 En développement, le conteneur du bot se construit depuis `discord-bot/`. La
-CI publie son image (`ghcr.io/quentingimenez/fivemgunfight-discord-bot`, job
+CI publie son image (`ghcr.io/quentingimenez/sol-discord-bot`, job
 `bot` de `docker.yml`) : la production la tire sans rien construire
 (`DISCORD_BOT_IMAGE_REF` pour épingler un digest).
 
 **Serveur Unraid** : le gérant ajoute le bot lui-même avec le gabarit
-`deploy/unraid/Gunfight-DiscordBot.xml`, sans le dépôt. Pas à pas, volet jeu
+`deploy/unraid/SOL-DiscordBot.xml`, sans le dépôt. Pas à pas, volet jeu
 compris : [runbook Unraid, section « Bot Discord »](runbooks/deploiement-unraid.md#bot-discord).
 
 ## 4. Fonctions du bot
@@ -150,7 +150,7 @@ fournit quand l'application Discord tourne sur le PC) et interroge
 | membre (HTTP 200) | accepté, mémorisé 5 min |
 | pas membre (HTTP 404) | refus avec le lien d'invitation |
 | Discord en panne, jeton refusé, pas de réponse en 8 s | **accepté**, ligne au journal |
-| admin (`gunfight.admin`) | toujours accepté |
+| admin (`sol.admin`) | toujours accepté |
 | jeton ou serveur non configuré, ou `DISCORD_REQUIRED=false` | contrôle coupé (dev, CI) |
 
 Le refus en cas de panne serait plus strict, mais fermerait le serveur à tout

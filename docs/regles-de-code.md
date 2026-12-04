@@ -70,7 +70,7 @@ un payload (invitation, cible) est vérifié : le joueur existe
 le droit d'agir sur lui. *Doit. Revue, test Lua.*
 
 **S7 — Les droits admin se vérifient côté serveur.** Par
-`IsPlayerAceAllowed(src, 'gunfight.admin')` ou par une commande restreinte,
+`IsPlayerAceAllowed(src, 'sol.admin')` ou par une commande restreinte,
 jamais par un drapeau venu du client ou de la NUI. *Doit. Revue.*
 
 **S8 — Les convars de FXServer durcissent le serveur.**
@@ -164,7 +164,7 @@ ressource, sans CDN : l'interface marche sans accès extérieur et n'expose pas
 l'adresse IP des joueurs à un tiers. *Doit. Revue.*
 
 **N5 — Un texte penché utilise la fonte penchée.** Une page qui embarque Saira
-Condensed embarque aussi `gunfight-display-800-italic.woff2` et interdit au navigateur
+Condensed embarque aussi `sol-display-800-italic.woff2` et interdit au navigateur
 de pencher une fonte droite (`font-synthesis-style: none`), sinon la dernière
 lettre est coupée. *Doit. Test JS (`tests/js/fonte_penchee.test.js`).*
 

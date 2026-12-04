@@ -15,7 +15,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local UI = 'server-data/resources/[gunfight]/gf_ui/'
+local UI = 'server-data/resources/[sol]/gf_ui/'
 
 -- ---------------------------------------------------------------- Bac a sable
 
@@ -102,7 +102,7 @@ end
 -- ------------------------------------------------------- Cas 1 : hud relaye
 
 vider()
-local hud = { title = 'Gunfight', subtitle = 'Test', timer = 42 }
+local hud = { title = 'SOL PVP', subtitle = 'Test', timer = 42 }
 sb:emit('gf_ui:hud', hud)
 T.equal(#journal, 2, 'cas 1 : message NUI puis relais')
 T.equal(journal[1].genre, 'nui', 'cas 1 : NUI emis en premier')
@@ -178,7 +178,7 @@ sb:emit('gf_ui:notify', { text = 'Bien joue' })
 T.equal(#journal, 2, 'notify : message NUI puis relais')
 T.deepEqual(journal[1].msg, {
     type = 'notify',
-    data = { text = 'Bien joue', level = 'info', title = 'GUNFIGHT', duration = 5000 },
+    data = { text = 'Bien joue', level = 'info', title = 'SOL PVP', duration = 5000 },
 }, 'notify : message NUI normalise')
 T.deepEqual(journal[2].msg, journal[1].msg, 'notify : relais identique')
 

@@ -137,7 +137,7 @@ de test locale, hors dépôt, qui agit côté client.
 | C4 | Anomalie `state-bag` prouvée en local avec un vrai client | Dans le lobby, le serveur considère le joueur protégé (`gf_protected = true`) ; le client écrit `LocalPlayer.state:set('gf_protected', false, true)` ; le serveur journalise `gf:anomalie` de type `state-bag` (`cle=gf_protected recu=false serveur=true`) et la ligne `[gf_core] anomalie state-bag`, garde `IsProtected = true`, et 2 s plus tard le client relit `gf_protected = true` : la valeur a été rétablie |
 | C7 | #90 vu en jeu, #97 prouvé par 43 tests | En jeu, l'adversaire a quitté et l'utilisateur a gagné la manche aussitôt : un départ en sélection ou en placement vidant une équipe termine la manche au passage en live. Les 43 tests de #97 prouvent le forfait d'un match commencé avec deux équipes peuplées dès qu'une équipe n'a plus de joueur, à toute phase y compris la pause entre deux manches, sans changer les manches de test en solo. Reste à voir ce forfait en jeu à deux clients |
 | C11 | #100, durcissement du lecteur RPF7 | Traversée de chemin démontrée (une entrée `../x` écrivait hors du dossier de sortie), lectures hors bornes, cycles de répertoires, profondeur des `.rpf` imbriqués limitée à 8, bombe de décompression (512 Mo par fichier, 4 Go au total) ; 14 tests, dont un fuzz déterministe de 2 000 mutations (bibliothèque standard) ; 8 vrais packs extraits à l'identique de l'ancien code |
-| C12 | #95, preuve complète en local sur piles jetables | Une base en version 2 (migrations 1 et 2) a migré au démarrage jusqu'à la version 4 ; `scripts/sauvegarder.sh` (code 0), `scripts/restaurer.sh --verifier`, puis extraction et import dans la pile `gunfight-restore` du runbook. Le test a trouvé un défaut du runbook : le serveur restauré s'arrêtait aussitôt (« Ctrl-C pressed in server console », pas d'entrée standard) ; corrigé dans #95 (`init`, `stdin_open`, `tty`). Après correction : serveur restauré en marche, 15 ressources démarrées, `gf_db` « schéma à jour (version 4) » sans migration rejouée |
+| C12 | #95, preuve complète en local sur piles jetables | Une base en version 2 (migrations 1 et 2) a migré au démarrage jusqu'à la version 4 ; `scripts/sauvegarder.sh` (code 0), `scripts/restaurer.sh --verifier`, puis extraction et import dans la pile `sol-restore` du runbook. Le test a trouvé un défaut du runbook : le serveur restauré s'arrêtait aussitôt (« Ctrl-C pressed in server console », pas d'entrée standard) ; corrigé dans #95 (`init`, `stdin_open`, `tty`). Après correction : serveur restauré en marche, 15 ressources démarrées, `gf_db` « schéma à jour (version 4) » sans migration rejouée |
 | Smoke | #96 : `gf_audit` et `gf_inventory`, auparavant oubliées, sont vérifiées | La liste des ressources vérifiées est lue dans les lignes `ensure gf_` de `server-data/server.cfg` |
 
 Avec la preuve en production du 26/11, C12 passe à ✅ ; la variante « en CI »
@@ -409,7 +409,7 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   - [`architecture.md`](architecture.md), « Limites connues », dit que la
     logique Lua n'a pas de tests unitaires ; `tests/lua/` en contient.
 - **Faire** : une PR `docs` qui aligne ces trois points sur l'état réel.
-- **Preuve** : `gh api repos/quentingimenez/FiveMGunFight/rulesets` et le
+- **Preuve** : `gh api repos/quentingimenez/SOL/rulesets` et le
   contenu de `tests/lua/`.
 
 ## C16 — Délais, boucles par image et taille des fichiers
@@ -497,7 +497,7 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   ressources de [`architecture.md`](architecture.md) en oublie sept, l'ordre
   de démarrage quatre, [`debug-test.md`](debug-test.md) parle de « six
   ressources », [`docs/README.md`](README.md) n'indexe pas tous les
-  documents, et la liste `RESSOURCES_GUNFIGHT` de `tests/test_depot.py`
+  documents, et la liste `RESSOURCES_SOL` de `tests/test_depot.py`
   oublie cinq ressources ; aucune garde n'empêche un fichier de dépasser
   600 lignes (A6).
 - **Faire** : dériver la liste des ressources de `server.cfg` dans les
@@ -616,10 +616,10 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
 - **Preuve** : une PR Dependabot `npm` ouverte pour `discord-bot/` ; le
   déploiement de production tire l'image du bot sans dossier `discord-bot/`.
 - **Livré** : job `bot` de `docker.yml` (image
-  `ghcr.io/quentingimenez/fivemgunfight-discord-bot`, scan Trivy), écosystèmes
+  `ghcr.io/quentingimenez/sol-discord-bot`, scan Trivy), écosystèmes
   `npm` et `docker` de `/discord-bot` dans Dependabot, image tirée par
   `docker-compose.prod.yml` (`DISCORD_BOT_IMAGE_REF` pour un digest) et
-  gabarit Unraid `deploy/unraid/Gunfight-DiscordBot.xml`
+  gabarit Unraid `deploy/unraid/SOL-DiscordBot.xml`
   ([runbook](runbooks/deploiement-unraid.md#bot-discord)). Reste la preuve :
   première PR Dependabot `npm` et premier démarrage sur Unraid.
 

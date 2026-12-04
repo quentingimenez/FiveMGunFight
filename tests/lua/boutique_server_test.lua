@@ -21,7 +21,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_stats/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_stats/'
 local ALICE = 'license:alice'
 local DELAI_GARDE = 10000 -- ms : délai de garde d'une requête SQL sans réponse (boutique.lua)
 

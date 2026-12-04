@@ -7,7 +7,7 @@ local T = require('assert')
 local B = require('lobby_base')
 local F = require('fivem')
 
-local BASE = 'server-data/resources/[gunfight]/'
+local BASE = 'server-data/resources/[sol]/'
 local MONDES = { lobby = 0, attack = 1, redzone = 2 }
 
 -- Scripts serveur déclarés par le manifeste de gf_inventory, dans l'ordre.

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const avatar = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const avatar = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'avatar.js'));
 
 test('accepte les photos du forum Cfx.re', () => {

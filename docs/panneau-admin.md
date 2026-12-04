@@ -184,7 +184,7 @@ avec les droits des niveaux inférieurs :
   véhicule).
 
 Le fondateur est défini sur la machine hôte (`ADMIN_IDENTIFIERS`, ACE
-`gunfight.admin`), par l'un de ses identifiants (licence, Discord, Steam...). Il ne
+`sol.admin`), par l'un de ses identifiants (licence, Discord, Steam...). Il ne
 reçoit jamais de rôle. Connecté, il ne peut être banni ni par nom ni par id. Un
 ban posé sur lui hors ligne ne l'empêche pas d'entrer : la console écrit alors
 « ban n°X ignoré : fondateur », sans identifiant. Les rôles helper, modérateur et admin sont donnés par le
@@ -263,7 +263,7 @@ adresse IP n'y figure.
 La commande `journal [page]` (helper et plus) affiche le journal sans identifiant,
 par pages de 15 lignes. `journal effacer` (fondateur seul) efface tout le journal
 et laisse une ligne `journal_efface` avec le nombre de lignes effacées. Pour une
-lecture SQL sur la base `gunfight` :
+lecture SQL sur la base `sol` :
 
 ```sql
 SELECT created_at, admin_name, action, target_name, details

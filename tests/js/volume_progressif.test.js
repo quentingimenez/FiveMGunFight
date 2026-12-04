@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const RESSOURCES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]');
+const RESSOURCES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]');
 const CHARGEMENT = path.join(RESSOURCES, 'gf_loadscreen', 'html');
 const chargement = require(path.join(CHARGEMENT, 'js', 'chargement.js'));
 const musique = require(path.join(RESSOURCES, 'gf_lobby', 'html', 'js', 'musique.js'));

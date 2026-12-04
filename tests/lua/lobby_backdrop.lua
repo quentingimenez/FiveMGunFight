@@ -18,7 +18,7 @@ local function racineDuDepot()
     return '.'
 end
 
-dofile(racineDuDepot() .. '/server-data/resources/[gunfight]/gf_lobby/backdrop.lua')
+dofile(racineDuDepot() .. '/server-data/resources/[sol]/gf_lobby/backdrop.lua')
 
 local reussis, echecs = 0, 0
 

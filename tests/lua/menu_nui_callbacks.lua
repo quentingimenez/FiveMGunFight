@@ -18,7 +18,7 @@ local function repoRoot()
     return '.'
 end
 
-local RESOURCE = repoRoot() .. '/server-data/resources/[gunfight]/gf_menu/'
+local RESOURCE = repoRoot() .. '/server-data/resources/[sol]/gf_menu/'
 local TEST_CONFIG = {}
 
 local printed = {}

@@ -108,7 +108,7 @@ test('tickets : sujet du salon écrit puis relu', () => {
 // --- Transcript ---------------------------------------------------------------
 test('transcript : HTML échappé, photos limitées au CDN Discord', () => {
   const html = transcript.rendre({
-    serveur: 'Gunfight',
+    serveur: 'SOL PVP',
     salon: 'ticket-0001-jean',
     categorie: 'Support',
     proprietaire: 'Jean',
@@ -147,16 +147,16 @@ test('transcript : HTML échappé, photos limitées au CDN Discord', () => {
 // --- Embeds -------------------------------------------------------------------
 const reglages = {
   couleur: 0xe63946,
-  nomServeur: 'Gunfight',
+  nomServeur: 'SOL PVP',
   connexion: 'cfx.re/join/abc123',
   salonRegles: ID2,
-  invitation: 'https://discord.gg/gunfight',
+  invitation: 'https://discord.gg/sol',
 };
 
 test('embed de bienvenue : mention, compteur, photo et bouton de connexion', () => {
   const msg = embeds.bienvenue({
     membre: { id: ID, nom: 'Jean', avatar: 'https://cdn.discordapp.com/avatars/1/a.png' },
-    serveur: { nom: 'Gunfight', membres: 128, icone: null },
+    serveur: { nom: 'SOL PVP', membres: 128, icone: null },
     reglages,
   });
   assert.equal(msg.content, `<@${ID}>`);

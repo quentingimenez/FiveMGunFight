@@ -91,7 +91,7 @@ Règles d'application :
 - [`docs/killcam.md`](../killcam.md) — fonctionnement actuel de la killcam. Le
   rejeu de données décrit par cet ADR a été retiré (voir
   [ADR 0012](0012-killcam-video-pov.md)).
-- `server-data/resources/[gunfight]/gf_screen/html/app.js` — chemin
+- `server-data/resources/[sol]/gf_screen/html/app.js` — chemin
   `CfxTexture` → `readRenderTargetPixels` déjà validé en jeu.
 - [`docs/panneau-admin.md`](../panneau-admin.md) — limites de la capture
   d'images en NUI.

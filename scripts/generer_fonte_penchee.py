@@ -43,9 +43,9 @@ except ImportError as exc:
     sys.exit(2)
 
 RACINE = Path(__file__).resolve().parents[1]
-RESSOURCES = RACINE / "server-data" / "resources" / "[gunfight]"
+RESSOURCES = RACINE / "server-data" / "resources" / "[sol]"
 SOURCE = "saira-condensed-800.woff2"
-SORTIE = "gunfight-display-800-italic.woff2"
+SORTIE = "sol-display-800-italic.woff2"
 
 # Même inclinaison que l'oblique fabriquée par Chromium (1/4, soit 14°) : les
 # titres gardent leur dessin.
@@ -56,7 +56,7 @@ PENTE = 0.25
 MARGE = 60
 # « Saira » est un nom réservé par sa licence (OFL) : une version modifiée doit
 # en porter un autre.
-NOM = "Gunfight Display"
+NOM = "SOL Display"
 ESPACES = ("space", "uni00A0")
 
 
@@ -177,10 +177,10 @@ def _renommer(fonte, source: bytes) -> None:
     for identifiant, valeur in (
         (1, f"{NOM} ExtraBold"),
         (2, "Italic"),
-        (3, f"gunfight;GunfightDisplay-ExtraBoldItalic;{empreinte}"),
+        (3, f"sol;SOLDisplay-ExtraBoldItalic;{empreinte}"),
         (4, f"{NOM} ExtraBold Italic"),
         (5, "Version 1.000"),
-        (6, "GunfightDisplay-ExtraBoldItalic"),
+        (6, "SOLDisplay-ExtraBoldItalic"),
     ):
         noms.setName(valeur, identifiant, 3, 1, 0x409)
     fonte["post"].italicAngle = -math.degrees(math.atan(PENTE))

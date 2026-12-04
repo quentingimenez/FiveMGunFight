@@ -79,7 +79,7 @@ erreurs.
 Le ruleset actif se consulte avec l'API des rulesets :
 
 ```bash
-gh api repos/quentingimenez/FiveMGunFight/rulesets
+gh api repos/quentingimenez/SOL/rulesets
 ```
 
 `scripts/appliquer-protection.sh` et le fichier
@@ -91,8 +91,8 @@ nom, mais ce n'est plus la procédure d'application actuelle.
 ## Vérifier que la protection est active
 
 ```bash
-gh api repos/quentingimenez/FiveMGunFight/rulesets
-gh api repos/quentingimenez/FiveMGunFight/rulesets/<id>
+gh api repos/quentingimenez/SOL/rulesets
+gh api repos/quentingimenez/SOL/rulesets/<id>
 ```
 
 Attendu : un ruleset nommé « Protection de main », `enforcement: active`,

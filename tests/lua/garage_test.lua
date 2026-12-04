@@ -80,7 +80,7 @@ local env = setmetatable({
     },
 }, { __index = _G })
 
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/garage.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_inventory/garage.lua', 't', env))()
 local donner = assert(exportes.GiveVehicleToLocker, 'export GiveVehicleToLocker absent')
 local garage = assert(exportes.GetOwnedVehicles, 'export GetOwnedVehicles absent')
 local G = assert(env.GFGarage, 'GFGarage partagé avec server.lua')

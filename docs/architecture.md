@@ -6,7 +6,7 @@
 flowchart LR
   J["Joueurs<br/>FiveM"] -->|"30120 TCP/UDP"| S["Conteneur fxserver<br/>FXServer + txAdmin"]
   T["Navigateur<br/>admin"] -->|"40120 TCP<br/>txAdmin"| S
-  S -->|"mysql://gunfight@mariadb"| D[("Conteneur mariadb<br/>volume dbdata")]
+  S -->|"mysql://sol@mariadb"| D[("Conteneur mariadb<br/>volume dbdata")]
   S -->|"dev : bind mount"| V[("server-data/ du dépôt")]
   S -->|"prod : image GHCR"| I[("server-data embarqué<br/>dans l'image")]
   S --- X[("Volume txdata<br/>comptes txAdmin")]
@@ -34,19 +34,19 @@ démarrer une pile ambiguë.
 
 | Fichier | Rôle |
 |---|---|
-| `docker-compose.yml` | socle commun : services `fxserver` et `mariadb`, réseau, healthchecks, plafonds mémoire, volumes `txdata` et `dbdata` (noms `gunfight_txdata` / `gunfight_dbdata`), variables communes |
-| `docker-compose.dev.yml` | surcouche développement : build local (contexte `.`, argument `BUILD_SHA` avec repli `dev`) et bind mount `./server-data:/opt/fivem/server-data` ; garde les volumes du socle, donc une installation existante continue de fonctionner |
-| `docker-compose.prod.yml` | surcouche production : `image: ${IMAGE_REF:?...}`, `GF_SEED_MAPS: "true"`, volume `maps` monté sur `resources/[gunfight]/gf_maps/data`, volumes renommés `gunfight-prod-*`, aucun bind mount de `server-data/` |
+| `docker-compose.yml` | socle commun : services `fxserver` et `mariadb`, réseau, healthchecks, plafonds mémoire, volumes `txdata` et `dbdata` (noms `sol_txdata` / `sol_dbdata`), variables communes |
+| `docker-compose.dev.yml` | surcouche développement : build local (contexte `.`, argument `BUILD_SHA` avec repli `dev`) et bind mount `./server-data:/opt/fivem/server-data` ; garde les volumes du socle (un poste créé avant le renommage du projet a encore des volumes `gunfight_*`, voir le [runbook de renommage](runbooks/renommage-sol.md)) |
+| `docker-compose.prod.yml` | surcouche production : `image: ${IMAGE_REF:?...}`, `GF_SEED_MAPS: "true"`, volume `maps` monté sur `resources/[sol]/gf_maps/data`, volumes renommés `sol-prod-*`, aucun bind mount de `server-data/` |
 
 | Élément | Développement (socle + dev) | Production (socle + prod) |
 |---|---|---|
 | Image de `fxserver` | construite localement (`build:`, argument `BUILD_SHA`) | téléchargée depuis GHCR (`IMAGE_REF`) |
 | `server-data/` | bind mount du dépôt | fourni par l'image, aucun bind mount |
-| Maps | `server-data/resources/[gunfight]/gf_maps/data/` du dépôt | volume `maps` monté sur ce même chemin |
+| Maps | `server-data/resources/[sol]/gf_maps/data/` du dépôt | volume `maps` monté sur ce même chemin |
 | `GF_SEED_MAPS` | `"false"` (les maps du dépôt sont déjà là) | `"true"` (amorce `maps.json` si le volume n'en a pas) |
-| Volume txAdmin | `gunfight_txdata` | `gunfight-prod-txdata` |
-| Volume MariaDB | `gunfight_dbdata` | `gunfight-prod-dbdata` |
-| Volume maps | aucun | `gunfight-prod-maps` |
+| Volume txAdmin | `sol_txdata` | `sol-prod-txdata` |
+| Volume MariaDB | `sol_dbdata` | `sol-prod-dbdata` |
+| Volume maps | aucun | `sol-prod-maps` |
 | Lancement | `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml pull` puis `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` |
 
 Les volumes de production portent des noms distincts : un `up` lancé avec le
@@ -90,9 +90,9 @@ En production, `gf_maps/data` est monté depuis le volume `maps`. Docker recopie
 le contenu de l'image dans un volume nommé **neuf**, mais un volume créé vide
 (volume préparé à la main, déploiement antérieur au volume) peut ne pas contenir
 de `maps.json`. Après avoir généré `secrets.cfg`, `docker/entrypoint.sh` vérifie
-donc `$DATA/resources/[gunfight]/gf_maps/data/maps.json`. Si `GF_SEED_MAPS=true`
+donc `$DATA/resources/[sol]/gf_maps/data/maps.json`. Si `GF_SEED_MAPS=true`
 et que le fichier manque, il copie le modèle de l'image depuis
-`/opt/fivem/defaults/resources/[gunfight]/gf_maps/data/maps.json` et affiche
+`/opt/fivem/defaults/resources/[sol]/gf_maps/data/maps.json` et affiche
 « maps.json amorcé depuis le modèle de l'image ».
 
 - En développement, `GF_SEED_MAPS` vaut `"false"` : le dossier du dépôt est
@@ -108,9 +108,9 @@ et que le fichier manque, il copie le modèle de l'image depuis
 | Fichier | Rôle |
 |---|---|
 | `Dockerfile` | Debian `bookworm-slim` épinglé par digest, télécharge FXServer épinglé par `.fxserver-version` (la CI passe `FX_URL` et `FX_SHA256` ; le mode `FX_CHANNEL` reste un repli local), vérifie l'empreinte, copie `server-data/` dans `/opt/fivem/server-data/` et seulement les dossiers amorcés par l'entrypoint (maps, photos des menus, personnalisations de véhicules) dans `/opt/fivem/defaults/`, expose 30120/TCP-UDP et 40120/TCP, puis s'exécute en utilisateur non-root `fivem` (uid 10001) |
-| `docker-compose.yml` | `name: gunfight` fige le préfixe des volumes du dev quel que soit le nom du dossier ; deux services : `fxserver` (sans `build` ni `image`, sans `env_file` : les secrets sont montés dans `/run/secrets`, `cap_drop: ALL`, `no-new-privileges`, volume `txdata`, healthcheck HTTP sur `30120/dynamic.json`, plafond mémoire `${FXSERVER_MEMORY_LIMIT:-4g}`) et `mariadb:11.4` épinglée par digest (volume `dbdata`, secrets `_FILE`, `docker/mariadb.cnf`, montage `docker/db/init/` (scripts exécutés seulement sur volume vide ; le schéma vient des migrations de `gf_db`), réseau interne `backend`, plafond mémoire `${MARIADB_MEMORY_LIMIT:-2g}`) ; le serveur attend que la base soit `healthy` |
+| `docker-compose.yml` | `name: sol` fige le préfixe des volumes du dev quel que soit le nom du dossier ; deux services : `fxserver` (sans `build` ni `image`, sans `env_file` : les secrets sont montés dans `/run/secrets`, `cap_drop: ALL`, `no-new-privileges`, volume `txdata`, healthcheck HTTP sur `30120/dynamic.json`, plafond mémoire `${FXSERVER_MEMORY_LIMIT:-4g}`) et `mariadb:11.4` épinglée par digest (volume `dbdata`, secrets `_FILE`, `docker/mariadb.cnf`, montage `docker/db/init/` (scripts exécutés seulement sur volume vide ; le schéma vient des migrations de `gf_db`), réseau interne `backend`, plafond mémoire `${MARIADB_MEMORY_LIMIT:-2g}`) ; le serveur attend que la base soit `healthy` |
 | `docker-compose.dev.yml` | ajoute `build: .`, le bind mount `./server-data` et conserve l'utilisateur root pour que le montage Windows reste inscriptible |
-| `docker-compose.prod.yml` | utilise `${IMAGE_REF}` par digest, monte les quatre secrets, active l'amorçage des maps et renomme les volumes en `gunfight-prod-*` |
+| `docker-compose.prod.yml` | utilise `${IMAGE_REF}` par digest, monte les quatre secrets, active l'amorçage des maps et renomme les volumes en `sol-prod-*` |
 | `docker/entrypoint.sh` | lit les secrets dans `/run/secrets` (repli sur les variables en développement), valide `LICENSE_KEY`, génère `server-data/secrets.cfg` sous `umask 077`, remet le fichier en `chmod 600`, retire les variables secrètes de l'environnement, amorce `maps.json` si demandé, puis lance FXServer |
 | `server-data/server.cfg` | endpoints réseau, `exec secrets.cfg`, verrous réseau (`sv_scriptHookAllowed 0`, `sv_stateBagStrictMode true`, `sv_enableNetworkedSounds false`), ordre de démarrage des ressources, permissions admin |
 | `discord-bot/` | bot Discord (Node.js, discord.js) : bienvenue, tickets avec transcript en MP, giveaways ; service Compose `discord-bot` du profil `discord`, voir [`discord.md`](discord.md) |
@@ -153,7 +153,7 @@ les secrets. Ces invariants sont vérifiés par la classe `InfraDocker` de
 - **Plafonds mémoire** : 4 Go pour `fxserver`, 2 Go pour `mariadb`,
   surchargeables par `FXSERVER_MEMORY_LIMIT` / `MARIADB_MEMORY_LIMIT` dans
   `.env` (voir `.env.example`).
-- **Volumes historiques** : un volume `gunfight-prod-*` créé avant le passage
+- **Volumes historiques** : un volume `sol-prod-*` créé avant le passage
   non-root appartient à `root` et FXServer ne peut plus y écrire. La migration
   `chown -R 10001:10001` est décrite dans
   [`docs/runbooks/mise-a-jour.md`](runbooks/mise-a-jour.md).
@@ -167,7 +167,7 @@ les secrets. Ces invariants sont vérifiés par la classe `InfraDocker` de
 `mapmanager`, `spawnmanager`, `baseevents` — fournies par Cfx.re, non
 modifiées, démarrées avant nos ressources.
 
-### Ressources du jeu (`[gunfight]`)
+### Ressources du jeu (`[sol]`)
 
 | Ressource | Responsabilité | Fichiers |
 |---|---|---|
@@ -279,7 +279,7 @@ Tant qu'aucune map n'est cochée pour un mode, les zones de secours des
 
 ### Base MariaDB
 
-Base `gunfight`, utilisateur `gunfight`, réglages InnoDB/`utf8mb4` dans
+Base `sol`, utilisateur `sol`, réglages InnoDB/`utf8mb4` dans
 `docker/mariadb.cnf`. Le jeu utilise désormais cette base : les ressources
 `oxmysql` et `gf_stats` enregistrent kills, morts, parties et victoires dans la
 table `gf_stats_players`. La table `gf_admin_log` (migration `0005`) reçoit le

@@ -1,0 +1,402 @@
+-- =============================================================================
+--  gf_lobby - ETAT ET HELPERS
+--  Tables partagees, personnages, modes et construction de l'etat NUI.
+--  Module de chargement : les autres fichiers de la ressource lisent ses champs.
+-- =============================================================================
+
+GfLobbyEtat = {}
+local M = GfLobbyEtat
+
+local RESOURCE = GetCurrentResourceName()
+local ADMIN_ACE = 'sol.admin'
+
+local Players = {}   -- [src] = { identifier, character, partyId, inLobby, ... }
+local Parties = {}   -- [id]  = { id, leader, members = {src...}, selectedMode, launching }
+local Invites = {}   -- [src] = { partyId, from, expiresAt }
+
+-- File de recherche par escouade, fournie par queue.lua (chargé avant ce fichier).
+-- Les inscriptions survivent au lancement d'un match et sont visibles de tous.
+local Queue = LobbyQueue.new()
+
+-- Votes de carte : [src] = id du choix voté. Les votes des joueurs qui quittent
+-- la file ou l'escouade sont purgés pour ne jamais départager un match obsolète.
+local Votes = {}
+
+local function log(message)
+    print(('[gf_lobby] %s'):format(tostring(message)))
+end
+-- Version du build déployé : la convar gf_build_sha est posée par
+-- docker/entrypoint.sh depuis l'argument BUILD_SHA de l'image Docker (sha court
+-- du commit construit). Hors conteneur, elle est absente et on affiche « dev ».
+-- La valeur est filtrée : elle finit dans l'interface du lobby.
+local function buildSha()
+    local sha = tostring(GetConvar('gf_build_sha', '') or ''):gsub('%s+', '')
+    if not sha:match('^[%w._-]+$') then return 'dev' end
+    return sha
+end
+
+local function playerName(src)
+    return GetPlayerName(src) or ('Joueur %d'):format(src)
+end
+local function findIdentifier(src)
+    local identifiers = GetPlayerIdentifiers(src) or {}
+    for _, identifier in ipairs(identifiers) do
+        if identifier:sub(1, 8) == 'license:' then
+            return identifier, true
+        end
+    end
+    for _, identifier in ipairs(identifiers) do
+        if identifier:sub(1, 6) == 'fivem:'
+            or identifier:sub(1, 8) == 'discord:'
+            or identifier:sub(1, 6) == 'steam:' then
+            return identifier, true
+        end
+    end
+    return ('session:%d'):format(src), false
+end
+
+local function normalizeName(value)
+    if type(value) ~= 'string' then return '' end
+    local name = value:gsub('%c', ' ')
+    name = name:gsub('%s+', ' ')
+    name = name:gsub('^%s+', ''):gsub('%s+$', '')
+    return name
+end
+
+local function nameLength(name)
+    local length = utf8.len(name)
+    return length
+end
+
+-- Nom du personnage : l'éditeur n'a plus de champ nom, le pseudo FiveM du
+-- joueur sert partout. Ramené aux bornes de Config.Character (« Joueur N »
+-- si le pseudo est trop court, tronqué s'il est trop long).
+local function nomPersonnage(src)
+    local nom = normalizeName(GetPlayerName(src) or '')
+    local longueur = nameLength(nom)
+    if not longueur or longueur < Config.Character.nameMin then return ('Joueur %d'):format(src) end
+    if longueur > Config.Character.nameMax then
+        nom = nom:sub(1, utf8.offset(nom, Config.Character.nameMax + 1) - 1)
+    end
+    return nom
+end
+
+-- Plus grande date acceptée (secondes) : un nombre infini ou démesuré, forgé par
+-- un client, rendrait le personnage illisible une fois encodé.
+local CREATED_AT_MAX = 4294967295
+
+local function normalizeCharacter(raw)
+    if type(raw) ~= 'table' then return nil end
+
+    local name = normalizeName(raw.name)
+    local length = nameLength(name)
+    if not length or length < Config.Character.nameMin or length > Config.Character.nameMax then
+        return nil
+    end
+
+    local gender = raw.gender
+    if gender ~= 'male' and gender ~= 'female' then return nil end
+
+    local seed = tonumber(raw.seed)
+    if not seed or seed ~= seed or seed == math.huge or seed == -math.huge then return nil end
+    seed = math.floor(seed)
+    if seed < 1 or seed > 2147483647 then return nil end
+
+    local skin = tonumber(raw.skin)
+    if not skin or skin ~= skin then return nil end
+    skin = math.floor(skin)
+    if skin < 0 then skin = 0 end
+    if skin > Config.Character.skins - 1 then skin = Config.Character.skins - 1 end
+
+    local createdAt = tonumber(raw.createdAt)
+    if not (createdAt and createdAt >= 0 and createdAt <= CREATED_AT_MAX) then createdAt = os.time() end
+    local character = {
+        name = name,
+        gender = gender,
+        seed = seed,
+        skin = skin,
+        createdAt = math.floor(createdAt),
+    }
+    -- Personnage v1 sans apparence : le schéma produit les valeurs par défaut
+    -- du seed.
+    if type(GFLobbyAppearanceSchema) == 'table'
+        and type(GFLobbyAppearanceSchema.normalize) == 'function' then
+        character.appearance = GFLobbyAppearanceSchema.normalize(
+            raw.appearance, gender, seed, skin
+        )
+    end
+    return character
+end
+local function notify(src, message, level)
+    if not src or not message then return end
+    TriggerClientEvent('gf_lobby:notice', src, {
+        message = message,
+        level = level or 'info',
+    })
+end
+
+local function ensurePlayer(src)
+    local player = Players[src]
+    if player then return player end
+
+    local identifier, persistent = findIdentifier(src)
+    player = {
+        identifier = identifier,
+        persistent = persistent,
+        character = nil,        -- lu en base par characters.lua
+        characterReady = false, -- vrai quand la lecture a répondu (ou son délai passé)
+        stored = false,         -- vrai quand la base a répondu pour CE joueur (ligne lue ou absente)
+        saving = false,         -- une écriture de personnage est en attente de la base
+        temporary = false,      -- personnage provisoire : rien n'est enregistré
+        partyId = nil,
+        inLobby = false,
+        lastInvite = 0,
+        lastMode = 0,
+        lastPlayers = 0,
+        lastState = 0,
+        lastCreate = 0,
+        lastAppearance = 0,
+        lastVote = 0,
+    }
+    Players[src] = player
+    M.loadCharacter(src, player)
+    return player
+end
+
+-- Profil Cfx.re par joueur ([src] = { avatar, pseudo, depuis, titre }),
+-- rempli par cfx_serveur.lua quand le forum a répondu.
+M.Cfx = {}
+
+local function avatarOf(src)
+    local profil = M.Cfx[src]
+    return profil and profil.avatar or nil
+end
+
+-- Nom affiché (profil, escouade, invitations) : pseudo du profil Steam ou
+-- Discord trouvé par cfx_serveur.lua, sinon le pseudo FiveM. Le nom de
+-- personnage n'est plus saisi dans l'éditeur.
+local function displayNameOf(src)
+    local profil = M.Cfx[src]
+    if profil and type(profil.pseudo) == 'string' and profil.pseudo ~= '' then return profil.pseudo end
+    return playerName(src)
+end
+
+local function findParty(src)
+    local player = Players[src]
+    if not player or not player.partyId then return nil end
+    local party = Parties[player.partyId]
+    if not party then
+        player.partyId = nil
+        return nil
+    end
+    for _, member in ipairs(party.members) do
+        if member == src then return party end
+    end
+    player.partyId = nil
+    return nil
+end
+local function isModeAvailable(mode)
+    if not mode or mode.placeholder then return false end
+    if mode.resource and GetResourceState(mode.resource) ~= 'started' then return false end
+    return true
+end
+
+local function findMode(modeId)
+    if type(modeId) ~= 'string' then return nil end
+    for _, mode in ipairs(Config.Modes) do
+        if mode.id == modeId then return mode end
+    end
+    return nil
+end
+
+local function defaultModeId()
+    local preferred = findMode(Config.DefaultMode)
+    if isModeAvailable(preferred) then return preferred.id end
+    for _, mode in ipairs(Config.Modes) do
+        if isModeAvailable(mode) then return mode.id end
+    end
+    return Config.DefaultMode
+end
+
+-- Joueurs et places par mode : { attack = 30, redzone = false }, puis { redzone = 100 }
+-- (sans entrée : pas de plafond). false : mode indisponible.
+-- gf_core renvoie deux nombres, la liste des joueurs n'est jamais copiée.
+local function compterModes()
+    local compte, places = {}, {}
+    for _, mode in ipairs(Config.Modes) do
+        if isModeAvailable(mode) then
+            local ok, nombre, maxPlayers = pcall(function()
+                return exports.gf_core:CountPlayersInMode(mode.id)
+            end)
+            compte[mode.id] = ok and tonumber(nombre) or 0
+            places[mode.id] = ok and tonumber(maxPlayers) or nil
+        else
+            compte[mode.id] = false
+        end
+    end
+    return compte, places
+end
+
+local function modesForState(compte, places)
+    local modes = {}
+    for _, mode in ipairs(Config.Modes) do
+        modes[#modes + 1] = {
+            id = mode.id,
+            label = mode.label,
+            short = mode.short,
+            description = mode.description,
+            icon = mode.icon,
+            players = compte[mode.id] or 0,
+            maxPlayers = places[mode.id],
+            minPlayers = mode.minPlayers or 1,
+            available = compte[mode.id] ~= false,
+            placeholder = mode.placeholder == true,
+        }
+    end
+    return modes
+end
+
+local function setBucket(src, partyId)
+    local player = Players[src]
+    if not player or not player.inLobby then return end
+    pcall(SetPlayerRoutingBucket, src, Config.BucketBase + partyId)
+end
+local function buildState(src)
+    local player = Players[src]
+    if not player then return nil end
+
+    local party = findParty(src)
+    -- File, joueurs par mode et nombre en ligne : calcul commun à tout le lobby.
+    local resume = M.resume()
+    local members = {}
+    local memberIds = party and party.members or { src }
+    for _, member in ipairs(memberIds) do
+        local memberPlayer = Players[member]
+        if memberPlayer and memberPlayer.inLobby then
+            members[#members + 1] = {
+                id = member,
+                name = playerName(member),
+                displayName = displayNameOf(member),
+                avatar = avatarOf(member),
+                slot = #members + 1,
+                isLeader = not party or member == party.leader,
+                isSelf = member == src,
+                inLobby = true,
+                character = memberPlayer.character,
+            }
+        end
+    end
+
+    return {
+        serverName = Config.ServerName,
+        build = buildSha(),
+        online = resume.online,
+        -- Le client bloque la sélection et le lancement pendant ce délai : il
+        -- doit connaître le cooldown du serveur pour ne pas se le faire refuser.
+        modeCooldownMs = (Config.Party.modeCooldown or 1) * 1000,
+        limits = {
+            partyMax = Config.Party.maxSize,
+            nameMin = Config.Character.nameMin,
+            nameMax = Config.Character.nameMax,
+            skins = Config.Character.skins,
+            maxTattoos = Config.Character.maxTattoos or 24,
+            maxTattoosPerZone = Config.Character.maxTattoosPerZone or 4,
+        },
+        me = {
+            id = src,
+            name = playerName(src),
+            displayName = displayNameOf(src),
+            character = player.character,
+            isLeader = not party or party.leader == src,
+            inLobby = player.inLobby,
+            cfx = M.Cfx[src],
+        },
+        party = party and {
+            id = party.id,
+            leaderId = party.leader,
+            leaderName = displayNameOf(party.leader),
+            maxSize = Config.Party.maxSize,
+            size = #members,
+            selectedMode = party.selectedMode,
+            launching = party.launching == true,
+            members = members,
+        } or {
+            id = 0,
+            leaderId = src,
+            leaderName = displayNameOf(src),
+            maxSize = Config.Party.maxSize,
+            size = #members,
+            selectedMode = defaultModeId(),
+            launching = false,
+            members = members,
+        },
+        modes = modesForState(resume.modes, resume.places),
+        queue = M.queueState(src),
+    }
+end
+
+-- Joueurs à qui envoyer l'état complet au prochain tick : dix changements dans
+-- la même escouade (retour de match, départ groupé) ne font qu'un envoi chacun.
+local enAttente = {}
+local envoiPrevu = false
+
+local function sendState(src)
+    enAttente[src] = nil
+    -- Personnage pas encore lu en base : pas d'état, sinon la NUI ouvrirait le
+    -- créateur à tort (app.js, applyState). characters.lua renverra l'état ensuite.
+    local player = Players[src]
+    if not player or not player.characterReady then return end
+    local state = buildState(src)
+    if state then
+        TriggerClientEvent('gf_lobby:state', src, state)
+    end
+end
+
+local function envoyerEnAttente()
+    envoiPrevu = false
+    for src in pairs(enAttente) do
+        enAttente[src] = nil
+        local player = Players[src]
+        -- Parti en match ou déconnecté entre-temps : rien à lui envoyer.
+        if player and player.inLobby then sendState(src) end
+    end
+end
+
+-- L'escouade a changé : chaque membre présent reçoit l'état complet, une fois.
+local function broadcastParty(partyId)
+    local party = Parties[partyId]
+    if not party then return end
+    for _, member in ipairs(party.members) do enAttente[member] = true end
+    if not envoiPrevu then
+        envoiPrevu = true
+        SetTimeout(0, envoyerEnAttente)
+    end
+end
+
+M.RESOURCE = RESOURCE
+M.ADMIN_ACE = ADMIN_ACE
+M.Players = Players
+M.Parties = Parties
+M.Invites = Invites
+M.Queue = Queue
+M.Votes = Votes
+M.log = log
+M.notify = notify
+M.ensurePlayer = ensurePlayer
+M.displayNameOf = displayNameOf
+M.nomPersonnage = nomPersonnage
+M.avatarOf = avatarOf
+M.findParty = findParty
+M.findIdentifier = findIdentifier
+M.normalizeCharacter = normalizeCharacter
+M.isModeAvailable = isModeAvailable
+M.findMode = findMode
+M.defaultModeId = defaultModeId
+M.compterModes = compterModes
+M.setBucket = setBucket
+M.buildState = buildState
+M.sendState = sendState
+M.broadcastParty = broadcastParty
+-- Fournis par fichier.lua, chargé ensuite.
+M.resume = nil
+M.queueState = nil

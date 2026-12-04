@@ -21,10 +21,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GUNFIGHT = ROOT / 'server-data/resources/[gunfight]'
-CONFIG = GUNFIGHT / 'gf_core/config.lua'
-PHOTOS = GUNFIGHT / 'gf_thumbs/thumbs/weapons'
-SORTIE = GUNFIGHT / 'gf_menu/html/data/coloris.json'
+SOL = ROOT / 'server-data/resources/[sol]'
+CONFIG = SOL / 'gf_core/config.lua'
+PHOTOS = SOL / 'gf_thumbs/thumbs/weapons'
+SORTIE = SOL / 'gf_menu/html/data/coloris.json'
 
 # Mots de couleur des packs, du plus long au plus court (BLUE2 avant BLUE).
 COULEURS = {

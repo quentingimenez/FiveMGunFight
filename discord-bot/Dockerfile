@@ -1,5 +1,5 @@
 # =============================================================================
-#  Bot Discord du serveur Gunfight (bienvenue, tickets, giveaways).
+#  Bot Discord du serveur SOL PVP (bienvenue, tickets, giveaways).
 #  Publié par la CI (docker.yml, job bot) et construit en local par
 #  docker-compose.yml (service discord-bot, profil « discord »).
 #  Image de base épinglée par digest ; dépendances figées par package-lock.json.

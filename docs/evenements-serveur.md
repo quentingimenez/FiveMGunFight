@@ -1,6 +1,6 @@
 # Événements serveur (client → serveur)
 
-Ce document décrit la surface réseau de FiveMGunFight : les événements qu'un
+Ce document décrit la surface réseau de SOL : les événements qu'un
 client peut envoyer au serveur, ce que le serveur vérifie avant de les traiter,
 et les rate-limits associés. Il est vérifié par
 [`tests/test_evenements.py`](../tests/test_evenements.py) : tout

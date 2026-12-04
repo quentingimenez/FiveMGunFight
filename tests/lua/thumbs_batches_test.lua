@@ -2,7 +2,7 @@
 -- Une photo livrée avec la ressource (fichier local) ne passe jamais par le serveur,
 -- sauf si elle a été refaite pendant la session (gf_thumbs:updated).
 local root = os.getenv('GF_ROOT') or '.'
-local path = root .. '/server-data/resources/[gunfight]/gf_thumbs/'
+local path = root .. '/server-data/resources/[sol]/gf_thumbs/'
 local handlers, exported, batches = {}, {}, {}
 local timeout, fail = nil, false
 local fichiers = { ['thumbs/weapons/LOCAL1.png'] = '_PNG' }
@@ -36,10 +36,10 @@ local env = setmetatable({
     end,
 }, { __index = _G })
 -- FiveM utilise p:resolve(...), la fonction stockée reçoit implicitement p.
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/crash_marker.lua', 't', env))()
 env.GetGameTimer = env.GetGameTimer or function() return 0 end
 env.GlobalState = env.GlobalState or {}
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_thumbs/index.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_thumbs/index.lua', 't', env))()
 assert(loadfile(path .. 'client.lua', 't', env))()
 local ids = {}
 for i = 1, 20 do ids[i] = tostring(i) end

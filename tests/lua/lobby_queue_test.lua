@@ -21,7 +21,7 @@ local function repoRoot()
     return '.'
 end
 
-local RESOURCE = repoRoot() .. '/server-data/resources/[gunfight]/gf_lobby/'
+local RESOURCE = repoRoot() .. '/server-data/resources/[sol]/gf_lobby/'
 
 local passed, failed = 0, 0
 

@@ -1,5 +1,5 @@
 # =============================================================================
-#  Image du serveur FiveM Gunfight
+#  Image du serveur FiveM SOL PVP
 #  - Debian minimal + FXServer (version Linux officielle de Cfx.re)
 #  - Les scripts (server-data) sont copiés dans l'image ET peuvent être
 #    remplacés par un dossier monté en développement (docker-compose.dev.yml)
@@ -86,11 +86,11 @@ COPY --chown=10001:10001 server-data/ /opt/fivem/server-data/
 # véhicules). Copier tout server-data une seconde fois doublait la couche de
 # 4 Go de l'image, pour une quinzaine de Mo utiles.
 RUN set -eux; \
-    d='/opt/fivem/defaults/resources/[gunfight]'; \
+    d='/opt/fivem/defaults/resources/[sol]'; \
     mkdir -p "$d/gf_maps" "$d/gf_thumbs" "$d/gf_vehicles"; \
-    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_maps/data' "$d/gf_maps/"; \
-    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs' "$d/gf_thumbs/"; \
-    cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom' "$d/gf_vehicles/"
+    cp -a '/opt/fivem/server-data/resources/[sol]/gf_maps/data' "$d/gf_maps/"; \
+    cp -a '/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs' "$d/gf_thumbs/"; \
+    cp -a '/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom' "$d/gf_vehicles/"
 
 # Droits de l'utilisateur fivem, donnés à la copie (--chown) et dans l'étape
 # base pour FXServer ; un chown -R ici réécrirait tout server-data dans une

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]', 'gf_killcam', 'html');
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]', 'gf_killcam', 'html');
 const Photos = require(path.join(HTML, 'photos.js'));
 const Incrustation = require(path.join(HTML, 'incrustation.js'));
 const URL_A = 'https://cfx-nui-gf_thumbs/thumbs/weapons/A.png';

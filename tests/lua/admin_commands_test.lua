@@ -22,7 +22,7 @@ local function repoRoot()
     return '.'
 end
 
-local RESOURCES = repoRoot() .. '/server-data/resources/[gunfight]/'
+local RESOURCES = repoRoot() .. '/server-data/resources/[sol]/'
 
 local ADMIN_REQUIS = 'Réservé aux administrateurs. Ouvre la console (F8) et tape whoami pour voir ton identifiant.'
 local IDENTIFIANTS = 'Identifiants : license:abc, fivem:42, discord:99'

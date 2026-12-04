@@ -29,9 +29,9 @@ local env = setmetatable({
     SetPedArmour = function(_, value) armour = value end,
     SetFallDamageMultiplier = stub, SetFallDamageLandOnFootMultiplier = stub, SetPlayerKillFallHeight = stub,
 }, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/chute.lua', 't', env))()
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/client.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/crash_marker.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/chute.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/client.lua', 't', env))()
 events['gf_core:giveWeapons']({ { name = 'A', ammo = 30 }, { name = 'B', ammo = 20, components = { 'SIGHT' } } }, 70)
 weapons.B = 4
 local before = componentCalls

@@ -20,12 +20,12 @@
 #  Ports : jeu 30121 (TCP/UDP), txAdmin 127.0.0.1:40121. La production garde
 #  30120 et 40120 : les deux piles peuvent tourner côte à côte.
 # =============================================================================
-name: gunfight-staging
+name: sol-staging
 
 services:
   fxserver:
     image: ${STAGING_IMAGE_REF:?Definis STAGING_IMAGE_REF (digest @sha256:...) pour la preproduction}
-    container_name: gunfight-staging-fxserver
+    container_name: sol-staging-fxserver
     restart: unless-stopped
     mem_limit: ${FXSERVER_MEMORY_LIMIT:-4g}
     environment:
@@ -37,8 +37,8 @@ services:
       GF_SEED_MAPS: "true"
       # Photos et customs de véhicules : complétés depuis l'image.
       GF_SEED_DATA: "true"
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gunfight}
-      MARIADB_USER: ${MARIADB_USER:-gunfight}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-sol}
+      MARIADB_USER: ${MARIADB_USER:-sol}
       # Neutralisation : les valeurs utiles viennent de /run/secrets, jamais de
       # l'environnement (même logique que la production).
       LICENSE_KEY: ""
@@ -67,10 +67,10 @@ services:
       start_period: 120s
     volumes:
       - txdata:/opt/fivem/txData
-      - maps:/opt/fivem/server-data/resources/[gunfight]/gf_maps/data
-      - characters:/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data
-      - thumbs:/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs
-      - vehicles:/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom
+      - maps:/opt/fivem/server-data/resources/[sol]/gf_maps/data
+      - characters:/opt/fivem/server-data/resources/[sol]/gf_lobby/data
+      - thumbs:/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs
+      - vehicles:/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom
     depends_on:
       mariadb:
         condition: service_healthy
@@ -86,12 +86,12 @@ services:
 
   mariadb:
     image: mariadb:11.4@sha256:3142de550b6cd60c30636e2b260eb2f923fe10a5675e88dc86a8ea09eacda8c5
-    container_name: gunfight-staging-mariadb
+    container_name: sol-staging-mariadb
     restart: unless-stopped
     mem_limit: ${MARIADB_MEMORY_LIMIT:-2g}
     environment:
-      MARIADB_DATABASE: ${MARIADB_DATABASE:-gunfight}
-      MARIADB_USER: ${MARIADB_USER:-gunfight}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-sol}
+      MARIADB_USER: ${MARIADB_USER:-sol}
       # Mots de passe lus dans les fichiers secrets, jamais dans l'environnement.
       MARIADB_ROOT_PASSWORD: ""
       MARIADB_PASSWORD: ""
@@ -103,7 +103,7 @@ services:
       - db_password
     volumes:
       - dbdata:/var/lib/mysql
-      - ./docker/mariadb.cnf:/etc/mysql/conf.d/zz-gunfight.cnf:ro
+      - ./docker/mariadb.cnf:/etc/mysql/conf.d/zz-sol.cnf:ro
       - ./docker/db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -130,17 +130,17 @@ networks:
 volumes:
   # Noms explicites : jamais partagés avec la production ni avec le dev.
   txdata:
-    name: gunfight-staging-txdata
+    name: sol-staging-txdata
   dbdata:
-    name: gunfight-staging-dbdata
+    name: sol-staging-dbdata
   maps:
-    name: gunfight-staging-maps
+    name: sol-staging-maps
   characters:
-    name: gunfight-staging-characters
+    name: sol-staging-characters
   thumbs:
-    name: gunfight-staging-thumbs
+    name: sol-staging-thumbs
   vehicles:
-    name: gunfight-staging-vehicles
+    name: sol-staging-vehicles
 
 secrets:
   # Mêmes noms et mêmes chemins que la production : la préproduction vérifie

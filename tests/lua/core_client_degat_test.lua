@@ -9,7 +9,7 @@
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 
-local dossier = (os.getenv('GF_ROOT') or '.') .. '/server-data/resources/[gunfight]/gf_core/'
+local dossier = (os.getenv('GF_ROOT') or '.') .. '/server-data/resources/[sol]/gf_core/'
 
 -- Un client neuf : écouteurs par nom d'événement, appels à ApplyDamageToPed, et
 -- `etat.mort` que le test peut changer. Les natives absentes ne font rien.

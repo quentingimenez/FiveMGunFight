@@ -10,19 +10,19 @@ Le schéma de `gf_stats` est désormais créé et mis à jour par la ressource
 `gf_db` au démarrage de FXServer, via `oxmysql` : il est donc appliqué même sur
 une base existante. Les migrations et leur somme sont enregistrées dans la
 table `gf_schema_version`. Les fichiers de migration ne vont pas ici : ils se
-trouvent dans `server-data/resources/[gunfight]/gf_db/migrations/`.
+trouvent dans `server-data/resources/[sol]/gf_db/migrations/`.
 
 ## Ajouter une migration
 
 1. Crée un fichier `NNNN_nom.sql` dans
-   `server-data/resources/[gunfight]/gf_db/migrations/`, en numérotant à partir
+   `server-data/resources/[sol]/gf_db/migrations/`, en numérotant à partir
    de `0001`, sans trou, avec un nom en minuscules, chiffres et underscores.
    Le SQL doit rester idempotent (`CREATE TABLE IF NOT EXISTS`,
    `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`…) : MariaDB valide
    implicitement le DDL et une migration interrompue peut être rejouée au
    démarrage suivant.
 2. Ajoute l'entrée correspondante dans
-   `server-data/resources/[gunfight]/gf_db/migrations.lua` :
+   `server-data/resources/[sol]/gf_db/migrations.lua` :
    `{ version = N, nom = '...', fichier = 'migrations/NNNN_nom.sql' }`.
 3. Redémarre FXServer pour que `gf_db` applique la migration en attente.
 

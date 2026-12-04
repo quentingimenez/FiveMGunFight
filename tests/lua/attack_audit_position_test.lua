@@ -10,7 +10,7 @@
 local racine = os.getenv('GF_ROOT') or '.'
 package.path = racine .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
-local base = racine .. '/server-data/resources/[gunfight]/'
+local base = racine .. '/server-data/resources/[sol]/'
 
 -- Scripts serveur du manifeste, dans l'ordre (mode.lua, l'inscription à gf_core,
 -- est hors du sujet) : un fichier oublié dans fxmanifest.lua fait échouer le test.

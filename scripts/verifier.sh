@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Vérifications du dépôt FiveMGunFight.
+#  Vérifications du dépôt SOL.
 #
 #  Usage : bash scripts/verifier.sh
 #
@@ -331,7 +331,7 @@ else
     image_ref_definie=1
   fi
   if [ "$image_ref_definie" -eq 0 ]; then
-    IMAGE_REF="exemple.invalid/gunfight:test"
+    IMAGE_REF="exemple.invalid/sol:test"
     export IMAGE_REF
     image_ref_temporaire=1
   fi

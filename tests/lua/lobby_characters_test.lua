@@ -13,7 +13,7 @@ local F = require('fivem')
 local J = require('json')
 local DB = require('characters_db')
 
-local RESOURCE = 'server-data/resources/[gunfight]/gf_lobby/'
+local RESOURCE = 'server-data/resources/[sol]/gf_lobby/'
 local FILE = 'data/characters.json'
 local TIMEOUT, RETRY = 5000, 5000
 -- Profil du forum : sans rapport, et il appelle le réseau au chargement.

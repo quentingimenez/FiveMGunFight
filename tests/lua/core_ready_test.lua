@@ -12,7 +12,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local CORE = 'server-data/resources/[gunfight]/gf_core/'
+local CORE = 'server-data/resources/[sol]/gf_core/'
 local SRC = 7
 local PED = 70
 local SPAWN = { x = 1500.0, y = -600.0, z = 40.0 }

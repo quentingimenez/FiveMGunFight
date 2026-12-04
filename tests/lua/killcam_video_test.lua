@@ -13,7 +13,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 local PARTIE = 131072
 -- Débit annoncé par le serveur pour une limite de 600 fragments/s (server.cfg) : 682333 o/s.
 local DEBIT = 682333

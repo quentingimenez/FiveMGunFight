@@ -14,7 +14,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_stats/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_stats/'
 
 -- Borne de GFEconomie.montantOffert (economie.lua : DON_MAX = 1000000).
 -- Sabotage V3 : relâcher cette borne à 10 000 000 doit rougir les cas

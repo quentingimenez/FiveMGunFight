@@ -233,7 +233,7 @@ class ScenariosFournis(unittest.TestCase):
         attendu = etapes[1]["attendre"]
         self.assertTrue(attendu.startswith("[gf_attack] "), attendu)
         source = (
-            RACINE / "server-data" / "resources" / "[gunfight]" / "gf_attack" / "server.lua"
+            RACINE / "server-data" / "resources" / "[sol]" / "gf_attack" / "server.lua"
         ).read_text(encoding="utf-8")
         self.assertIn(attendu.removeprefix("[gf_attack] "), source, "message absent de gf_attack")
         self.assertEqual(etapes[2], {"absent": "SCRIPT ERROR"})

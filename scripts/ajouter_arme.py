@@ -45,13 +45,13 @@ import doublons_modeles  # noqa: E402
 import poids_modeles  # noqa: E402
 
 RACINE = Path(__file__).resolve().parent.parent
-GUNFIGHT = RACINE / "server-data" / "resources" / "[gunfight]"
-RESSOURCE = GUNFIGHT / "gf_weapons"
+SOL = RACINE / "server-data" / "resources" / "[sol]"
+RESSOURCE = SOL / "gf_weapons"
 MANIFESTE = RESSOURCE / "fxmanifest.lua"
 INDEX = RESSOURCE / "data" / "index.json"
-CONFIG_CORE = GUNFIGHT / "gf_core" / "config.lua"
-DOSSIER_STREAM = "[gunfight]/gf_weapons/stream"
-PHOTOS = GUNFIGHT / "gf_thumbs" / "thumbs" / "weapons"
+CONFIG_CORE = SOL / "gf_core" / "config.lua"
+DOSSIER_STREAM = "[sol]/gf_weapons/stream"
+PHOTOS = SOL / "gf_thumbs" / "thumbs" / "weapons"
 NL = "\n"
 
 MODELES = {".ydr", ".ytd", ".yft"}

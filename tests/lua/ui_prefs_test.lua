@@ -10,7 +10,7 @@ local T = require('assert')
 local F = require('fivem')
 local J = require('json')
 
-local BASE = 'server-data/resources/[gunfight]/gf_ui/'
+local BASE = 'server-data/resources/[sol]/gf_ui/'
 local TOUT = { hitmarker = true, killfeed = true, killcam = true }
 
 -- ------------------------------------------------------------------ module pur

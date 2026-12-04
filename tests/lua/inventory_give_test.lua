@@ -140,7 +140,7 @@ local env = setmetatable({
     end,
 }, { __index = _G })
 
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/coloris.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_inventory/coloris.lua', 't', env))()
 -- Les coloris peuvent lever une erreur après l'écriture (cas 14) : le bouchon ne lève qu'à ce moment.
 do
     local coloris = env.GFInventaireColoris
@@ -150,8 +150,8 @@ do
         return manquantsReels(...)
     end
 end
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/custom.lua', 't', env))()
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_inventory/server.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_inventory/custom.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_inventory/server.lua', 't', env))()
 
 local give = assert(commands.give, 'commande /give absente du serveur')
 

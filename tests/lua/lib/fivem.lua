@@ -11,7 +11,7 @@
 --    local F = require('fivem')
 --    local sb = F.sandbox({ resource = 'gf_menu' })
 --    for _, f in ipairs({ 'config.lua', 'client.lua' }) do
---        sb:load('server-data/resources/[gunfight]/gf_menu/' .. f)
+--        sb:load('server-data/resources/[sol]/gf_menu/' .. f)
 --    end
 --    sb:runThread(1) ; sb:advance(5000) ; sb:nuiCall('ready', {})
 -- =============================================================================

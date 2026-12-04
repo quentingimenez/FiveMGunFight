@@ -15,7 +15,7 @@ function bienvenue({ membre, serveur, reglages }) {
   const lignes = [
     `Bienvenue sur **${serveur.nom}**, <@${membre.id}> !`,
     '',
-    '🔫 Serveur FiveM **Gunfight** : attaque de zone, redzone, koth...',
+    '🔫 Serveur FiveM **SOL PVP** : attaque de zone, redzone, koth...',
   ];
   if (reglages.salonRegles) lignes.push(`📜 Lis le règlement dans <#${reglages.salonRegles}> avant de jouer.`);
   lignes.push('🎫 Une question ? Ouvre un ticket, le staff te répond.');

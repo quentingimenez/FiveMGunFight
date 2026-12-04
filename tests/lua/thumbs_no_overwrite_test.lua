@@ -34,8 +34,8 @@ local function updatedCount()
     return count
 end
 
-sb:load('server-data/resources/[gunfight]/gf_core/rate_limit.lua')
-sb:load('server-data/resources/[gunfight]/gf_thumbs/server.lua')
+sb:load('server-data/resources/[sol]/gf_core/rate_limit.lua')
+sb:load('server-data/resources/[sol]/gf_thumbs/server.lua')
 
 -- Photo existante : une capture automatique ne doit pas l'écraser.
 sb:emit('gf_thumbs:save', 'weapons', 'WEAPON_TEST', 'data:image/png;base64,abc', true)

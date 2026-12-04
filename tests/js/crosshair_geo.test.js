@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const GEO_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const GEO_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_menu', 'html', 'js', 'crosshair_geo.js');
 const geo = require(GEO_JS);
 

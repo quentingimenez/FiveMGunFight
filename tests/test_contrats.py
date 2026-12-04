@@ -1,4 +1,4 @@
-"""Tests du registre des contrats entre ressources FiveMGunFight.
+"""Tests du registre des contrats entre ressources SOL.
 
 Couvre les extracteurs purs de `scripts/contrats.py` (exports fournis et
 consommés, événements, state bags, dépendances), le calcul de la dette

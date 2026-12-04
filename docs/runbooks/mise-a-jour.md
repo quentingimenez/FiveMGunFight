@@ -12,7 +12,7 @@ récente, accès au VPS, `scripts/deployer.sh` et `scripts/verifier-sante.sh`.
 ## 0. Migrer les volumes avant le premier démarrage non-root
 
 Le conteneur tourne désormais avec l'utilisateur `fivem` (uid 10001). Un volume
-`gunfight-prod-txdata` ou `gunfight-prod-maps` créé par l'ancienne image root
+`sol-prod-txdata` ou `sol-prod-maps` créé par l'ancienne image root
 appartient encore à `root` : FXServer ne pourra pas y écrire. Fais cette
 migration **une seule fois**, serveur arrêté, avant le premier `up` de l'image
 durcie :
@@ -20,8 +20,8 @@ durcie :
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml stop fxserver
 docker run --rm \
-  -v gunfight-prod-txdata:/data/txdata \
-  -v gunfight-prod-maps:/data/maps \
+  -v sol-prod-txdata:/data/txdata \
+  -v sol-prod-maps:/data/maps \
   --user 0:0 --entrypoint sh \
   debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e \
   -c 'chown -R 10001:10001 /data/txdata /data/maps && ls -ld /data/txdata /data/maps'
@@ -35,13 +35,13 @@ volumes d'un autre environnement.
 ## 1. Identifier le digest
 
 ```bash
-docker buildx imagetools inspect ghcr.io/<compte>/fivemgunfight:v1.2.3
+docker buildx imagetools inspect ghcr.io/<compte>/sol:v1.2.3
 ```
 
 Relève la ligne `Digest: sha256:…` et forme la référence complète :
 
 ```bash
-export IMAGE='ghcr.io/<compte>/fivemgunfight@sha256:<64 hex>'
+export IMAGE='ghcr.io/<compte>/sol@sha256:<64 hex>'
 ```
 
 Un tag seul est refusé par `deployer.sh` : il peut être réécrit et rend le

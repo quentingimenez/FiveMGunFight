@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Commande unique de vérification du dépôt FiveMGunFight.
+#  Commande unique de vérification du dépôt SOL.
 #
 #  Usage : bash scripts/verifier-docker.sh
 #
@@ -15,7 +15,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 
-image="${GF_VERIFIER_IMAGE:-gunfight-verifier:local}"
+image="${GF_VERIFIER_IMAGE:-sol-verifier:local}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker est requis : démarre Docker Desktop." >&2

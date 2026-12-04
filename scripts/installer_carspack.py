@@ -341,7 +341,7 @@ def manifeste(plan: Plan) -> str:
         "game 'gta5'",
         "",
         "name 'carspack'",
-        f"description 'Gunfight : {len(plan.voitures)} voitures (pack hors Git)'",
+        f"description 'SOL PVP : {len(plan.voitures)} voitures (pack hors Git)'",
         "",
         "files {",
         "    'vehicules.json',",

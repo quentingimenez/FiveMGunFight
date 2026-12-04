@@ -21,11 +21,11 @@ procédures de production.
 | État HTTP | `http://127.0.0.1:30120/info.json`, `/dynamic.json`, `/players.json` | — | ne publie pas la sortie brute : elle contient la configuration et des identifiants |
 | Panneau txAdmin | `http://127.0.0.1:40120` | `TXADMIN=true` (défaut) | publié uniquement sur la boucle locale ; voir section 9 du README |
 | Journaux du serveur | `docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f fxserver` | — | `--since 10m`, `--tail 200` pour cibler |
-| Console du serveur | `console.bat` ou `docker attach gunfight-fxserver` | `stdin_open`/`tty` du service | `Ctrl+P` puis `Ctrl+Q` pour se détacher sans arrêter |
-| MariaDB | `docker compose ... exec mariadb mariadb -u gunfight -p gunfight` | `.env` (`MARIADB_*`) | aucun port exposé sur l'hôte ; tables du jeu créées par les migrations de `gf_db` |
+| Console du serveur | `console.bat` ou `docker attach sol-fxserver` | `stdin_open`/`tty` du service | `Ctrl+P` puis `Ctrl+Q` pour se détacher sans arrêter |
+| MariaDB | `docker compose ... exec mariadb mariadb -u sol -p sol` | `.env` (`MARIADB_*`) | aucun port exposé sur l'hôte ; tables du jeu créées par les migrations de `gf_db` |
 | Fichiers montés | `server-data/` | `docker-compose.dev.yml` | les modifications Lua/NUI sont prises en compte sans reconstruire l'image |
 | Personnages | table `gf_characters` de MariaDB | `gf_lobby/config.lua` (`Config.CharacterStore`) | `resetchar` dans la console F8 pour repartir de zéro ; l'ancien `gf_lobby/data/characters.json` (ignoré par Git) ne sert qu'à l'import |
-| Maps | `server-data/resources/[gunfight]/gf_maps/data/maps.json` | `gf_maps/server.lua` | suivi par Git ; sauvegarde-le après une création volontaire |
+| Maps | `server-data/resources/[sol]/gf_maps/data/maps.json` | `gf_maps/server.lua` | suivi par Git ; sauvegarde-le après une création volontaire |
 | Console de jeu | **F8** (client) | client FiveM | `connect`, `quit`, `reconnect` ; commandes sans barre oblique (`lobbyui`, `attack`, `redzone`, `lobby`) ; la touche **T** n'ouvre plus rien (chat retiré) |
 | Éditeur de maps | `editor` (admin, console F8) | `gf_maps` | voir section 5 du README |
 | Tests locaux | `bash scripts/verifier-docker.sh` | `scripts/`, `tests/`, `docker/verifier/` | même commande qu'en CI, dans l'image ; Docker Desktop doit tourner |
@@ -77,7 +77,7 @@ TXADMIN=false MAX_PLAYERS=48 \
 jeu :
 
 ```powershell
-docker logs gunfight-fxserver 2>&1 | Select-String 'txAdmin          :|joueurs max'
+docker logs sol-fxserver 2>&1 | Select-String 'txAdmin          :|joueurs max'
 ```
 
 Résultat attendu :
@@ -129,7 +129,7 @@ FATAL ERROR: E5110 ... ENOENT ... /opt/fivem/txData/default/config.json
 ```
 
 Cause : la surcouche dev force `user: "0:0"` tandis que le socle retire toutes
-les capacités (`cap_drop: ALL`). Le volume `gunfight_txdata` appartient à
+les capacités (`cap_drop: ALL`). Le volume `sol_txdata` appartient à
 l'utilisateur `fivem` (UID 10001) en mode 755 : un processus root **sans**
 `CAP_DAC_OVERRIDE` ne peut pas y écrire. Ce n'est pas un bug du jeu.
 
@@ -253,7 +253,7 @@ retirée.
 3. `maps` dans la console F8 liste les maps et permet de les cocher/décocher.
    Une map cochée est jouée à la prochaine partie ; une map décochée reste
    sauvegardée.
-4. Le résultat est écrit dans `server-data/resources/[gunfight]/gf_maps/data/maps.json`.
+4. Le résultat est écrit dans `server-data/resources/[sol]/gf_maps/data/maps.json`.
    C'est un fichier **suivi par Git** : relis le diff avant de le committer, et
    évite de l'éditer à la main pendant que le serveur tourne.
 
@@ -486,7 +486,7 @@ test que `verifier_nui.py` sait faire.
 - MariaDB n'expose aucun port sur l'hôte : ne publie pas 3306 pour « aller plus
   vite ».
 - `docker compose ... down -v` efface les volumes ; sauvegarde avant, et ne
-  touche jamais aux volumes `gunfight-prod-*` depuis un poste de dev.
+  touche jamais aux volumes `sol-prod-*` depuis un poste de dev.
 
 ## 8. Checklist de test avant une PR
 

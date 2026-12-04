@@ -13,7 +13,7 @@ local T = require('assert')
 local B = require('lobby_base')
 local F = require('fivem')
 
-local RESOURCE = 'server-data/resources/[gunfight]/gf_lobby/'
+local RESOURCE = 'server-data/resources/[sol]/gf_lobby/'
 
 -- ---------------------------------------------------------------------------
 --  Module pur : quand envoyer.

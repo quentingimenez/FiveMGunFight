@@ -11,7 +11,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local DIR = 'server-data/resources/[gunfight]/gf_lobby/'
+local DIR = 'server-data/resources/[sol]/gf_lobby/'
 
 -- ------------------------------------------------------- Part 1: pure decisions
 dofile(F.root() .. '/' .. DIR .. 'scene.lua')

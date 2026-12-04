@@ -8,7 +8,7 @@
 
 local root = os.getenv('GF_ROOT') or '.'
 local env = setmetatable({}, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/vehicule_mode.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/vehicule_mode.lua', 't', env))()
 local choisir = assert(env.GFVehiculeMode and env.GFVehiculeMode.choisir, 'GFVehiculeMode.choisir absent')
 
 local versions = { gbbisonhf = '10', senna = '20', plante = '30' }

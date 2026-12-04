@@ -1,5 +1,5 @@
 'use strict';
-// Bot Discord du serveur Gunfight : bienvenue, tickets, giveaways.
+// Bot Discord du serveur SOL PVP : bienvenue, tickets, giveaways.
 // Configuration : variables d'environnement (docs/discord.md).
 
 const fs = require('node:fs');

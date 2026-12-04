@@ -52,7 +52,7 @@ DISCORD_GUILD_ID="$(propre "${DISCORD_GUILD_ID:-}")"
 DISCORD_INVITE="$(propre "${DISCORD_INVITE:-}")"
 DISCORD_REQUIRED="$(propre "${DISCORD_REQUIRED:-true}")"
 
-SERVER_NAME="$(propre "${SERVER_NAME:-Gunfight}")"
+SERVER_NAME="$(propre "${SERVER_NAME:-SOL PVP}")"
 MAX_PLAYERS="$(propre "${MAX_PLAYERS:-48}")"
 # La clé gratuite Cfx.re plafonne à 48 places : au-delà, FiveM refuse toute
 # connexion avec « This server uses more slots than allowed by the current
@@ -75,8 +75,8 @@ case "$MAX_PLAYERS" in
 esac
 ADMIN_IDENTIFIERS="$(propre "${ADMIN_IDENTIFIERS:-}")"
 DB_HOST="$(propre "${DB_HOST:-mariadb}")"
-DB_NAME="$(propre "${MARIADB_DATABASE:-gunfight}")"
-DB_USER="$(propre "${MARIADB_USER:-gunfight}")"
+DB_NAME="$(propre "${MARIADB_DATABASE:-sol}")"
+DB_USER="$(propre "${MARIADB_USER:-sol}")"
 TXADMIN="$(propre "${TXADMIN:-true}")"
 
 # Version du build, injectée à la construction de l'image (Dockerfile, argument
@@ -204,8 +204,8 @@ fi
 # la copie de référence, sinon l'éditeur de maps repartirait de zéro.
 # GF_SEED_MAPS vaut "true" uniquement dans docker-compose.prod.yml ; en dev, le
 # dossier du dépôt est monté.
-MAPS_DATA="$DATA/resources/[gunfight]/gf_maps/data"
-MAPS_DEFAUT="/opt/fivem/defaults/resources/[gunfight]/gf_maps/data"
+MAPS_DATA="$DATA/resources/[sol]/gf_maps/data"
+MAPS_DEFAUT="/opt/fivem/defaults/resources/[sol]/gf_maps/data"
 if [ "${GF_SEED_MAPS:-false}" = "true" ] && [ ! -f "$MAPS_DATA/maps.json" ]; then
   mkdir -p "$MAPS_DATA"
   if [ -f "$MAPS_DEFAUT/maps.json" ]; then
@@ -220,11 +220,11 @@ fi
 # déploiement, une photo refaite en jeu (/thumbs) est conservée.
 # GF_SEED_DATA vaut "true" en production/préproduction ; en dev, le dossier du
 # dépôt est monté.
-DEFAUTS_RES="/opt/fivem/defaults/resources/[gunfight]"
+DEFAUTS_RES="/opt/fivem/defaults/resources/[sol]"
 completer_depuis_image() {
   local relatif="$1"
   local source="$DEFAUTS_RES/$relatif"
-  local cible="$DATA/resources/[gunfight]/$relatif"
+  local cible="$DATA/resources/[sol]/$relatif"
   [ -d "$source" ] || return 0
   mkdir -p "$cible"
   if cp -Rn "$source/." "$cible/" 2>/dev/null; then

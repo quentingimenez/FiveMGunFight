@@ -13,7 +13,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 
 -- Heure serveur : os.time() est figé à 1700000000 par le bac à sable, et
 -- GetGameTimer() vaut 0 au chargement : killedAt = BASE_HEURE + GetGameTimer().

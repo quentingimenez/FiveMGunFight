@@ -6,8 +6,8 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-dofile(root .. '/server-data/resources/[gunfight]/gf_discord/acces.lua')
-dofile(root .. '/server-data/resources/[gunfight]/gf_lobby/cfx.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_discord/acces.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_lobby/cfx.lua')
 local A = GFDiscordAcces
 local C = GFLobbyCfx
 

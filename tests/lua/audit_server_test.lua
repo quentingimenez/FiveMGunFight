@@ -10,18 +10,18 @@ package.path = racine .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 local F = require('fivem')
 
-local GUNFIGHT = 'server-data/resources/[gunfight]/'
+local SOL = 'server-data/resources/[sol]/'
 
 -- Scripts serveur du manifeste, dans l'ordre : le test charge ce que FXServer
 -- charge, un fichier oublié dans fxmanifest.lua le fait échouer.
 local function scriptsDuManifeste()
-    local f = assert(io.open(racine .. '/' .. GUNFIGHT .. 'gf_audit/fxmanifest.lua', 'r'))
+    local f = assert(io.open(racine .. '/' .. SOL .. 'gf_audit/fxmanifest.lua', 'r'))
     local texte = f:read('a')
     f:close()
     local liste = {}
     for nom in assert(texte:match('server_scripts%s*(%b{})')):gmatch("'([^']+)'") do
         local autre, chemin = nom:match('^@([%w_]+)/(.+)$')
-        liste[#liste + 1] = GUNFIGHT .. (autre and (autre .. '/' .. chemin) or ('gf_audit/' .. nom))
+        liste[#liste + 1] = SOL .. (autre and (autre .. '/' .. chemin) or ('gf_audit/' .. nom))
     end
     return liste
 end

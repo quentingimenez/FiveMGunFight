@@ -6,7 +6,7 @@ local F = require('fivem')
 -- ------------------------------------------------------------------ module pur
 do
     local sb = F.sandbox({})
-    sb:load('server-data/resources/[gunfight]/gf_ui/layers.lua')
+    sb:load('server-data/resources/[sol]/gf_ui/layers.lua')
     local Layers = sb.env.Layers
 
     T.equal(type(Layers), 'table', 'Layers est une table')
@@ -77,9 +77,9 @@ do
         changes[#changes + 1] = { count = count, top = top }
     end)
 
-    sb:load('server-data/resources/[gunfight]/gf_ui/layers.lua')
-    sb:load('server-data/resources/[gunfight]/gf_ui/prefs.lua')
-    sb:load('server-data/resources/[gunfight]/gf_ui/client.lua')
+    sb:load('server-data/resources/[sol]/gf_ui/layers.lua')
+    sb:load('server-data/resources/[sol]/gf_ui/prefs.lua')
+    sb:load('server-data/resources/[sol]/gf_ui/client.lua')
 
     T.equal(type(sb.provided.PushLayer), 'function', 'export PushLayer fourni')
     T.equal(type(sb.provided.PopLayer), 'function', 'export PopLayer fourni')

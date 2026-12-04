@@ -2,7 +2,7 @@
 // Textes penchés des pages NUI : la dernière lettre ne doit jamais être coupée.
 // Le navigateur qui penche lui-même une fonte droite garde la largeur des
 // lettres droites : le haut de la dernière dépasse et se fait couper. La fonte
-// gunfight-display-800-italic.woff2 porte la place qui manque ; ces tests la
+// sol-display-800-italic.woff2 porte la place qui manque ; ces tests la
 // lisent telle quelle et vérifient que toute page qui penche du texte l'utilise.
 // Lancer depuis la racine : node --test tests/js/fonte_penchee.test.js
 const test = require('node:test');
@@ -12,8 +12,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 
-const RESOURCES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]');
-const FONT = 'gunfight-display-800-italic.woff2';
+const RESOURCES = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]');
+const FONT = 'sol-display-800-italic.woff2';
 const SOURCE = 'saira-condensed-800.woff2';
 // Un pixel de flou dépasse toujours de l'encre : 60 millièmes de la taille
 // suffisent de 13 à 76 px (mesure citée dans scripts/generer_fonte_penchee.py).
@@ -373,6 +373,6 @@ test('the reserve applies whatever the script or language', () => {
 
 test('the modified font does not use the name reserved by its licence', () => {
   const { name } = loadFont();
-  assert.match(nameOf(name, 1), /Gunfight Display/);
+  assert.match(nameOf(name, 1), /SOL Display/);
   for (const id of [1, 3, 4, 6, 16]) assert.doesNotMatch(nameOf(name, id), /saira/i, `name ${id}`);
 });

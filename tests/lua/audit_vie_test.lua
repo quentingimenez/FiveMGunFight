@@ -20,7 +20,7 @@ end
 
 local RACINE = racineDuDepot()
 
-dofile(RACINE .. '/server-data/resources/[gunfight]/gf_audit/audit.lua')
+dofile(RACINE .. '/server-data/resources/[sol]/gf_audit/audit.lua')
 
 local REGLES = { fenetreMortMs = 3000, graceMs = 1000, tolerance = 2 }
 local reussis, echecs = 0, 0

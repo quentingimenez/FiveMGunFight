@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Noeud, chercher, creerLobby, charger } = require('./lib/faux_dom.js');
 
-const PASS_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const PASS_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'pass.js');
 
 const MESSAGE_SANS_REPONSE = 'Pas de réponse, réessaie.';

@@ -1,6 +1,6 @@
 """Tests de la vérification des ressources du job smoke.
 
-La liste des ressources gunfight vérifiées par la CI ne doit plus être écrite
+La liste des ressources SOL vérifiées par la CI ne doit plus être écrite
 à la main dans le workflow : elle est extraite de server-data/server.cfg avec
 un outil standard du runner Ubuntu. Ces tests gardent le workflow et la
 configuration du serveur cohérents, sans démarrer Docker ni le serveur.
@@ -53,7 +53,7 @@ class SmokeRessources(unittest.TestCase):
         self.assertIn("::error::", bloc)
         self.assertIn("exit 1", bloc)
 
-    def test_server_cfg_demarre_des_ressources_gunfight(self) -> None:
+    def test_server_cfg_demarre_des_ressources_sol(self) -> None:
         config = lire(CONFIG_SERVEUR)
         self.assertTrue(
             re.search(r"^\s*ensure\s+gf_\S+", config, re.MULTILINE),

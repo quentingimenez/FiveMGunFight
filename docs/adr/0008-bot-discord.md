@@ -57,5 +57,5 @@ laisser entrer (souple).
 ## Références
 
 - [`docs/discord.md`](../discord.md)
-- `server-data/resources/[gunfight]/gf_discord/`, `discord-bot/`
+- `server-data/resources/[sol]/gf_discord/`, `discord-bot/`
 - Tests : `tests/lua/discord_acces_test.lua`, `tests/js/discord_bot.test.js`

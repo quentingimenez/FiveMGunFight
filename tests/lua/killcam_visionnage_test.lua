@@ -13,7 +13,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 local PREFIXE = 'GkXf'
 -- Valeurs du contrat v2 : attente de réception du clip (WaitMs, 12 s), fenêtre de
 -- visionnage, plafond depuis le premier message, délai laissé au démarrage de la lecture.
