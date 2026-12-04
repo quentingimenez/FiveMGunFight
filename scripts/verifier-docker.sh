@@ -10,10 +10,19 @@
 #
 #  GF_VERIFIER_IMAGE=image:tag permet de réutiliser une image déjà construite
 #  au lieu de la reconstruire (CI, ou essai hors ligne).
+#
+#  Dans l'image elle-même (GF_DANS_IMAGE_VERIFIER=1, posée par son Dockerfile),
+#  les outils sont déjà là : scripts/verifier.sh est lancé directement, sans
+#  Docker. C'est le cas de l'espace Coder du projet, construit depuis cette
+#  image et sans démon Docker (docs/qualite.md, « Espace Coder »).
 # =============================================================================
 set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
+
+if [ "${GF_DANS_IMAGE_VERIFIER:-}" = "1" ]; then
+  exec bash scripts/verifier.sh
+fi
 
 image="${GF_VERIFIER_IMAGE:-sol-verifier:local}"
 

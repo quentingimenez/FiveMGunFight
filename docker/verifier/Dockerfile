@@ -120,4 +120,9 @@ RUN git config --system --add safe.directory '*'
 
 ENV PYTHONDONTWRITEBYTECODE=1
 
+# L'image se déclare : scripts/verifier-docker.sh y lance scripts/verifier.sh
+# directement. L'espace Coder du projet est construit depuis ce fichier
+# (.devcontainer/devcontainer.json) et n'a pas de démon Docker.
+ENV GF_DANS_IMAGE_VERIFIER=1
+
 WORKDIR /depot

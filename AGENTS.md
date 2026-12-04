@@ -164,6 +164,11 @@ bash scripts/verifier-docker.sh
 - Docker Desktop doit être démarré. La commande construit l'image de
   vérification et y lance `scripts/verifier.sh` ; un outil absent fait échouer
   le script lancé hors de l'image (« outil absent : … »).
+- **Espace Coder** : le projet a un espace construit depuis cette même image
+  ([`docs/qualite.md`](docs/qualite.md#espace-coder)). La commande y est la
+  même et n'a pas besoin de Docker. Il couvre les niveaux T0 à T3 ; le serveur
+  réel (T4) et le client (T5) restent sur le poste ou dans la CI, et un agent
+  qui travaille dans l'espace le signale au lieu de les déclarer faits.
 - Si le sujet touche `Dockerfile`, `docker-compose*.yml`, `docker/entrypoint.sh`
   ou `server-data/server.cfg` : construire et démarrer réellement l'image
   (`docker compose -f docker-compose.yml -f docker-compose.dev.yml build`, puis
