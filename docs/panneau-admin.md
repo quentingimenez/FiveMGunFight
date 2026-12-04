@@ -91,8 +91,8 @@ Chaque bouton exécute côté client la commande serveur existante au moyen de
 revérifie ses droits avant de l'appliquer. Les actions ci-dessus sont enregistrées
 côté serveur avec `RegisterCommand` et réservées aux admins : même si le client
 affiche l'entrée, c'est bien le serveur qui décide de l'accès. La liste
-des commandes et leurs effets sont décrits dans le
-[README](../README.md#4-commandes-en-jeu).
+des commandes et leurs effets sont décrits dans
+[jouer.md](jouer.md#commandes-en-jeu).
 
 ### Vue du joueur
 
@@ -289,8 +289,8 @@ l'écran exact du joueur.
    est bien revérifiée par la source admin.
 4. Contrôler la surface réseau avec `python -m unittest discover -s tests -v`
    (contrat d'événements) et le dépôt avec `bash scripts/verifier-docker.sh`.
-5. Les commandes de test existantes sont décrites dans le
-   [README](../README.md#4-commandes-en-jeu) et la procédure de test local dans
+5. Les commandes de test existantes sont décrites dans
+   [jouer.md](jouer.md#commandes-en-jeu) et la procédure de test local dans
    [`debug-test.md`](debug-test.md).
 
 ## Panneau : sanctions, messages et journal

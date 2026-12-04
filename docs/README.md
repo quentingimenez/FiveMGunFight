@@ -1,8 +1,18 @@
 # Documentation
 
-Index des documents du dépôt. Le `README.md` à la racine reste le guide
-utilisateur (installation, commandes en jeu, dépannage) ; les documents ici
-décrivent le fonctionnement interne et l'exploitation.
+Index des documents du dépôt. Le `README.md` à la racine présente le projet
+et renvoie ici ; les guides ci-dessous couvrent l'installation et le jeu, les
+documents suivants le fonctionnement interne et l'exploitation.
+
+## Installer, jouer, mettre en ligne
+
+| Document | À lire si… |
+|---|---|
+| [`installation.md`](installation.md) | tu installes le serveur sur ton PC : prérequis, premier démarrage, droits d'administrateur, txAdmin, base de données, réglages |
+| [`jouer.md`](jouer.md) | tu veux les règles des modes, les touches, les commandes en jeu ou l'éditeur de maps |
+| [`depannage.md`](depannage.md) | un message d'erreur ou un comportement te bloque : la table des problèmes fréquents |
+| [`mise-en-ligne.md`](mise-en-ligne.md) | tu mets le serveur en ligne sur un VPS : déploiement, volumes, mise à jour, sauvegarde et restauration |
+| [`arborescence.md`](arborescence.md) | tu cherches à quoi sert un fichier ou un dossier du dépôt |
 
 ## Méthode de développement
 

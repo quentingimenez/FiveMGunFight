@@ -1,8 +1,9 @@
 # Accès, débogage et tests
 
 Ce document rassemble les **points d'accès** au serveur local et le **déroulé
-de débogage/test** pour les développeurs et les agents. Il complète le
-[`README`](../README.md) (installation, commandes en jeu, dépannage) et
+de débogage/test** pour les développeurs et les agents. Il complète
+[`installation.md`](installation.md), [`jouer.md`](jouer.md) (commandes en
+jeu), [`depannage.md`](depannage.md) et
 [`qualite.md`](qualite.md) (contrôles et CI) ; il ne remplace pas les
 procédures de production.
 
@@ -19,7 +20,7 @@ procédures de production.
 |---|---|---|---|
 | Jeu (FiveM) | `connect 127.0.0.1:30120` dans la console **F8** | `server-data/server.cfg` (`endpoint_add_*`) | TCP **et** UDP ; `localhost` peut viser l'IPv6 et échouer |
 | État HTTP | `http://127.0.0.1:30120/info.json`, `/dynamic.json`, `/players.json` | — | ne publie pas la sortie brute : elle contient la configuration et des identifiants |
-| Panneau txAdmin | `http://127.0.0.1:40120` | `TXADMIN=true` (défaut) | publié uniquement sur la boucle locale ; voir section 9 du README |
+| Panneau txAdmin | `http://127.0.0.1:40120` | `TXADMIN=true` (défaut) | publié uniquement sur la boucle locale ; voir [installation.md](installation.md#panneau-web-txadmin) |
 | Journaux du serveur | `docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f fxserver` | — | `--since 10m`, `--tail 200` pour cibler |
 | Console du serveur | `console.bat` ou `docker attach sol-fxserver` | `stdin_open`/`tty` du service | `Ctrl+P` puis `Ctrl+Q` pour se détacher sans arrêter |
 | MariaDB | `docker compose ... exec mariadb mariadb -u sol -p sol` | `.env` (`MARIADB_*`) | aucun port exposé sur l'hôte ; tables du jeu créées par les migrations de `gf_db` |
@@ -27,7 +28,7 @@ procédures de production.
 | Personnages | table `gf_characters` de MariaDB | `gf_lobby/config.lua` (`Config.CharacterStore`) | `resetchar` dans la console F8 pour repartir de zéro ; l'ancien `gf_lobby/data/characters.json` (ignoré par Git) ne sert qu'à l'import |
 | Maps | `server-data/resources/[sol]/gf_maps/data/maps.json` | `gf_maps/server.lua` | suivi par Git ; sauvegarde-le après une création volontaire |
 | Console de jeu | **F8** (client) | client FiveM | `connect`, `quit`, `reconnect` ; commandes sans barre oblique (`lobbyui`, `attack`, `redzone`, `lobby`) ; la touche **T** n'ouvre plus rien (chat retiré) |
-| Éditeur de maps | `editor` (admin, console F8) | `gf_maps` | voir section 5 du README |
+| Éditeur de maps | `editor` (admin, console F8) | `gf_maps` | voir [jouer.md](jouer.md#créer-des-maps-en-jeu-editor) |
 | Tests locaux | `bash scripts/verifier-docker.sh` | `scripts/`, `tests/`, `docker/verifier/` | même commande qu'en CI, dans l'image ; Docker Desktop doit tourner |
 
 Les scripts `start.bat`, `stop.bat`, `status.bat` et `console.bat` enveloppent
@@ -88,7 +89,7 @@ txAdmin          : désactivé (TXADMIN=false)
 ```
 
 Ce réglage vaut pour les **tests locaux** uniquement : en production, txAdmin
-reste utile (section 9 du README) et `MAX_PLAYERS` suit l'abonnement Cfx.re.
+reste utile ([installation.md](installation.md#panneau-web-txadmin)) et `MAX_PLAYERS` suit l'abonnement Cfx.re.
 
 ### Démarrage normal
 
@@ -316,7 +317,7 @@ pas été terminé : c'est attendu, pas une panne du jeu.
   de jeu : `restart gf_attack`, `ensure gf_redzone`, `stop`, `quit`.
 - En mode moniteur (`TXADMIN=true`), `console.bat` parle au **mode moniteur**,
   pas au serveur de jeu : utilise la console de txAdmin pour les commandes de
-  jeu (voir section 9 du README).
+  jeu (voir [installation.md](installation.md#panneau-web-txadmin)).
 - Sans console : `python scripts/fivem_rcon.py restart gf_<nom>` envoie la
   commande par rcon (surcouche dev et `TXADMIN=false` seulement ; détail et
   autres outils d'essai dans [`pieges-fivem.md`](pieges-fivem.md) § 1).
@@ -382,7 +383,7 @@ images `<none>` et des couches de cache : des dizaines de Go en quelques jours.
 | `E2004 ... EACCES ... txData` | panne dev de txAdmin décrite en section 2 ; `TXADMIN=false` pour tester le jeu |
 | `denied` / `manifest unknown` au `pull` | image GHCR privée : `docker login ghcr.io` avec un token `read:packages` |
 
-La section 13 du README contient la table de dépannage complète.
+[`depannage.md`](depannage.md) contient la table de dépannage complète.
 
 ### Faux positifs connus
 
