@@ -41,6 +41,7 @@ docs/runbooks/          incident, restauration, mise à jour, rotation des secre
 docs/adr/               décisions d'architecture (protection, FXServer, méthode, architecture)
 docs/methode/           méthode de développement : phases, fiche d'impact, tests, rôles des agents
 .githooks/pre-push      refuse un envoi direct sur main
+.devcontainer/devcontainer.json  espace Coder : construit depuis docker/verifier/Dockerfile (docs/qualite.md)
 CONTRIBUTING.md         branches, commits, pull requests, revue
 SECURITY.md             signalement de faille, gestion des secrets
 server-data/

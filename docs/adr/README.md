@@ -94,3 +94,4 @@ mots.
 | [0019](0019-quitter-un-combat.md) | quitter un combat compte comme une mort, le dernier tireur gagne le kill (`Config.CombatLeaveIsDeath`) | accepté |
 | [0020](0020-preferences-affichage-sur-le-poste.md) | préférences d'affichage gardées sur le poste (KVP), possédées par gf_ui ; le serveur ne connaît que la killcam coupée | accepté |
 | [0021](0021-renommage-sol.md) | le projet s'appelle SOL, « SOL PVP » pour les joueurs ; noms techniques en `sol`, préfixe `gf_` renommé dans un second temps | accepté |
+| [0022](0022-espace-coder.md) | espace Coder construit depuis l'image de vérification, sans modèle propre ni Docker ; T0 à T3 dans l'espace | accepté |

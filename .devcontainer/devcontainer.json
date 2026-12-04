@@ -1,0 +1,4 @@
+{
+  "name": "FiveMGunFight",
+  "build": { "dockerfile": "../docker/verifier/Dockerfile" }
+}

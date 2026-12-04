@@ -229,6 +229,47 @@ Variables utiles :
 | `GF_OUTILS_MASQUES=a,b` | fait croire que ces outils manquent (crochet de test) |
 | `GF_VERIFIER_IMAGE=<image>` | utilise une image déjà construite au lieu de la construire |
 | `GF_OUTILS_OBLIGATOIRES=1` | transforme en échec un test Python qui serait sauté faute de lua, node ou bash (posé par `scripts/verifier.sh`) |
+| `GF_DANS_IMAGE_VERIFIER=1` | posée par l'image de vérification : `scripts/verifier-docker.sh` lance alors `scripts/verifier.sh` directement, sans Docker (espace Coder) |
+
+## Espace Coder
+
+Le projet a un espace de travail [Coder](https://coder.com) : un Linux sur le
+serveur, où un agent lance les contrôles sans Docker Desktop ni outil installé
+sur le poste. Il est construit par le modèle Coder `projet` depuis
+[`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json), qui
+désigne [`docker/verifier/Dockerfile`](../docker/verifier/Dockerfile) :
+l'espace a donc **exactement les outils de la CI**, sans seconde liste à tenir
+à jour (`tests/test_espace_coder.py` le vérifie).
+
+Depuis le poste, la commande `projet` (outil du poste, hors du dépôt) envoie le
+dossier courant dans l'espace, travail non commité compris, et y lance la
+commande :
+
+```bash
+projet run "bash scripts/verifier-docker.sh"
+```
+
+Dans l'espace lui-même, la commande est la même qu'ailleurs :
+`bash scripts/verifier-docker.sh`. L'espace n'a pas de démon Docker ; l'image
+se déclare par `GF_DANS_IMAGE_VERIFIER=1` et le script lance alors
+`scripts/verifier.sh` directement.
+
+Ce qui tourne dans l'espace, et ce qui reste sur le poste (niveaux de la
+[stratégie de test](methode/strategie-de-test.md)) :
+
+| Niveau | Dans l'espace Coder | Raison |
+|---|---|---|
+| T0 statique | oui, `bash scripts/verifier-docker.sh` | tous les outils sont dans l'image |
+| T1 module pur, T2 bac à sable, T3 contrats | oui, même commande (`tests/lua/`, `tests/js/`, `unittest`) ; un test seul : `lua5.4 tests/lua/<fichier>`, `node --test tests/js/<fichier>`, `python3 -m unittest discover -s tests -p '<fichier>'` | idem |
+| T4 serveur réel | non : sur le poste (`docker compose … up`) ou dans le job `smoke` de la CI | l'espace n'a ni démon Docker ni clé de licence Cfx.re, et n'en reçoit pas : le conteneur de l'espace n'est pas privilégié |
+| T5 client unique | non : sur le poste (`scripts/verifier_nui.py`) | il faut le client FiveM, Windows et une carte graphique |
+| T6 humain | non | deux joueurs, tir, conduite |
+
+Un changement de `docker/verifier/Dockerfile` ne touche pas un espace qui
+tourne : il faut le reconstruire (`projet --no-open --rebuild …`), ce qui arrête
+tout ce qui y tourne. Le Dockerfile ne peut donc contenir ni `COPY` ni `ADD`
+de fichiers du dépôt, ni `ONBUILD`, et doit rester sous 16 Ko : Coder le
+construit seul, sans le dépôt.
 
 ## Ajouter un test
 

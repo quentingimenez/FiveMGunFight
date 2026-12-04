@@ -29,7 +29,7 @@ procédures de production.
 | Maps | `server-data/resources/[sol]/gf_maps/data/maps.json` | `gf_maps/server.lua` | suivi par Git ; sauvegarde-le après une création volontaire |
 | Console de jeu | **F8** (client) | client FiveM | `connect`, `quit`, `reconnect` ; commandes sans barre oblique (`lobbyui`, `attack`, `redzone`, `lobby`) ; la touche **T** n'ouvre plus rien (chat retiré) |
 | Éditeur de maps | `editor` (admin, console F8) | `gf_maps` | voir [jouer.md](jouer.md#créer-des-maps-en-jeu-editor) |
-| Tests locaux | `bash scripts/verifier-docker.sh` | `scripts/`, `tests/`, `docker/verifier/` | même commande qu'en CI, dans l'image ; Docker Desktop doit tourner |
+| Tests locaux | `bash scripts/verifier-docker.sh` | `scripts/`, `tests/`, `docker/verifier/` | même commande qu'en CI, dans l'image ; Docker Desktop doit tourner, sauf dans l'[espace Coder](qualite.md#espace-coder) |
 
 Les scripts `start.bat`, `stop.bat`, `status.bat` et `console.bat` enveloppent
 ces commandes sur Windows. `status.bat` affiche l'état des conteneurs et les
@@ -279,7 +279,9 @@ bash scripts/verifier-docker.sh
 La commande construit l'image de vérification
 [`docker/verifier/Dockerfile`](../docker/verifier/Dockerfile), puis y lance
 `scripts/verifier.sh` et les tests Python : c'est la même chose qu'en CI.
-Docker Desktop doit être démarré. Lancé hors de l'image, `scripts/verifier.sh`
+Docker Desktop doit être démarré, sauf dans l'espace Coder du projet, construit
+depuis cette image : la même commande y vérifie sans Docker
+([`qualite.md`](qualite.md#espace-coder)). Lancé hors de l'image, `scripts/verifier.sh`
 échoue si un outil manque (« outil absent : … ») ; c'est voulu. Pour une
 modification de documentation seule, déclare « sans exécution : documentation »,
 vérifie les liens et lance quand même la commande. Voir
