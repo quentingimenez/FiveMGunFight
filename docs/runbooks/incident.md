@@ -19,7 +19,7 @@ et `scripts/deployer.sh` copiés dans le dossier de déploiement.
 | `fxserver` redémarre en boucle | ressource Lua, licence, disque | `docker inspect --format '{{.RestartCount}}' sol-fxserver` |
 | `mariadb` `unhealthy` | disque plein, volume corrompu | `df -h`, logs MariaDB |
 | txAdmin inaccessible | conteneur arrêté, port 40120 fermé | `curl -I http://127.0.0.1:40120` |
-| Maps ou comptes perdus | mauvais volume, `down -v` | `docker volume ls`, section 12 du README |
+| Maps ou comptes perdus | mauvais volume, `down -v` | `docker volume ls`, [mise-en-ligne.md](../mise-en-ligne.md) |
 
 Gravité :
 

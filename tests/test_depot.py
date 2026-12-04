@@ -21,6 +21,7 @@ import subprocess
 import unittest
 from pathlib import Path
 from typing import ClassVar
+from urllib.parse import unquote
 
 RACINE = Path(__file__).resolve().parents[1]
 RESSOURCES = RACINE / "server-data" / "resources"
@@ -78,6 +79,25 @@ VERROUS_SERVER_CFG = {
 
 def lire(chemin: Path) -> str:
     return chemin.read_text(encoding="utf-8")
+
+
+def liens_relatifs(texte: str) -> list[str]:
+    """Cibles des liens et images Markdown ou HTML qui restent dans le dépôt.
+
+    Les adresses avec un schéma (`https:`, `mailto:`) sont écartées : seuls les
+    chemins et les ancres que le dépôt peut vérifier sont rendus.
+    """
+    cibles = re.findall(r"\]\(([^)\s]+)\)", texte)
+    cibles += re.findall(r"""(?:src|href)=["']([^"']+)["']""", texte)
+    return [cible for cible in cibles if not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*:", cible)]
+
+
+def ancres_markdown(texte: str) -> set[str]:
+    """Ancres que GitHub donne aux titres d'un document Markdown."""
+    ancres = set()
+    for titre in re.findall(r"(?m)^#{1,6}[ \t]+(.+?)[ \t]*$", texte):
+        ancres.add(re.sub(r"[^\w\- ]", "", titre.lower()).replace(" ", "-"))
+    return ancres
 
 
 def dossiers_ressources() -> list[Path]:
@@ -1005,6 +1025,16 @@ class Documentation(unittest.TestCase):
         ".github/CODEOWNERS",
     )
 
+    # Guides qui portent le détail sorti du README (installation, jeu,
+    # dépannage, mise en ligne, fichiers du dépôt).
+    GUIDES = (
+        "docs/installation.md",
+        "docs/jouer.md",
+        "docs/depannage.md",
+        "docs/mise-en-ligne.md",
+        "docs/arborescence.md",
+    )
+
     def test_documents_presents_et_remplis(self) -> None:
         for document in self.DOCUMENTS:
             with self.subTest(document=document):
@@ -1085,6 +1115,34 @@ class Documentation(unittest.TestCase):
         for ressource in RESSOURCES_SOL:
             with self.subTest(ressource=ressource):
                 self.assertIn(ressource, texte)
+
+    def test_readme_relie_chaque_guide(self) -> None:
+        # Le README présente le projet ; le détail vit dans les guides. Un
+        # guide que le README ne relie plus devient introuvable.
+        texte = lire(RACINE / "README.md")
+        for guide in (*self.GUIDES, "docs/README.md"):
+            with self.subTest(guide=guide):
+                self.assertIn(f"]({guide})", texte, "guide absent du README")
+
+    def test_liens_du_readme_et_des_guides(self) -> None:
+        # Un lien, une image ou une ancre vers un fichier déplacé ou un titre
+        # renommé casse la page d'accueil du dépôt sans qu'aucun autre
+        # contrôle le voie.
+        for document in ("README.md", *self.GUIDES):
+            chemin = RACINE / document
+            cibles = liens_relatifs(lire(chemin))
+            self.assertTrue(cibles, f"{document} : aucun lien relatif trouvé")
+            for cible in cibles:
+                fichier, _, ancre = cible.partition("#")
+                vise = (chemin.parent / unquote(fichier)) if fichier else chemin
+                with self.subTest(document=document, lien=cible):
+                    self.assertTrue(vise.exists(), "lien vers un fichier absent")
+                    if ancre and vise.suffix == ".md":
+                        self.assertIn(
+                            unquote(ancre),
+                            ancres_markdown(lire(vise)),
+                            "ancre absente des titres du document visé",
+                        )
 
     def test_workflows_declarent_declencheurs_et_jobs(self) -> None:
         workflows = sorted((RACINE / ".github" / "workflows").glob("*.yml"))
