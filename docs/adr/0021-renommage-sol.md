@@ -54,8 +54,9 @@ commandes d'exploitation et à l'écran.
 - Le dépôt GitHub est renommé **avant** la fusion de la PR : le workflow
   déduit le nom de l'image du nom du dépôt, et une image aux chemins `[sol]`
   publiée sous l'ancien nom serait tirée par une production pas encore migrée.
-- Seuls le runbook de renommage, cet ADR et les renvois vers le runbook citent
-  encore les anciens noms.
+- Seuls le runbook de renommage, cet ADR, les renvois vers le runbook et
+  l'exception de `.gitleaks.toml` (l'historique Git garde les fichiers d'armes
+  sous l'ancien dossier) citent encore les anciens noms.
 
 ## Références
 
