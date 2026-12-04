@@ -65,6 +65,7 @@ faire · ✅ fait · ❓ hypothèse à vérifier avant tout correctif.
 | C37 | Paramètres du jeu du menu Échap (`gameSettings`) encore « BIENTÔT » | basse | ⬜ | — | — |
 | C38 | Killcam : la vidéo ignore les préférences d'affichage du tueur | basse | ⬜ | — | — |
 | C39 | Table des codes de touches `b_<n>` non documentée par Cfx.re | basse | ⬜ | — | — |
+| C40 | Éditeur de personnage : le panneau couvre le ped sous 1732 px de large | basse | ⬜ | — | — |
 
 Les chantiers C17 à C24 viennent de la [méthode de développement](methode/README.md)
 (ADR [0003](adr/0003-methode-de-developpement.md) et
@@ -953,3 +954,22 @@ le 26/11 : la mort est vérifiée sur une vie serveur pas encore à jour.
   client pendant l'ouverture de COMMANDES (`scripts/journal_client.py`).
 - **Preuve** : `tests/lua/lobby_parametres_test.lua` pour la forme de la table ;
   en jeu, une touche vérifiée par ligne ajoutée.
+
+## C40 — Éditeur de personnage : le panneau couvre le ped sous 1732 px de large
+
+- **Constat** : la caméra de création rend le ped au milieu de l'écran, et le
+  panneau de l'éditeur va de 40 à 740 px (600 px sous 1180 px de large). À
+  2560 × 1440, le ped occupe environ 314 px de large (lu sur une capture), soit
+  environ 0,11 fois la hauteur de l'écran de chaque côté du milieu. Par calcul,
+  non observé à ces tailles : à 1600 × 900, le panneau cacherait environ 40 px
+  du ped ; à 1366 × 768, la plus grande partie.
+  Sous 1732 px de large, le badge « APERÇU 3D » et les boutons d'angle ne
+  tiennent plus sous le ped : le panneau les pousse à droite (66 px d'écart à
+  1600 px, 183 px à 1366 px, mesurés dans un navigateur).
+- **Faire** : décider comment montrer le ped entier sur ces écrans (panneau plus
+  étroit, ou regard de la caméra décalé avec `creatorLookOffset` et fond décalé
+  d'autant). Décision de l'utilisateur.
+- **Matière brute** : `gf_lobby/html/css/creator.css` (`.creator-layout-editor`),
+  `gf_lobby/client.lua` (`creatorCameraTargets`), `gf_lobby/backdrop.lua`.
+- **Preuve** : une capture de l'éditeur à 1600 × 900 et à 1366 × 768, le ped
+  entier visible et le badge sous lui.

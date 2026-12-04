@@ -1,5 +1,5 @@
 /* Écran de création de personnage.
-   Deux colonnes : formulaire en verre sombre à gauche, scène 3D libre à droite.
+   Formulaire en verre sombre à gauche, scène 3D libre au milieu de l'écran.
    Aucun fond opaque plein écran : seuls des dégradés latéraux, pour ne jamais
    masquer le ped rendu par le jeu derrière la NUI. */
 
@@ -550,8 +550,13 @@
    Éditeur complet : onglets, sections, curseurs, tatouages
    ========================================================================== */
 
+/* Le jeu rend le personnage au milieu de l'écran : la caméra le vise
+   (docs/lobby.md § 8). Deux colonnes de même largeur autour de la scène
+   gardent donc son badge et ses boutons d'angle sous le personnage. Sur un
+   écran trop étroit pour cela, le panneau garde sa largeur et pousse la scène
+   à droite : elle ne passe jamais dessous. */
 .creator-layout-editor {
-  grid-template-columns: minmax(600px, 700px) minmax(0, 1fr);
+  grid-template-columns: minmax(700px, 1fr) auto minmax(0, 1fr);
 }
 
 .creator-layout-editor .creator-panel {
@@ -1394,7 +1399,7 @@
 
 @media (max-width: 1180px) {
   .creator-layout-editor {
-    grid-template-columns: minmax(500px, 560px) minmax(0, 1fr);
+    grid-template-columns: minmax(560px, 1fr) auto minmax(0, 1fr);
   }
 
   .editor-tab {
