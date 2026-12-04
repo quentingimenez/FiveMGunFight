@@ -287,7 +287,7 @@ server-data/resources/[sol]/gf_lobby/
 ├── config.lua                 # partagé client/serveur (scène, escouade, modes)
 ├── appearance.lua             # client : génération/applica. apparence déterministe
 ├── scene.lua                  # module pur : refaire ou non la scène (GFLobbyScene)
-├── weather.lua                # pluie masquée tant que la scène est présentée (GFLobbyWeather)
+├── weather.lua                # météo et heure fixes, pluie masquée dans la scène (GFLobbyWeather)
 ├── client.lua                 # caméra, focus, placement, protocole NUI
 ├── maintien.lua               # personnage tenu sur la scène (page fermée, ped dégelé)
 ├── file_client.lua            # petit message de file, sans refaire la scène
@@ -904,13 +904,22 @@ le ped :
   l'ordre (haut-gauche, bas-droite, haut-droite) puis (haut-gauche, bas-gauche,
   bas-droite) tourne les deux triangles vers la caméra.
 - Le fond s'arrête quand la scène est quittée (`leaveLobbyUi`, `suspendUi`).
-- **Pluie** : la scène est à ciel ouvert, 1000 m au-dessus de la carte ; sans
-  rien faire, la pluie de la météo tombe entre la caméra et les personnages.
-  `weather.lua` la coupe avec `SetRainLevel(0.0)` dès que la scène est présentée
-  (lobby et création, même si l'image de fond manque) et la rend avec
-  `SetRainLevel(-1.0)` quand elle est quittée ou que `gf_lobby` s'arrête. Seule
-  la pluie de ce client change : la météo reste la même, le match qui suit la
-  retrouve. Un plafond dessiné par script n'arrêterait pas la pluie.
+- **Météo, heure et pluie** : la scène est à ciel ouvert, 1000 m au-dessus de
+  la carte, devant un fond qui ne change jamais. Sans rien faire, la pluie
+  tombe entre la caméra et les personnages, un orage ou la nuit les
+  assombrissent et les éclairs les font clignoter. Tant que la scène est
+  présentée (lobby et création, même si l'image de fond manque), `weather.lua`
+  force pour ce client la météo et l'heure de `Config.Stage.light`
+  (`SetOverrideWeather`, `NetworkOverrideClockTime`) et coupe la pluie
+  (`SetRainLevel(0.0)`). Quand la scène est quittée ou que `gf_lobby`
+  s'arrête, tout est rendu (`ClearOverrideWeather`,
+  `NetworkClearClockTimeOverride`, `SetRainLevel(-1.0)`) : la météo et
+  l'horloge du jeu n'ont jamais changé, le match qui suit les retrouve. Un
+  plafond dessiné par script n'arrêterait pas la pluie.
+- `gf_thumbs` efface météo et heure forcées à la fin de ses photos, alors que
+  l'admin est encore au lobby : une fois par seconde, `weather.lua` les repose
+  si plus rien ne force l'horloge. Tant que `gf_thumbs` tient la sienne, il
+  n'y touche pas.
 - Interpolation : chaque frame, position/regard/FOV glissent vers la cible
   (`SetCamCoord`, `PointCamAtCoord`, `SetCamFov`), pour éviter les coupures lors
   d'une arrivée dans l'escouade.
@@ -1110,7 +1119,7 @@ Statique (CI) :
   client dans un faux FiveM (état sans changement, place, escouade, nouveau ped,
   spawn de `gf_core`, retour de match, redémarrage, créateur, ped invisible,
   apparence des autres membres, personnage dégelé par une page qui se ferme ou
-  par une autre ressource, pluie masquée puis rendue) ;
+  par une autre ressource, pluie masquée et lumière fixe puis rendues) ;
 - `tests/lua/maps_editeur_ped_test.lua` : fermer l'éditeur de maps laisse le
   personnage du lobby gelé et visible ;
 - `tests/lua/lobby_queue_test.lua` : module pur `queue.lua` testé hors jeu
