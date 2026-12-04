@@ -482,7 +482,7 @@ local function creatorCameraTargets()
     local pos = origin + forward * distance
         + right * (c.creatorOffset or 0.0)
         + vector3(0.0, 0.0, height)
-    -- Vue de face, centrée sur la colonne de scène de la NUI.
+    -- Vue de face : le regard vise le ped, rendu au milieu de l'écran (creator.css).
     local look = origin - right * (c.creatorLookOffset or 0.0)
         + vector3(0.0, 0.0, floorLookHeight(height, distance, fov))
     return pos, look, fov

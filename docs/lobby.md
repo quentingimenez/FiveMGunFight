@@ -847,6 +847,12 @@ Config.Stage = {
   membres. Avec la marge de 10 % du fond, cette ligne est à 80,25 % de la hauteur
   de l'écran (`GFLobbyBackdrop.floorScreenY`). Décaler seulement la caméra ne déplace pas le ped à
   l'écran : il reste au centre tant que le regard le vise.
+- Page de création : le badge « APERÇU 3D », les boutons d'angle et leur aide
+  sont centrés sur le milieu de l'écran, sous le ped (`.creator-layout-editor`
+  de `creator.css` : deux colonnes de même largeur autour de la scène). Mesuré à
+  0 px d'écart de 1732 à 3440 px de large. En dessous, le panneau occupe le
+  milieu de l'écran et pousse ce bloc à droite (chantier C40). Un
+  `creatorLookOffset` non nul déplacerait le ped sans déplacer ce bloc.
 
 ### Profil Cfx.re
 

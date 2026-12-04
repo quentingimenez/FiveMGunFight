@@ -63,7 +63,7 @@ Config.Stage = {
     distancePerMember = 0.95,
     height = 1.52,
     fov = 42.0,
-    -- Plan de création : corps entier, centré sur la colonne de scène.
+    -- Plan de création : corps entier, au milieu de l'écran (la page y centre son badge).
     creatorDistance = 4.2,
     creatorOffset = 0.0,
     creatorFov = 40.0,
