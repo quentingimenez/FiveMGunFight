@@ -122,11 +122,11 @@ en développement** : la surcouche dev construit l'image localement, alors que
 
 Si tu touches au déploiement (`Dockerfile`, `docker/entrypoint.sh`, fichiers
 Compose, `.env.example`), vérifie la surcouche prod : `image: ${IMAGE_REF:?...}`,
-volume `maps`, volumes `gunfight-prod-*`, `GF_SEED_MAPS: "true"`. La validation
+volume `maps`, volumes `sol-prod-*`, `GF_SEED_MAPS: "true"`. La validation
 locale se fait sans démarrer la production :
 
 ```bash
-IMAGE_REF=exemple.invalid/gunfight:test \
+IMAGE_REF=exemple.invalid/sol:test \
   docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
 ```
 

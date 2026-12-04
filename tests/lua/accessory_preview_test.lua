@@ -41,7 +41,7 @@ local env = setmetatable({
     GetPlayerPed = function(id) return id == 1 and 1 or 4 end,
     SetEntityLocallyInvisible = record('hidden'),
 }, { __index = function(_, key) return _G[key] or function() end end })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_menu/client.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_menu/client.lua', 't', env))()
 events['gf_inventory:openAdmin']({})
 events['gf_inventory:locker']({ weapons = { {
     id = 'carbine', name = 'WEAPON_CARBINERIFLE', selections = {},

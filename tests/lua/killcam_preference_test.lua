@@ -12,7 +12,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 
 -- Client de test. `lirePrefs` remplace l'export gf_ui:GetPrefs (nil : export absent).
 local function client(lirePrefs)

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_killcam', 'html');
 const { buildWebm } = require(path.join(HTML, 'webm.js'));
 const { lireWebm } = require(path.join(HTML, 'demux.js'));

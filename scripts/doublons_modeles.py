@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-DOSSIER = "server-data/resources/[gunfight]"
+DOSSIER = "server-data/resources/[sol]"
 RESSOURCES = ("gf_vehicles", "gf_weapons")
 MODELES = {".ydr", ".ytd", ".yft"}
 REFERENCE = Path(__file__).resolve().with_suffix(".txt")

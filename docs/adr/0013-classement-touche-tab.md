@@ -41,6 +41,6 @@ désactivée sur tout le serveur.
 
 ## Références
 
-- `server-data/resources/[gunfight]/gf_ui/client.lua`
-- `server-data/resources/[gunfight]/gf_core/client.lua` (roue d'armes déjà coupée)
+- `server-data/resources/[sol]/gf_ui/client.lua`
+- `server-data/resources/[sol]/gf_core/client.lua` (roue d'armes déjà coupée)
 - `tests/lua/ui_hud_relais_test.lua`

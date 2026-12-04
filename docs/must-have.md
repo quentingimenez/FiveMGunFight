@@ -1,6 +1,6 @@
 # Must Have — fonctionnalités à venir
 
-Cahier des charges des fonctionnalités prévues pour le serveur Gunfight,
+Cahier des charges des fonctionnalités prévues pour le serveur SOL PVP,
 classées par **ordre de construction** : chaque bloc s'appuie sur les
 précédents. Ce document sert de feuille de route ; chaque ligne deviendra une
 ou plusieurs pull requests.

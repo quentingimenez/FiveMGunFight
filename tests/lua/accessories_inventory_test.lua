@@ -1,5 +1,5 @@
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/'
+local base = root .. '/server-data/resources/[sol]/'
 local handlers, localEvents, exported, changes, saves = {}, {}, {}, 0, 0
 local stored
 local casierEnvoye

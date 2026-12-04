@@ -45,7 +45,7 @@ sha256sum /tmp/fx.tar.xz
 docker build \
   --build-arg FX_URL="$FX_URL" \
   --build-arg FX_SHA256='<64 hex>' \
-  -t fivemgunfight:essai .
+  -t sol:essai .
 ```
 
 Le build échoue si l'empreinte ne correspond pas. Il faut ensuite démarrer

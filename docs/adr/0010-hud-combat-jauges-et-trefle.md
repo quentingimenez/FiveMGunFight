@@ -63,4 +63,4 @@ L'option 2 est retenue.
 ## Références
 
 - [`docs/front-end/charte-graphique.md`](../front-end/charte-graphique.md)
-- `server-data/resources/[gunfight]/gf_ui/html/` (HUD), `gf_lobby/html/js/trefle.js`
+- `server-data/resources/[sol]/gf_ui/html/` (HUD), `gf_lobby/html/js/trefle.js`

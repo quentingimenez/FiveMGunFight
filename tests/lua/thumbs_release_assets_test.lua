@@ -1,7 +1,7 @@
 -- Les assets d'armes demandés pour une photo doivent être libérés, et jamais
 -- avant la suppression de l'objet qui les utilise.
 local root = os.getenv('GF_ROOT') or '.'
-local path = root .. '/server-data/resources/[gunfight]/gf_thumbs/client.lua'
+local path = root .. '/server-data/resources/[sol]/gf_thumbs/client.lua'
 
 -- Bouchons contrôlés : compteurs et séquence des appels natifs.
 local calls = {
@@ -169,7 +169,7 @@ local env = setmetatable({
     return function() end
 end })
 
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/crash_marker.lua', 't', env))()
 assert(loadfile(path, 't', env))()
 local capture = assert(events['gf_thumbs:capture'], 'événement gf_thumbs:capture non enregistré')
 

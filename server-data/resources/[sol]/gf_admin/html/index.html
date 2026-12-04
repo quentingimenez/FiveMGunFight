@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>gf_admin — Administration</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+  <script src="don.js" defer></script>
+  <script src="trefles.js" defer></script>
+  <script src="vehicules.js" defer></script>
+  <script src="sanctions.js" defer></script>
+  <script src="onglets.js" defer></script>
+  <script src="sanctions_ui.js" defer></script>
+</head>
+<body>
+  <div id="app" class="hidden">
+    <div id="veil" aria-hidden="true"></div>
+
+    <section id="admin" role="dialog" aria-modal="true" aria-labelledby="admin-title" aria-describedby="admin-hint">
+      <p id="admin-hint" class="sr-only">Panneau d'administration. Choisissez un onglet, sélectionnez un joueur, et appuyez sur Échap pour fermer.</p>
+
+      <header class="admin-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">GF</span>
+          <div class="brand-titles">
+            <h1 id="admin-title" class="brand-name">ADMINISTRATION</h1>
+            <p class="brand-sub">SOL PVP · ACCÈS STAFF</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span id="player-count" class="online-chip">JOUEURS : 0</span>
+          <button id="btn-refresh" class="btn" type="button">ACTUALISER</button>
+          <button id="btn-close" class="btn" type="button">FERMER</button>
+        </div>
+      </header>
+
+      <nav id="tabs" class="tabs" role="tablist" aria-label="Sections d'administration">
+        <button id="tab-players" class="tab is-active" type="button" role="tab" aria-selected="true" aria-controls="panel-players" data-tab="players" tabindex="0">JOUEURS</button>
+        <button id="tab-matches" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-matches" data-tab="matches" tabindex="-1">PARTIES</button>
+        <button id="tab-tools" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-tools" data-tab="tools" tabindex="-1">OUTILS</button>
+        <button id="tab-sanctions" class="tab hidden" type="button" role="tab" aria-selected="false" aria-controls="panel-sanctions" data-tab="sanctions" tabindex="-1">SANCTIONS</button>
+        <button id="tab-journal" class="tab hidden" type="button" role="tab" aria-selected="false" aria-controls="panel-journal" data-tab="journal" tabindex="-1">JOURNAL</button>
+      </nav>
+
+      <main class="admin-main">
+        <section id="panel-players" class="tabpanel" role="tabpanel" aria-labelledby="tab-players">
+          <div class="players-layout">
+            <div class="panel players-list-panel">
+              <label class="field-label" for="player-search">RECHERCHER UN JOUEUR</label>
+              <input id="player-search" class="input" type="search" placeholder="Nom ou identifiant" autocomplete="off">
+              <div id="player-list" class="player-list" role="listbox" aria-label="Liste des joueurs"></div>
+              <p id="players-empty" class="empty-state hidden">Aucun joueur trouvé.</p>
+            </div>
+
+            <div id="player-detail" class="panel detail-panel">
+              <p id="detail-empty" class="empty-state">Sélectionnez un joueur dans la liste pour afficher sa fiche.</p>
+
+              <div id="detail-body" class="hidden">
+                <div class="detail-head">
+                  <span id="detail-avatar" class="detail-avatar" aria-hidden="true"></span>
+                  <div class="detail-identity">
+                    <p id="detail-id" class="detail-id"></p>
+                    <p id="detail-name" class="detail-name"></p>
+                  </div>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">MODE</p>
+                  <div id="mode-buttons" class="button-row" role="group" aria-label="Choisir un mode">
+                    <button class="btn choice" type="button" data-mode="lobby" aria-pressed="false">LOBBY</button>
+                    <button class="btn choice" type="button" data-mode="attack" aria-pressed="false">ATTAQUE</button>
+                    <button class="btn choice" type="button" data-mode="redzone" aria-pressed="false">REDZONE</button>
+                  </div>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">ÉQUIPE</p>
+                  <div id="team-buttons" class="button-row" role="group" aria-label="Choisir une équipe">
+                    <button class="btn choice" type="button" data-team="A" aria-pressed="false">A</button>
+                    <button class="btn choice" type="button" data-team="B" aria-pressed="false">B</button>
+                  </div>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">ACTIONS</p>
+                  <div id="sheet-sanctions" class="sheet-block hidden">
+                    <p id="sheet-role" class="sheet-role hidden"></p>
+                    <div id="form-ban" class="sheet-form hidden">
+                      <p class="field-label">BANNIR (DURÉE ET RAISON)</p>
+                      <div class="button-row">
+                        <input id="ban-nombre" class="input trefle-input" type="number" min="1" max="99999" step="1" placeholder="Nombre">
+                        <select id="ban-unite" class="input select-quality" aria-label="Unité de durée">
+                          <option value="m">minutes</option>
+                          <option value="h">heures</option>
+                          <option value="j">jours</option>
+                          <option value="perm">définitif</option>
+                        </select>
+                      </div>
+                      <input id="ban-raison" class="input" type="text" maxlength="80" placeholder="Raison (facultatif)" autocomplete="off">
+                      <button id="btn-ban" class="btn btn-danger" type="button">BANNIR</button>
+                      <p id="ban-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                    <div id="form-mp" class="sheet-form hidden">
+                      <p class="field-label">MESSAGE PRIVÉ</p>
+                      <input id="mp-texte" class="input" type="text" maxlength="160" placeholder="Message au joueur" autocomplete="off">
+                      <button id="btn-mp" class="btn" type="button">ENVOYER</button>
+                      <p id="mp-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                    <div id="form-role" class="sheet-form hidden">
+                      <p class="field-label">RÔLE (FONDATEUR)</p>
+                      <select id="role-choix" class="input select-quality" aria-label="Rôle">
+                        <option value="aucun">Aucun</option>
+                        <option value="helper">Helper</option>
+                        <option value="moderateur">Modérateur</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                      <button id="btn-role" class="btn btn-primary" type="button">APPLIQUER</button>
+                      <p id="role-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                    </div>
+                  </div>
+                  <div id="player-actions" class="button-row" role="group" aria-label="Actions sur le joueur">
+                    <button id="btn-goto" class="btn" type="button">TP SUR LUI</button>
+                    <button id="btn-bring" class="btn" type="button">RAMENER</button>
+                    <button id="btn-heal" class="btn" type="button">SOIGNER</button>
+                    <button id="btn-freeze" class="btn" type="button">FREEZE</button>
+                    <button id="btn-spectate" class="btn" type="button">SPECTATE</button>
+                    <span class="screen-control">
+                      <button id="btn-screen" class="btn" type="button">VOIR SON ÉCRAN</button>
+                      <span class="screen-quality-group">
+                        <span class="screen-quality-row">
+                          <label class="sr-only" for="screen-quality">Qualité de l'écran</label>
+                          <label class="screen-quality-label" for="screen-quality" aria-hidden="true">Qualité</label>
+                          <select id="screen-quality" class="input select-quality">
+                            <option value="basse">Basse</option>
+                            <option value="moyenne">Moyenne</option>
+                            <option value="haute" selected>Haute</option>
+                            <option value="ultra">Ultra</option>
+                          </select>
+                        </span>
+                        <span class="screen-quality-help">Ultra = 1280 px, 15 i/s, environ 1 Mo/s chez le joueur regardé.</span>
+                      </span>
+                    </span>
+                    <button id="btn-kick" class="btn btn-danger" type="button">KICK</button>
+                  </div>
+                  <p class="action-desc">Téléportation possible seulement si les deux joueurs sont dans le même mode.</p>
+                  <p class="action-desc">La caméra suit le joueur ; il n'est pas prévenu.</p>
+                  <p class="action-desc">Affiche l'écran du joueur en direct ; la cible n'est pas prévenue et la capture consomme sa bande passante.</p>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">TRÈFLES</p>
+                  <div class="trefle-row">
+                    <label class="sr-only" for="trefle-joueur">Trèfles à offrir à ce joueur</label>
+                    <input id="trefle-joueur" class="input trefle-input" type="number" min="1" max="1000000" step="1" placeholder="Montant">
+                    <button id="btn-trefle-joueur" class="btn btn-primary" type="button">OFFRIR</button>
+                  </div>
+                  <p id="trefle-joueur-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">PERSONNAGE</p>
+                  <button id="btn-resetchar" class="btn btn-danger" type="button">RÉINITIALISER</button>
+                </div>
+
+                <div class="detail-section">
+                  <p class="section-label">DONNER UNE ARME</p>
+                  <label class="sr-only" for="weapon-search">Rechercher une arme</label>
+                  <input id="weapon-search" class="input" type="search" placeholder="Rechercher une arme" autocomplete="off">
+                  <div id="weapon-filters" class="filter-row" role="group" aria-label="Filtrer les armes par catégorie"></div>
+                  <div id="weapon-grid" class="weapon-grid"></div>
+                  <p id="weapons-empty" class="empty-state hidden">Aucune arme disponible.</p>
+                  <div class="give-row">
+                    <button id="btn-give" class="btn btn-primary" type="button" disabled>DONNER ARME</button>
+                  </div>
+                  <p id="give-status" class="give-status hidden" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-matches" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-matches">
+          <div class="group-grid">
+            <div class="panel action-group">
+              <h2 class="group-title">ATTAQUE DE ZONE</h2>
+              <div class="action">
+                <button class="btn btn-primary" type="button" data-run="startround">LANCER LA MANCHE</button>
+                <p class="action-desc">Démarre immédiatement une nouvelle manche d'attaque de zone.</p>
+              </div>
+              <div class="action">
+                <button class="btn btn-danger" type="button" data-run="endmatch" data-confirm="Arrêter le match en cours ?">ARRÊTER LE MATCH</button>
+                <p class="action-desc">Termine le match en cours et libère la zone.</p>
+              </div>
+              <div class="action">
+                <button class="btn" type="button" data-run="nextzone">ZONE SUIVANTE</button>
+                <p class="action-desc">Passe à la zone d'attaque suivante.</p>
+              </div>
+            </div>
+
+            <div class="panel action-group">
+              <h2 class="group-title">REDZONE</h2>
+              <div class="action">
+                <button class="btn btn-danger" type="button" data-run="endgame" data-confirm="Terminer la partie de Redzone ?">TERMINER LA PARTIE</button>
+                <p class="action-desc">Clôt la partie de Redzone et affiche les résultats.</p>
+              </div>
+              <div class="action">
+                <button class="btn" type="button" data-run="nextmap">MAP SUIVANTE</button>
+                <p class="action-desc">Charge la carte suivante de la rotation.</p>
+              </div>
+            </div>
+
+            <div class="panel action-group">
+              <h2 class="group-title">ANNONCE</h2>
+              <div class="action">
+                <label class="field-label" for="announce-text">MESSAGE</label>
+                <input id="announce-text" class="input" type="text" maxlength="120" placeholder="Message à diffuser" autocomplete="off">
+                <p id="announce-count" class="action-desc counter" aria-live="polite">120 caractères restants</p>
+                <button id="btn-announce" class="btn btn-primary" type="button" disabled>ENVOYER À TOUS</button>
+                <p class="action-desc">Diffuse le message à tous les joueurs connectés.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-tools" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-tools">
+          <p class="note">Ces outils ferment le panneau pour s'afficher à l'écran.</p>
+          <div class="group-grid tools-grid">
+            <div class="panel action-group">
+              <h2 class="group-title">TRÈFLES</h2>
+              <div class="action">
+                <div class="trefle-row">
+                  <label class="sr-only" for="trefle-tous">Trèfles à offrir à chaque joueur connecté</label>
+                  <input id="trefle-tous" class="input trefle-input" type="number" min="1" max="1000000" step="1" placeholder="Montant">
+                  <button id="btn-trefle-tous" class="btn btn-primary" type="button">OFFRIR À TOUS</button>
+                </div>
+                <p class="action-desc">Chaque joueur connecté reçoit ce montant de trèfles et en est prévenu.</p>
+                <p id="trefle-tous-status" class="give-status hidden" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">ÉDITEUR</h2>
+              <div class="action">
+                <button class="btn btn-primary" type="button" data-run="editor">ÉDITEUR DE MAPS</button>
+                <p class="action-desc">Ouvre l'éditeur de maps pour composer la carte.</p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">CARTOGRAPHIE</h2>
+              <div class="action">
+                <button class="btn" type="button" data-run="maps">LISTE DES MAPS</button>
+                <p class="action-desc">Affiche la liste des maps disponibles sur le serveur.</p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">ARMES</h2>
+              <div class="action">
+                <button class="btn" type="button" data-run="armes">CATALOGUE DES ARMES</button>
+                <p class="action-desc">Ouvre le menu /armes pour obtenir n'importe quelle arme.</p>
+              </div>
+            </div>
+            <div class="panel action-group vehicle-group">
+              <h2 class="group-title">DONNER UNE VOITURE</h2>
+              <div class="action">
+                <label class="section-label" for="veh-cible">JOUEUR</label>
+                <select id="veh-cible" class="input"><option value="moi">Moi</option></select>
+                <label class="sr-only" for="veh-search">Rechercher une voiture</label>
+                <input id="veh-search" class="input" type="search" placeholder="Rechercher une voiture ou une marque" autocomplete="off">
+                <div id="veh-list" class="veh-list" role="listbox" aria-label="Voitures"></div>
+                <p id="veh-empty" class="empty-state hidden">Aucune voiture ne correspond.</p>
+                <button id="btn-give-vehicle" class="btn btn-primary" type="button">DONNER LA VOITURE</button>
+                <p class="action-desc">La voiture va au garage du joueur (casier, onglet VOITURES).</p>
+                <p id="veh-status" class="give-status hidden" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">SPECTATE</h2>
+              <div class="action">
+                <button id="btn-stop-spectate" class="btn" type="button" data-run="spectate">ARRÊTER LA VUE</button>
+                <p class="action-desc">Quitte la vue du joueur et rend la caméra au jeu.</p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">ÉCRAN</h2>
+              <div class="action">
+                <button id="btn-screen-stop" class="btn" type="button" data-run="screen">ARRÊTER L'ÉCRAN</button>
+                <p class="action-desc">Ferme la fenêtre de l'écran en direct.</p>
+              </div>
+            </div>
+            <div class="panel action-group">
+              <h2 class="group-title">KILLCAMS</h2>
+              <div class="action">
+                <button id="btn-killcams" class="btn" type="button" data-run="killcams">KILLCAMS</button>
+                <p class="action-desc">Ouvre la liste des killcams récentes, gardées 10 minutes en mémoire.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="panel-sanctions" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-sanctions">
+          <div class="panel action-group">
+            <h2 class="group-title">BANNIR UN JOUEUR ABSENT</h2>
+            <div id="form-ban-hors" class="action">
+              <input id="ban-hors-nom" class="input" type="text" maxlength="64" placeholder="Nom exact du joueur" autocomplete="off">
+              <div class="button-row">
+                <input id="ban-hors-nombre" class="input trefle-input" type="number" min="1" max="99999" step="1" placeholder="Nombre">
+                <select id="ban-hors-unite" class="input select-quality" aria-label="Unité de durée">
+                  <option value="m">minutes</option>
+                  <option value="h">heures</option>
+                  <option value="j">jours</option>
+                  <option value="perm">définitif</option>
+                </select>
+              </div>
+              <input id="ban-hors-raison" class="input" type="text" maxlength="80" placeholder="Raison (facultatif)" autocomplete="off">
+              <button id="btn-ban-hors" class="btn btn-danger" type="button">BANNIR</button>
+              <p id="ban-hors-status" class="give-status hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="panel action-group">
+            <h2 class="group-title">BANS</h2>
+            <div class="action">
+              <div id="bans-list" class="sanction-list" role="list" aria-label="Liste des bans"></div>
+              <p id="bans-empty" class="empty-state hidden">Aucun ban.</p>
+              <div class="button-row">
+                <button id="btn-bans-prev" class="btn" type="button">PRÉCÉDENT</button>
+                <span id="bans-page" class="online-chip">PAGE 1</span>
+                <button id="btn-bans-next" class="btn" type="button">SUIVANT</button>
+              </div>
+              <p id="bans-status" class="give-status hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+        <section id="panel-journal" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-journal">
+          <div class="panel action-group">
+            <h2 class="group-title">JOURNAL D'ADMINISTRATION</h2>
+            <div class="action">
+              <div id="journal-list" class="sanction-list" role="list" aria-label="Journal"></div>
+              <p id="journal-empty" class="empty-state hidden">Journal vide.</p>
+              <div class="button-row">
+                <button id="btn-journal-prev" class="btn" type="button">PRÉCÉDENT</button>
+                <span id="journal-page" class="online-chip">PAGE 1</span>
+                <button id="btn-journal-next" class="btn" type="button">SUIVANT</button>
+                <button id="btn-journal-effacer" class="btn btn-danger hidden" type="button">EFFACER LE JOURNAL</button>
+              </div>
+              <p id="journal-status" class="give-status hidden" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <div id="confirm-overlay" class="modal-overlay hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h2 id="confirm-title" class="modal-title">CONFIRMATION</h2>
+      <p id="confirm-message" class="modal-message"></p>
+      <div id="confirm-reason-field" class="modal-field hidden">
+        <label class="field-label" for="confirm-reason">RAISON (FACULTATIF)</label>
+        <input id="confirm-reason" class="input" type="text" maxlength="80" placeholder="Raison de l'expulsion" autocomplete="off">
+      </div>
+      <div class="modal-actions">
+        <button id="confirm-cancel" class="btn" type="button">ANNULER</button>
+        <button id="confirm-ok" class="btn btn-danger" type="button">CONFIRMER</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

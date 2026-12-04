@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const racine = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]', 'gf_admin', 'html');
+const racine = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]', 'gf_admin', 'html');
 const onglets = require(path.join(racine, 'onglets.js'));
 
 /** Faux bouton d'onglet : data-tab et classe « hidden », comme dans le DOM. */

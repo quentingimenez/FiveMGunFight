@@ -13,7 +13,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local GUNFIGHT = 'server-data/resources/[gunfight]/'
+local SOL = 'server-data/resources/[sol]/'
 local ALICE, SANS_IDENTIFIANT, ABSENT = 3, 4, 99
 
 -- Même forme que funcref_mt (scheduler.lua de citizen) : appelable, non indexable.
@@ -86,7 +86,7 @@ local function bacStats()
         },
     })
     for _, fichier in ipairs({ 'server.lua', 'social.lua', 'economie.lua', 'trefles.lua', 'boutique.lua' }) do
-        sb:load(GUNFIGHT .. 'gf_stats/' .. fichier)
+        sb:load(SOL .. 'gf_stats/' .. fichier)
     end
     return sb
 end
@@ -230,7 +230,7 @@ local menu = F.sandbox({
     },
 })
 for _, fichier in ipairs({ 'config.lua', 'menu_state.lua', 'server.lua' }) do
-    menu:load(GUNFIGHT .. 'gf_menu/' .. fichier)
+    menu:load(SOL .. 'gf_menu/' .. fichier)
 end
 
 menu.now = 10000

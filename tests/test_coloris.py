@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
-GUNFIGHT = RACINE / 'server-data/resources/[gunfight]'
+SOL = RACINE / 'server-data/resources/[sol]'
 spec = importlib.util.spec_from_file_location('coloris_armes', RACINE / 'scripts/coloris_armes.py')
 coloris = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(coloris)
@@ -18,8 +18,8 @@ spec.loader.exec_module(coloris)
 class ColorisArmes(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.donnees = json.loads((GUNFIGHT / 'gf_menu/html/data/coloris.json').read_text(encoding='utf-8'))
-        config = (GUNFIGHT / 'gf_core/config.lua').read_text(encoding='utf-8')
+        cls.donnees = json.loads((SOL / 'gf_menu/html/data/coloris.json').read_text(encoding='utf-8'))
+        config = (SOL / 'gf_core/config.lua').read_text(encoding='utf-8')
         cls.noms = re.findall(r"name\s*=\s*'(WEAPON_[A-Z0-9_]+)'", config)
 
     def test_familles_sans_mot_de_couleur(self) -> None:

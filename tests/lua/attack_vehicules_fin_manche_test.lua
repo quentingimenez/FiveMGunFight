@@ -6,7 +6,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/'
+local base = root .. '/server-data/resources/[sol]/'
 local handlers, commands = {}, {}
 local supprimes = {}
 local horloge = 0

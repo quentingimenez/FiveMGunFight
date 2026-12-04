@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_killcam', 'html');
 
 // Le module support est lu au chargement de capture.js.

@@ -205,7 +205,7 @@ une fois par page :
 }
 @font-face {
   font-family: "Saira Condensed";
-  src: url("../fonts/gunfight-display-800-italic.woff2") format("woff2");
+  src: url("../fonts/sol-display-800-italic.woff2") format("woff2");
   font-weight: 800; font-style: italic; font-display: swap;
 }
 :root { font-synthesis-style: none; }
@@ -233,7 +233,7 @@ les lettres droites, mais gardait leur largeur : le haut de la dernière lettre
 dépassait de sa boîte, et toute boîte qui coupe (`overflow: hidden`, « … ») la
 masquait. 23 textes mesurés en jeu étaient coupés, de 2 à 6 px.
 
-`gunfight-display-800-italic.woff2` règle cela dans la fonte, donc pour tous les
+`sol-display-800-italic.woff2` règle cela dans la fonte, donc pour tous les
 textes écrits avec elle, présents et futurs :
 
 - le dessin est celui de Saira Condensed 800, penché comme avant (14°) ;
@@ -257,7 +257,7 @@ La fonte se fabrique avec `scripts/generer_fonte_penchee.py` (à relancer si
 docker run --rm -v "$PWD:/d" -w /d python:3.13-slim sh -c   "pip install -q fonttools==4.69.1 brotli==1.2.1 && python scripts/generer_fonte_penchee.py"
 ```
 
-Elle s'appelle « Gunfight Display » parce que sa licence réserve le nom « Saira »
+Elle s'appelle « SOL Display » parce que sa licence réserve le nom « Saira »
 à la version d'origine.
 
 Limites connues :
@@ -451,7 +451,7 @@ Un montant gagné s'affiche en affiche italique verte, précédé de `+`.
 ### Monogramme
 
 Le logo est un carré plein d'accent, initiale en noir, suivi du nom en affiche
-et du contexte en étiquette (`GUNFIGHT` / `LOBBY`). Taille 32 à la barre haute ;
+et du contexte en étiquette (`SOL PVP` / `LOBBY`). Taille 32 à la barre haute ;
 il ne se colore jamais autrement.
 
 ## Effets

@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_killcam', 'html');
 const liste = require(path.join(HTML, 'liste_admin.js'));
 const SOURCE_INDEX = fs.readFileSync(path.join(HTML, 'index.html'), 'utf8');

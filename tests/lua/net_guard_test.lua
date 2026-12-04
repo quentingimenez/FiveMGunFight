@@ -10,7 +10,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local CORE = 'server-data/resources/[gunfight]/gf_core/'
+local CORE = 'server-data/resources/[sol]/gf_core/'
 
 -- Types d'entité et de population de FXServer (ServerGameState.h, ePopType).
 local PED, VEHICULE, OBJET = 1, 2, 3

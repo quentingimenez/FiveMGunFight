@@ -1,4 +1,4 @@
-# Claude Code — FiveMGunFight
+# Claude Code — SOL
 
 Claude Code ne lit que ce fichier : le déroulé obligatoire de toute session est
 dans `AGENTS.md`, importé ici en entier.

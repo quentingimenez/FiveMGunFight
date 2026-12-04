@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const nombres = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const nombres = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'nombres.js'));
 
 test('boucle : de la fin au début et du début à la fin', () => {

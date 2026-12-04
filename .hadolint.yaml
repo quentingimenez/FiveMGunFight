@@ -1,4 +1,4 @@
-# Configuration hadolint du Dockerfile FiveMGunFight.
+# Configuration hadolint du Dockerfile SOL.
 #
 # Deux règles sont volontairement ignorées, avec leur justification :
 # - DL3008 : les paquets apt (ca-certificates, curl, xz-utils) ne sont pas

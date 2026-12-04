@@ -4,7 +4,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-dofile(root .. '/server-data/resources/[gunfight]/gf_inventory/coloris.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_inventory/coloris.lua')
 
 local reussis, echecs = 0, 0
 local function verifier(nom, fonction)

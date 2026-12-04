@@ -465,7 +465,7 @@ PR_50 = {
         "build(deps): bump ubuntu from 24.04 to 26.04 in /docker/verifier "
         "in the verifier group"
     ),
-    "url": "https://github.com/quentingimenez/FiveMGunFight/pull/50",
+    "url": "https://github.com/quentingimenez/SOL/pull/50",
     "headRefName": "dependabot/docker/docker/verifier/ubuntu-24.04",
     "createdAt": "2026-06-01T06:42:11Z",
     "mergeable": "MERGEABLE",
@@ -484,7 +484,7 @@ def pr_dependabot(**changements) -> dict:
     pr = {
         "number": 50,
         "title": "build(deps): bump foo from 1.7.12 to 1.7.13",
-        "url": "https://github.com/quentingimenez/FiveMGunFight/pull/50",
+        "url": "https://github.com/quentingimenez/SOL/pull/50",
         "headRefName": "dependabot/docker/foo-1.7.13",
         "createdAt": "2026-06-01T06:42:11Z",
         "mergeable": "MERGEABLE",

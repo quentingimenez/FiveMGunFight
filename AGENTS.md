@@ -1,4 +1,4 @@
-# Règles agent — FiveMGunFight
+# Règles agent — SOL
 
 Ce fichier est lu automatiquement par les agents de codage à l'ouverture d'une
 session dans ce dépôt : Codex, opencode, Cursor, GitHub Copilot et DeepSeek
@@ -446,7 +446,7 @@ répondre par des commits sur la même branche, puis fusionner une fois les
 
 ## 8. Contexte du dépôt
 
-- Dépôt : `quentingimenez/FiveMGunFight` (public), `gh` authentifié et autorisé.
+- Dépôt : `quentingimenez/SOL` (public), `gh` authentifié et autorisé.
 - CI, sur les runners GitHub `ubuntu-24.04` : `.github/workflows/qualite.yml`
   (jobs `Qualité du dépôt` et `Sécurité de l'historique`) et
   `.github/workflows/docker.yml` (jobs `Construire et publier l'image` et

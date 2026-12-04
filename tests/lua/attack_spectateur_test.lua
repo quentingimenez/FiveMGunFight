@@ -39,7 +39,7 @@ local env = setmetatable({
     end,
 }, { __index = function(_, key) return _G[key] or function() end end })
 
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_attack/client.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_attack/client.lua', 't', env))()
 
 local function image()
     for _, thread in ipairs(threads) do

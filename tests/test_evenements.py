@@ -1,4 +1,4 @@
-"""Contrat d'événements client → serveur du dépôt FiveMGunFight.
+"""Contrat d'événements client → serveur du dépôt SOL.
 
 Ces tests ne démarrent pas le serveur. Ils figent la surface d'événements
 réseau : tout `TriggerServerEvent` émis par un script client doit avoir un
@@ -19,8 +19,8 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 RESSOURCES = RACINE / "server-data" / "resources"
 DOCUMENTATION = RACINE / "docs" / "evenements-serveur.md"
-CORE = RESSOURCES / "[gunfight]" / "gf_core"
-MAPS = RESSOURCES / "[gunfight]" / "gf_maps"
+CORE = RESSOURCES / "[sol]" / "gf_core"
+MAPS = RESSOURCES / "[sol]" / "gf_maps"
 
 MOTS_SERVEUR = ("server_script", "server_scripts")
 MOTS_CLIENT = ("client_script", "client_scripts")

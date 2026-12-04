@@ -14,7 +14,7 @@ local J = require('json')
 local DB = require('characters_db')
 
 local env = setmetatable({}, { __index = _G })
-assert(loadfile(F.root() .. '/server-data/resources/[gunfight]/gf_lobby/character_store.lua', 't', env))()
+assert(loadfile(F.root() .. '/server-data/resources/[sol]/gf_lobby/character_store.lua', 't', env))()
 local S = env.GFLobbyCharacterStore
 
 local ID, OTHER = 'license:aa01', 'license:aa02'

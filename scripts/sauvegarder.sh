@@ -27,7 +27,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 usage() {
   cat <<'EOF'
-Sauvegarde de la production FiveMGunFight
+Sauvegarde de la production SOL
 
 Usage :
   bash scripts/sauvegarder.sh [dossier_de_destination]
@@ -39,7 +39,7 @@ remplace la racine : <dossier_de_destination>/<horodatage>/.
 Variables facultatives :
   AGE_RECIPIENT   destinataire age (age1…). Si défini, chaque archive est
                   chiffrée en <nom>.age et la version en clair est supprimée.
-  RCLONE_REMOTE   destination rclone (ex. s3:gunfight/backups). Le dossier
+  RCLONE_REMOTE   destination rclone (ex. s3:sol/backups). Le dossier
                   horodaté y est copié après création du manifeste.
   AGE_IDENTITY    identité age, utilisée par scripts/restaurer.sh.
 
@@ -114,10 +114,10 @@ docker compose "${compose[@]}" exec -T fxserver \
 
 echo " - maps de l'éditeur"
 docker compose "${compose[@]}" exec -T fxserver \
-  tar -czf - -C "/opt/fivem/server-data/resources/[gunfight]/gf_maps/data" . > "$destination/maps.tar.gz"
+  tar -czf - -C "/opt/fivem/server-data/resources/[sol]/gf_maps/data" . > "$destination/maps.tar.gz"
 
 echo " - données de jeu (ancien fichier des personnages, photos, véhicules)"
-docker compose "${compose[@]}" exec -T fxserver   tar -czf - -C "/opt/fivem/server-data/resources/[gunfight]"   gf_lobby/data gf_thumbs/thumbs gf_vehicles/custom > "$destination/jeu.tar.gz"
+docker compose "${compose[@]}" exec -T fxserver   tar -czf - -C "/opt/fivem/server-data/resources/[sol]"   gf_lobby/data gf_thumbs/thumbs gf_vehicles/custom > "$destination/jeu.tar.gz"
 
 for fichier in base.sql.gz txdata.tar.gz maps.tar.gz jeu.tar.gz; do
   if [ ! -s "$destination/$fichier" ]; then

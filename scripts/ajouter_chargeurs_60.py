@@ -16,8 +16,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RESOURCE = ROOT / 'server-data/resources/[gunfight]/gf_weapons'
-CONFIG = ROOT / 'server-data/resources/[gunfight]/gf_core/config.lua'
+RESOURCE = ROOT / 'server-data/resources/[sol]/gf_weapons'
+CONFIG = ROOT / 'server-data/resources/[sol]/gf_core/config.lua'
 CATEGORIE = "Fusil d'assaut"
 
 

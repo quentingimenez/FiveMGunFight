@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_loadscreen', 'html', 'js', 'chargement.js');
 const ch = require(JS);
 

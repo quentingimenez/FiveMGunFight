@@ -1,6 +1,6 @@
 # Méthode de développement
 
-Ce dossier dit **comment** on travaille sur FiveMGunFight, quel que soit
+Ce dossier dit **comment** on travaille sur SOL, quel que soit
 l'agent (Claude, Codex, DeepSeek, Gemini…) ou l'humain. Il complète :
 
 - [`AGENTS.md`](../../AGENTS.md) : le déroulé Git obligatoire (branche, PR,

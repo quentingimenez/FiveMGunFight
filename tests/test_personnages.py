@@ -15,8 +15,8 @@ import unittest
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
-GUNFIGHT = RACINE / "server-data" / "resources" / "[gunfight]"
-LOBBY = GUNFIGHT / "gf_lobby"
+SOL = RACINE / "server-data" / "resources" / "[sol]"
+LOBBY = SOL / "gf_lobby"
 MIGRATION = "migrations/0013_gf_characters.sql"
 
 
@@ -64,12 +64,12 @@ class Personnages(unittest.TestCase):
                 self.assertNotIn("SaveResourceFile", sans_commentaires(lire(fichier)))
 
     def test_migration(self) -> None:
-        declaration = lire(GUNFIGHT / "gf_db" / "migrations.lua")
+        declaration = lire(SOL / "gf_db" / "migrations.lua")
         self.assertRegex(
             declaration,
             r"version = 13, nom = 'gf_characters', fichier = '" + re.escape(MIGRATION) + "'",
         )
-        sql = lire(GUNFIGHT / "gf_db" / MIGRATION)
+        sql = lire(SOL / "gf_db" / MIGRATION)
         tables = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", sql)
         self.assertEqual(tables, ["gf_characters", "gf_character_imports"])
 
@@ -100,7 +100,7 @@ class Personnages(unittest.TestCase):
 
     def test_volumes_gardes(self) -> None:
         """L'ancien fichier (source de l'import, puis secours) reste monté."""
-        cible = "/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data"
+        cible = "/opt/fivem/server-data/resources/[sol]/gf_lobby/data"
         for nom in ("docker-compose.prod.yml", "docker-compose.staging.yml"):
             with self.subTest(fichier=nom):
                 self.assertIn(f"- characters:{cible}\n", lire(RACINE / nom))

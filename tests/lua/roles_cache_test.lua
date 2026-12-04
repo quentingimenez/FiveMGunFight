@@ -19,7 +19,7 @@ local function racineDuDepot()
     return '.'
 end
 
-local GF = racineDuDepot() .. '/server-data/resources/[gunfight]/gf_core/'
+local GF = racineDuDepot() .. '/server-data/resources/[sol]/gf_core/'
 
 local reussis, echecs = 0, 0
 local function verifier(nom, fonction)

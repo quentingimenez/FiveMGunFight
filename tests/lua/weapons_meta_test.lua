@@ -21,7 +21,7 @@ local sb = F.sandbox({
     },
 })
 
-sb:load('server-data/resources/[gunfight]/gf_weapons/server.lua')
+sb:load('server-data/resources/[sol]/gf_weapons/server.lua')
 local getWeaponMeta = sb.provided.GetWeaponMeta
 T.check(type(getWeaponMeta) == 'function', 'export GetWeaponMeta enregistré')
 

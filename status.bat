@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Etat du serveur Gunfight
+title Etat du serveur SOL PVP
 rem Même combinaison de fichiers que start.bat (socle + développement)
 set COMPOSE_FILE=docker-compose.yml;docker-compose.dev.yml
 

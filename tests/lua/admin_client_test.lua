@@ -7,7 +7,7 @@
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 
-local DOSSIER = 'server-data/resources/[gunfight]/gf_admin/'
+local DOSSIER = 'server-data/resources/[sol]/gf_admin/'
 local ok = 0
 
 local function verifier(condition, message)

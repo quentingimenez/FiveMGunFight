@@ -20,7 +20,7 @@ CATALOGUE = (
     RACINE
     / "server-data"
     / "resources"
-    / "[gunfight]"
+    / "[sol]"
     / "gf_lobby"
     / "html"
     / "data"

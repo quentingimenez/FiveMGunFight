@@ -7,7 +7,7 @@
 package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 
-dofile((os.getenv('GF_ROOT') or '.') .. '/server-data/resources/[gunfight]/gf_core/victimes.lua')
+dofile((os.getenv('GF_ROOT') or '.') .. '/server-data/resources/[sol]/gf_core/victimes.lua')
 
 local TIREUR = 1
 

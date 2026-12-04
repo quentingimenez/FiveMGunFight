@@ -20,7 +20,7 @@ end
 
 local RACINE = racineDuDepot()
 
-dofile(RACINE .. '/server-data/resources/[gunfight]/gf_core/state_guard.lua')
+dofile(RACINE .. '/server-data/resources/[sol]/gf_core/state_guard.lua')
 
 local reussis, echecs = 0, 0
 

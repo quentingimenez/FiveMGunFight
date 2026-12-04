@@ -16,7 +16,7 @@ local function racineDuDepot()
     return '.'
 end
 
-dofile(racineDuDepot() .. '/server-data/resources/[gunfight]/gf_admin/texte.lua')
+dofile(racineDuDepot() .. '/server-data/resources/[sol]/gf_admin/texte.lua')
 
 local reussis, echecs = 0, 0
 local function verifier(nom, fonction)

@@ -1,4 +1,4 @@
--- Configuration luacheck du dépôt FiveMGunFight.
+-- Configuration luacheck du dépôt SOL.
 --
 -- Le code Lua est exécuté par FiveM (Lua 5.4 côté serveur) et s'appuie sur des
 -- centaines de fonctions natives et de globales fournies par le runtime, que
@@ -19,7 +19,7 @@ ignore = {
 }
 
 -- Table de configuration partagée, déclarée puis complétée par les fichiers
--- config.lua des ressources gunfight.
+-- config.lua des ressources SOL.
 globals = {
   "Config",
   -- Modules chargés par fxmanifest.lua et exposés volontairement en globales
@@ -136,7 +136,7 @@ exclude_files = {
   "server-data/resources/**/oxmysql/**",
 }
 
--- Les lignes longues restantes sont héritées du code gunfight existant. La
+-- Les lignes longues restantes sont héritées du code SOL existant. La
 -- limite est fixée à 200 colonnes pour laisser passer l'existant tout en
 -- signalant les nouvelles lignes déraisonnables.
 max_line_length = 200

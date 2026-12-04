@@ -17,7 +17,7 @@ mises à jour de la production.
 | Véhicule de base et customs | `gf_vehicles/custom/custom.json` | choix d'origine (`Config.DefaultModel`) |
 
 En production, `gf_thumbs/thumbs` et `gf_vehicles/custom` sont des **volumes**
-(`gunfight-prod-thumbs`, `gunfight-prod-vehicles`) : ils ne sont pas effacés par
+(`sol-prod-thumbs`, `sol-prod-vehicles`) : ils ne sont pas effacés par
 une mise à jour de l'image. Au démarrage, `GF_SEED_DATA=true` y **ajoute** ce que
 l'image apporte de nouveau (`cp -Rn`, rien n'est écrasé). Ils sont sauvegardés
 dans `jeu.tar.gz` par `scripts/sauvegarder.sh`.
@@ -94,7 +94,7 @@ dans le menu. Elle reprend la custom du véhicule s'il en a une.
 ### 4. Livrer
 
 Commite dans une branche, puis pull request (voir `CONTRIBUTING.md`) :
-`server-data/resources/[gunfight]/gf_vehicles/` (stream, data, config, manifeste).
+`server-data/resources/[sol]/gf_vehicles/` (stream, data, config, manifeste).
 La photo n'est pas obligatoire dans la PR : chaque serveur la prend tout seul.
 Si elle a déjà été prise en local (`gf_thumbs/thumbs/vehicles/<modèle>.png`),
 la commiter évite seulement de la reprendre ailleurs.

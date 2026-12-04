@@ -17,7 +17,7 @@ local function repoRoot()
     return '.'
 end
 
-local RESOURCE = repoRoot() .. '/server-data/resources/[gunfight]/gf_menu/'
+local RESOURCE = repoRoot() .. '/server-data/resources/[sol]/gf_menu/'
 
 dofile(RESOURCE .. 'config.lua')
 dofile(RESOURCE .. 'menu_state.lua')

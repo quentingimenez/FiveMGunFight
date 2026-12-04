@@ -4,7 +4,7 @@ local T = require('assert')
 local F = require('fivem')
 
 local sb = F.sandbox({})
-sb:load('server-data/resources/[gunfight]/gf_core/modes.lua')
+sb:load('server-data/resources/[sol]/gf_core/modes.lua')
 local M = sb.env.GfModes
 
 T.equal(type(M), 'table', 'GfModes est une table')

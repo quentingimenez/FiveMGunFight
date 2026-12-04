@@ -13,7 +13,7 @@ local RACINE = os.getenv('GF_ROOT') or '.'
 package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 
-local RESSOURCES = RACINE .. '/server-data/resources/[gunfight]/'
+local RESSOURCES = RACINE .. '/server-data/resources/[sol]/'
 
 -- ---------------------------------------------------------------- Taille réseau
 -- Taille msgpack d'une valeur (format des événements FiveM).

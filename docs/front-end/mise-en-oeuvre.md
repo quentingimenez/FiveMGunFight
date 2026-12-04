@@ -32,7 +32,7 @@ propre PR et sa décision produit.
    html/fonts/saira-condensed-400.woff2
    html/fonts/saira-condensed-500.woff2
    html/fonts/saira-condensed-800.woff2
-   html/fonts/gunfight-display-800-italic.woff2
+   html/fonts/sol-display-800-italic.woff2
    html/fonts/jetbrains-mono-500.woff2
    html/fonts/jetbrains-mono-700.woff2
    html/fonts/OFL-saira-condensed.txt
@@ -64,7 +64,7 @@ imposerait une ressource supplémentaire (voir les options de
 [l'ADR 0005](../adr/0005-charte-graphique-nui.md)).
 
 ```css
-/* Charte graphique Gunfight — copie de docs/front-end/charte-graphique.md
+/* Charte graphique SOL PVP — copie de docs/front-end/charte-graphique.md
    Ne pas modifier ici : toute évolution se fait dans le document, puis dans
    chaque page. */
 :root {

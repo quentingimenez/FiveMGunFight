@@ -6,7 +6,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-dofile(root .. '/server-data/resources/[gunfight]/gf_lobby/cfx.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_lobby/cfx.lua')
 local C = GFLobbyCfx
 
 local reussis, echecs = 0, 0

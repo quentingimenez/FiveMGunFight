@@ -30,11 +30,11 @@ local env = setmetatable({
         handlers['gf_thumbs:data'](req, kind, result)
     end,
 }, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_core/crash_marker.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_core/crash_marker.lua', 't', env))()
 env.GetGameTimer = env.GetGameTimer or function() return 0 end
 env.GlobalState = env.GlobalState or {}
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_thumbs/index.lua', 't', env))()
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_thumbs/client.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_thumbs/index.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_thumbs/client.lua', 't', env))()
 handlers['gf_thumbs:autoCapture']()
 assert(requests[1] == 'weapons' and requests[2] == 'vehicles', 'armes vérifiées avant véhicules')
 print('Photos : priorité aux armes vérifiée')

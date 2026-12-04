@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { Noeud, chercher, creerDocument, creerLobby, charger } = require('./lib/faux_dom.js');
 
-const COIN_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const COIN_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'coin.js');
 
 // Groupe d'icônes du haut (avec une icône « amis ») ; minuteurs simulés, un tic = un essai.

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const LOADOUT_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const LOADOUT_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_ui', 'html', 'loadout.js');
 const { place } = require(LOADOUT_JS);
 

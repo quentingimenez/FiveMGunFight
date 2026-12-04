@@ -1,4 +1,4 @@
-# Gemini CLI — FiveMGunFight
+# Gemini CLI — SOL
 
 Gemini CLI lit ce fichier, pas `AGENTS.md` : le déroulé obligatoire de toute
 session est dans `AGENTS.md`, importé ici en entier. Il s'applique tel quel,

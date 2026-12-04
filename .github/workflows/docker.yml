@@ -397,10 +397,10 @@ jobs:
             -p 30120:30120 \
             -e LICENSE_KEY="$CFX_LICENSE_KEY" \
             -e TXADMIN=false \
-            -e SERVER_NAME="Gunfight CI" \
+            -e SERVER_NAME="SOL PVP CI" \
             -e MAX_PLAYERS=48 \
-            -e MARIADB_DATABASE=gunfight \
-            -e MARIADB_USER=gunfight \
+            -e MARIADB_DATABASE=sol \
+            -e MARIADB_USER=sol \
             -e MARIADB_PASSWORD=ci_password \
             "$IMAGE_LC:ci-${{ github.sha }}"
 
@@ -451,7 +451,7 @@ jobs:
           fi
           # FXServer ajoute ses ressources système (chat, etc.) au total affiché :
           # ce total n'est pas le nombre de fxmanifest du dépôt. On vérifie donc
-          # que le scan a eu lieu, puis que chaque ressource gunfight démarre.
+          # que le scan a eu lieu, puis que chaque ressource SOL démarre.
           # Le smoke n'a pas de MariaDB : gf_db démarre et attend la base sans
           # appliquer de migration ; seul le démarrage des ressources est vérifié.
           if ! grep -qE "Found [0-9]+ resources" smoke.log; then
@@ -476,7 +476,7 @@ jobs:
             fi
           done
           bash scripts/verifier-journal-serveur.sh smoke.log
-          echo "Ressources scannées et ressources gunfight démarrées."
+          echo "Ressources scannées et ressources SOL démarrées."
 
       # Même en échec : on rassemble les journaux, puis on vérifie qu'aucune
       # clé de licence n'y figure avant de publier l'artefact. Le grep ne

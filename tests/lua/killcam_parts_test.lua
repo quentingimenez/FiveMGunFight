@@ -11,7 +11,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local RESSOURCE = 'server-data/resources/[gunfight]/gf_killcam/'
+local RESSOURCE = 'server-data/resources/[sol]/gf_killcam/'
 
 local sb = F.sandbox({ resource = 'gf_killcam' })
 sb:load(RESSOURCE .. 'parts.lua')

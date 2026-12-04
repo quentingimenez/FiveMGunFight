@@ -20,7 +20,7 @@ local function repoRoot()
     return '.'
 end
 
-local base = repoRoot() .. '/server-data/resources/[gunfight]/gf_screen/'
+local base = repoRoot() .. '/server-data/resources/[sol]/gf_screen/'
 
 local ok = 0
 

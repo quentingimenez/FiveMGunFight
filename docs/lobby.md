@@ -1,4 +1,4 @@
-# Lobby Gunfight — architecture et spécification
+# Lobby SOL PVP — architecture et spécification
 
 > Document de conception de la ressource `gf_lobby`. Il décrit l'écran, les
 > parcours, le protocole NUI/Lua et les règles serveur. Il sert aussi de contrat
@@ -24,7 +24,7 @@ Le lobby n'est pas un monde ouvert :
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  GUNFIGHT            LOBBY   ARMES 🔒   PERSONNAGE 🔒      3 EN LIGNE  ●   │
+│  SOL PVP             LOBBY   ARMES 🔒   PERSONNAGE 🔒      3 EN LIGNE  ●   │
 │                                                                            │
 │  ┌──────────────┐                                      ┌────────────────┐  │
 │  │ PROFIL       │                                      │ ESCOUADE 1/4   │  │
@@ -47,7 +47,7 @@ Le lobby n'est pas un monde ouvert :
 
 ### Barre supérieure
 
-- marque `GUNFIGHT` + mention `LOBBY` ;
+- marque `SOL PVP` + mention `LOBBY` ;
 - navigation : `LOBBY` actif, `ARMES` et `PERSONNAGE` verrouillés avec libellé
   `BIENTÔT` (emplacements réservés) ;
 - à droite, après le solde : icônes **Amis** et **Paramètres**, qui ouvrent une
@@ -282,7 +282,7 @@ si le joueur n'appartenait à aucune escouade.
 Nouvelle ressource autonome :
 
 ```
-server-data/resources/[gunfight]/gf_lobby/
+server-data/resources/[sol]/gf_lobby/
 ├── fxmanifest.lua
 ├── config.lua                 # partagé client/serveur (scène, escouade, modes)
 ├── appearance.lua             # client : génération/applica. apparence déterministe
@@ -380,7 +380,7 @@ Enveloppe unique : `{type = "...", data = {...}}`.
 
 ```lua
 {
-  serverName = "GUNFIGHT",
+  serverName = "SOL PVP",
   online = 3,
   modeCooldownMs = 1000,  -- délai minimal entre deux sélections/lancements
   limits = { partyMax = 4, nameMin = 3, nameMax = 20, skins = 5,

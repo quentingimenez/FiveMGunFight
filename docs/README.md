@@ -49,6 +49,7 @@ décrivent le fonctionnement interne et l'exploitation.
 | [`runbooks/restauration.md`](runbooks/restauration.md) | tu dois restaurer une sauvegarde (RPO 24 h, RTO 1 h) |
 | [`runbooks/mise-a-jour.md`](runbooks/mise-a-jour.md) | tu déploies une nouvelle image par digest |
 | [`runbooks/deploiement-unraid.md`](runbooks/deploiement-unraid.md) | tu déploies ou migres le conteneur Unraid sans figer le badge de build |
+| [`runbooks/renommage-sol.md`](runbooks/renommage-sol.md) | une installation créée sous l'ancien nom doit passer à SOL (volumes, base, images) |
 | [`runbooks/rotation-secrets.md`](runbooks/rotation-secrets.md) | un secret doit être remplacé ou a fuité |
 
 Outils associés : `scripts/verifier-sante.sh` (santé), `scripts/deployer.sh`
@@ -75,6 +76,7 @@ Quand écrire un ADR, et son modèle : [`adr/README.md`](adr/README.md).
 | [`adr/0016-redzone-100-places.md`](adr/0016-redzone-100-places.md) | redzone à 100 places, une seule redzone |
 | [`adr/0017-personnages-en-base.md`](adr/0017-personnages-en-base.md) | personnages du lobby en base, une ligne par joueur |
 | [`adr/0020-preferences-affichage-sur-le-poste.md`](adr/0020-preferences-affichage-sur-le-poste.md) | préférences d'affichage gardées sur le poste, possédées par gf_ui |
+| [`adr/0021-renommage-sol.md`](adr/0021-renommage-sol.md) | le projet s'appelle SOL : ce qui change de nom et dans quel ordre |
 
 ## Règles en une ligne
 

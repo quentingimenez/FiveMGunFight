@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const NUI_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const NUI_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'nui.js');
 
 function loadNui() {

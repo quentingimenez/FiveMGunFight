@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Restauration d'une sauvegarde FiveMGunFight.
+#  Restauration d'une sauvegarde SOL.
 #
 #  Usage :
 #    bash scripts/restaurer.sh --verifier backups/20260101-030000
@@ -31,7 +31,7 @@ readonly DOSSIER_DEFAUT="restauration"
 
 usage() {
   cat <<'EOF'
-Restauration d'une sauvegarde FiveMGunFight
+Restauration d'une sauvegarde SOL
 
 Usage :
   bash scripts/restaurer.sh --verifier <dossier-archives>
@@ -58,7 +58,7 @@ Sécurité :
 
 Les archives chiffrées (.age) exigent la commande age et AGE_IDENTITY.
 Après extraction, le script affiche les étapes d'import dans une pile jetable
-(projet Compose « gunfight-restore »). Voir docs/runbooks/restauration.md.
+(projet Compose « sol-restore »). Voir docs/runbooks/restauration.md.
 EOF
 }
 
@@ -294,7 +294,7 @@ Restauration extraite dans : $DESTINATION
   - $DESTINATION/jeu/ (ancien fichier des personnages, photos, véhicules ; si la sauvegarde en contient)
 
 Aucune pile de production n'a été touchée. Pour tester l'import dans une pile
-jetable (projet « gunfight-restore », volumes séparés) :
+jetable (projet « sol-restore », volumes séparés) :
 
   1. démarre une pile jetable sans publier les ports de production ;
   2. importe le dump dans son MariaDB ;

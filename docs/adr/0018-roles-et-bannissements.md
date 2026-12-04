@@ -34,7 +34,7 @@ Quatre niveaux, chacun ayant les droits des niveaux inférieurs :
 - Le fondateur n'est **jamais stocké** en base et ne reçoit jamais de rôle.
 - La console du serveur (`src 0`) est traitée comme le fondateur.
 - Un rôle en base **ne donne jamais d'ACE** : `add_ace group.admin command allow`
-  et `add_ace group.admin gunfight.admin allow` restent dans `server.cfg` pour le
+  et `add_ace group.admin sol.admin allow` restent dans `server.cfg` pour le
   fondateur seul.
 
 ### Une seule décision de droits
@@ -101,7 +101,7 @@ Une action qui vise un joueur (`Droits.CIBLES`) n'est permise que sur un rôle
 ## Risques et points à vérifier
 
 - **Fondateur hors ligne** : sa détection repose sur le natif
-  `IsPrincipalAceAllowed('identifier.<identifiant>', 'gunfight.admin')`, qui n'a pas
+  `IsPrincipalAceAllowed('identifier.<identifiant>', 'sol.admin')`, qui n'a pas
   été vérifié sur un serveur réel. Un test T4 doit le confirmer avant de
   compter sur le refus de banir un fondateur absent. L'ACE accordée pendant
   `playerConnecting` n'est pas vérifiée non plus ; le contrôle par identifiant

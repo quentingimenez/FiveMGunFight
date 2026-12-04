@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const racine = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]', 'gf_admin');
+const racine = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]', 'gf_admin');
 const sanctions = require(path.join(racine, 'html', 'sanctions.js'));
 
 test('durée : unités m, h, j, définitif ; nombre entier de 1 à 99999', () => {

@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chercher, creerLobby } = require('./lib/faux_dom.js');
 
-const PARAMETRES_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const PARAMETRES_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'parametres.js');
 const Parametres = require(PARAMETRES_JS);
 

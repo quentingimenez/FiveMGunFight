@@ -14,8 +14,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
-GF_WEAPONS = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_weapons" / "data"
-CONFIG = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_core" / "config_degats.lua"
+GF_WEAPONS = RACINE / "server-data" / "resources" / "[sol]" / "gf_weapons" / "data"
+CONFIG = RACINE / "server-data" / "resources" / "[sol]" / "gf_core" / "config_degats.lua"
 
 LIGNE_TABLE = re.compile(
     r"(WEAPON_\w+)\s*=\s*\{\s*damage\s*=\s*([\d.]+)\s*,\s*plombs\s*=\s*(\d+)\s*\}"

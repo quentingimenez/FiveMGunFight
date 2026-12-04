@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const LOBBY = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]', 'gf_lobby');
+const LOBBY = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]', 'gf_lobby');
 const HTML = path.join(LOBBY, 'html');
 
 function etat() {

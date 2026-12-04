@@ -319,7 +319,7 @@ masque (`SetEntityVisible`), puis coupe sa collision (`SetEntityCollision`), dan
 cet ordre. Le gel doit précéder la coupure : sans lui, le corps tombe au travers
 du sol. La killcam ne gèle ni ne dégèle le ped. À la réapparition, `gf_core`
 (`setSpectator`, dans
-[`gf_core/client.lua`](../server-data/resources/%5Bgunfight%5D/gf_core/client.lua))
+[`gf_core/client.lua`](../server-data/resources/%5Bsol%5D/gf_core/client.lua))
 rend le ped visible, collisionnable et le dégèle.
 
 ### `gf_redzone`

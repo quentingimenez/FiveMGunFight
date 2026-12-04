@@ -19,7 +19,7 @@ local function racineDuDepot()
 end
 
 local RACINE = racineDuDepot()
-local RESSOURCE = RACINE .. '/server-data/resources/[gunfight]/gf_maps/'
+local RESSOURCE = RACINE .. '/server-data/resources/[sol]/gf_maps/'
 dofile(RESSOURCE .. 'config.lua')
 dofile(RESSOURCE .. 'camera.lua')
 

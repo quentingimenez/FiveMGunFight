@@ -32,12 +32,12 @@ env.exports.gf_thumbs = { Get = function(_, kind, names)
 end }
 
 local root = os.getenv('GF_ROOT') or '.'
-local layersChunk, layersErr = loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/layers.lua', 't', env)
+local layersChunk, layersErr = loadfile(root .. '/server-data/resources/[sol]/gf_ui/layers.lua', 't', env)
 assert(layersChunk, layersErr)
 layersChunk()
 -- prefs.lua : module pur des préférences d'affichage, chargé avant client.lua.
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/prefs.lua', 't', env))()
-local chunk, err = loadfile(root .. '/server-data/resources/[gunfight]/gf_ui/client.lua', 't', env)
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_ui/prefs.lua', 't', env))()
+local chunk, err = loadfile(root .. '/server-data/resources/[sol]/gf_ui/client.lua', 't', env)
 assert(chunk, err)
 chunk()
 loading = false

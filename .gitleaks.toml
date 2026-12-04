@@ -1,4 +1,4 @@
-# Configuration gitleaks du dépôt FiveMGunFight.
+# Configuration gitleaks du dépôt SOL.
 #
 # Les règles par défaut de gitleaks restent actives : cette configuration ne
 # désactive aucun détecteur. Il y a désormais deux exceptions, chacune
@@ -25,5 +25,5 @@ regexes = ['''change_moi''']
 description = "Noms d'armes GTA (clés WEAPON_*, casse indifférente) dans les fichiers .meta des armes, pris pour des clés d'API par generic-api-key ; jamais un secret"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''(?:^|/)server-data/resources/\[gunfight\]/gf_weapons/data/.*\.meta$''']
+paths = ['''(?:^|/)server-data/resources/\[sol\]/gf_weapons/data/.*\.meta$''']
 regexes = ['''(?i)^WEAPON_[A-Z0-9_]+$''']

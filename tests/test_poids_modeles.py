@@ -39,8 +39,8 @@ D_16 = (1 << 27) | 15  # 16 Mio
 D_32 = (1 << 26) | 15  # 32 Mio
 D_48 = D_16 | D_32  # 48 Mio
 D_64 = (1 << 25) | 15  # 64 Mio
-ARMES = "[gunfight]/gf_weapons/stream"
-VOITURES = "[gunfight]/gf_vehicles/stream"
+ARMES = "[sol]/gf_weapons/stream"
+VOITURES = "[sol]/gf_vehicles/stream"
 
 
 def rsc7(forme: int = 0, textures: int = 0, corps: bytes = b"") -> bytes:
@@ -432,7 +432,7 @@ class Rapport(unittest.TestCase):
     def setUp(self) -> None:
         self.racine = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.ressources = self.racine / "server-data" / "resources"
-        self.base = self.ressources / "[gunfight]" / "gf_weapons"
+        self.base = self.ressources / "[sol]" / "gf_weapons"
         stream, data = self.base / "stream", self.base / "data"
         ecrire(stream / "w_ar_test.ydr", rsc7(D_16, 0))
         ecrire(stream / "w_ar_test+hi.ytd", rsc7(0, D_64, bytes(2_000_000)))
@@ -504,7 +504,7 @@ class Rapport(unittest.TestCase):
         self.assertIn("poids_modeles.json", erreurs)
 
     def test_copie_partielle_annoncee(self) -> None:
-        absent = "[gunfight]/gf_vehicles/stream/auto.ytd"
+        absent = "[sol]/gf_vehicles/stream/auto.ytd"
         self.fichier.write_text(P.texte_reglages(reglages(**{absent: 60 * MIO})), encoding="utf-8")
         code, _, erreurs = self.rapport()
         self.assertEqual(0, code)

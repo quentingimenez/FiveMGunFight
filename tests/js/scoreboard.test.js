@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]', 'gf_ui', 'html');
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]', 'gf_ui', 'html');
 
 // ------------------------------------------------------------- faux document
 function page() {

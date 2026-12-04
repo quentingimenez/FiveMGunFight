@@ -8,7 +8,7 @@
 
 local root = os.getenv('GF_ROOT') or '.'
 local env = setmetatable({}, { __index = _G })
-assert(loadfile(root .. '/server-data/resources/[gunfight]/gf_thumbs/index.lua', 't', env))()
+assert(loadfile(root .. '/server-data/resources/[sol]/gf_thumbs/index.lua', 't', env))()
 local I = assert(env.ThumbsIndex, 'ThumbsIndex absent')
 
 -- Sortie de « ls -1 » : seuls les noms de photo valides sont gardés.

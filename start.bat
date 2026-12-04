@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Serveur Gunfight
+title Serveur SOL PVP
 rem Socle + surcouche de développement (image construite localement, scripts montés)
 set COMPOSE_FILE=docker-compose.yml;docker-compose.dev.yml
 

@@ -5,7 +5,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-dofile(root .. '/server-data/resources/[gunfight]/gf_menu/crosshair_regles.lua')
+dofile(root .. '/server-data/resources/[sol]/gf_menu/crosshair_regles.lua')
 local R = GFCrosshairRegles
 
 local reussis, echecs = 0, 0

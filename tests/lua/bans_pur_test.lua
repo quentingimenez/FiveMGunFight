@@ -21,7 +21,7 @@ local function racineDuDepot()
 end
 
 local RACINE = racineDuDepot()
-dofile(RACINE .. '/server-data/resources/[gunfight]/gf_core/bans_pur.lua')
+dofile(RACINE .. '/server-data/resources/[sol]/gf_core/bans_pur.lua')
 
 -- Bornes de durée comme dans config.lua : 1 minute et 3650 jours.
 local MIN_S, MAX_S = 60, 3650 * 86400

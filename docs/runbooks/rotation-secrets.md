@@ -47,7 +47,7 @@ root encore présent dans `secrets/db_root_password` :
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T mariadb \
   sh -c 'MYSQL_PWD="$(cat /run/secrets/db_root_password)" mariadb -uroot' <<SQL
-ALTER USER 'gunfight'@'%' IDENTIFIED BY '${NOUVEAU}';
+ALTER USER 'sol'@'%' IDENTIFIED BY '${NOUVEAU}';
 FLUSH PRIVILEGES;
 SQL
 ```
@@ -84,7 +84,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --force-re
 3. Révoque les sessions ouvertes et les jetons d'API éventuels.
 4. Vérifie les journaux d'audit txAdmin après l'opération.
 
-Le compte est stocké dans le volume `gunfight-prod-txdata` : ne supprime pas le
+Le compte est stocké dans le volume `sol-prod-txdata` : ne supprime pas le
 volume pour « réinitialiser » un mot de passe, tu perdrais la configuration.
 
 ## 4. Clé Steam Web API

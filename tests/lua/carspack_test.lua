@@ -7,7 +7,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/gf_vehicles/'
+local base = root .. '/server-data/resources/[sol]/gf_vehicles/'
 
 local PACK = {
     { model = 'rs6', label = 'Audi RS6', marque = 'Audi', caisse = true, rarete = 'rare', version = '1234' },

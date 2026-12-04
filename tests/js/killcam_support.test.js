@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HTML = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_killcam', 'html');
 const support = require(path.join(HTML, 'support.js'));
 

@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
-RESSOURCE = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_menu"
+RESSOURCE = RACINE / "server-data" / "resources" / "[sol]" / "gf_menu"
 
 MOTIF_FICHIERS = re.compile(r"\bfiles\s*\{([^}]*)\}", re.DOTALL)
 MOTIF_CHEMIN = re.compile(r"['\"]([^'\"]+)['\"]")

@@ -5,7 +5,7 @@
 -- =============================================================================
 
 local root = os.getenv('GF_ROOT') or '.'
-local base = root .. '/server-data/resources/[gunfight]/'
+local base = root .. '/server-data/resources/[sol]/'
 dofile(base .. 'gf_redzone/regles.lua')
 dofile(base .. 'gf_core/ecrasement.lua')
 local R, E = GFRedzoneRegles, GfEcrasement

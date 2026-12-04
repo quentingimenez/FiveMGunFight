@@ -18,7 +18,7 @@ local function racineDuDepot()
     return '.'
 end
 
-local RACINE = racineDuDepot() .. '/server-data/resources/[gunfight]/'
+local RACINE = racineDuDepot() .. '/server-data/resources/[sol]/'
 local MAINTENANT = os.time()
 
 local reussis, echecs = 0, 0

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const HUDFMT_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const HUDFMT_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_ui', 'html', 'hudfmt.js');
 const { clovers, formatClovers } = require(HUDFMT_JS);
 

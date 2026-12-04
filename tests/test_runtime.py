@@ -232,7 +232,7 @@ class SecretsHorsEnvironnement(unittest.TestCase):
         self.assertIsNotNone(bot)
         self.assertIn("build: !reset null", bot)
         self.assertIn(
-            "image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/fivemgunfight-discord-bot:main}",
+            "image: ${DISCORD_BOT_IMAGE_REF:-ghcr.io/quentingimenez/sol-discord-bot:main}",
             bot,
         )
 
@@ -333,7 +333,7 @@ class UtilisateurNonRoot(unittest.TestCase):
         texte = lire(DOCKERFILE)
         index_user = texte.rindex("USER 10001:10001")
         for apres in (
-            "cp -a '/opt/fivem/server-data/resources/[gunfight]/gf_maps/data'",
+            "cp -a '/opt/fivem/server-data/resources/[sol]/gf_maps/data'",
             "chown 10001:10001 /opt/fivem /opt/fivem/txData",
         ):
             self.assertLess(texte.index(apres), index_user, f"{apres} doit précéder USER")
@@ -355,16 +355,16 @@ class UtilisateurNonRoot(unittest.TestCase):
         for relatif in ("gf_maps/data", "gf_thumbs/thumbs", "gf_vehicles/custom"):
             with self.subTest(relatif=relatif):
                 self.assertIn(
-                    f"/opt/fivem/server-data/resources/[gunfight]/{relatif}",
+                    f"/opt/fivem/server-data/resources/[sol]/{relatif}",
                     texte,
                     f"{relatif} absent de la copie de référence",
                 )
-        self.assertIn("/opt/fivem/defaults/resources/[gunfight]", texte)
+        self.assertIn("/opt/fivem/defaults/resources/[sol]", texte)
         self.assertLess(
             texte.index(
                 "COPY --chown=10001:10001 server-data/ /opt/fivem/server-data/"
             ),
-            texte.index("/opt/fivem/defaults/resources/[gunfight]"),
+            texte.index("/opt/fivem/defaults/resources/[sol]"),
             "la copie de référence doit suivre la copie complète de server-data",
         )
 
@@ -437,8 +437,8 @@ class VersionDuBuild(unittest.TestCase):
     seul saute, le badge affiche une version qui n'est plus celle du code.
     """
 
-    NUI = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "html"
-    SERVEUR = RACINE / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "etat.lua"
+    NUI = RACINE / "server-data" / "resources" / "[sol]" / "gf_lobby" / "html"
+    SERVEUR = RACINE / "server-data" / "resources" / "[sol]" / "gf_lobby" / "etat.lua"
     WORKFLOW = RACINE / ".github" / "workflows" / "docker.yml"
     CALCUL = (
         "echo \"BUILD_SHA=$(printf '%s' '${{ github.sha }}' | cut -c1-7)\""

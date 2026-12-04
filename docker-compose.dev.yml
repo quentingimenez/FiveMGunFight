@@ -3,8 +3,9 @@
 #
 #  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 #
-#  Les volumes gardent les noms du socle (gunfight_txdata, gunfight_dbdata) :
-#  une installation existante continue de fonctionner sans migration.
+#  Les volumes gardent les noms du socle (sol_txdata, sol_dbdata). Un poste
+#  créé avant le renommage du projet a encore des volumes gunfight_* : voir
+#  docs/runbooks/renommage-sol.md pour les copier.
 #
 #  SECRETS EN CLAIR : ce fichier transmet LICENSE_KEY, MARIADB_PASSWORD,
 #  MARIADB_ROOT_PASSWORD, STEAM_WEB_API_KEY et DISCORD_BOT_TOKEN

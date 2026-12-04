@@ -59,7 +59,7 @@ jobs:
           context: docker/verifier
           file: docker/verifier/Dockerfile
           load: true
-          tags: gunfight-verifier:ci
+          tags: sol-verifier:ci
           provenance: false
           build-args: |
             APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
@@ -72,7 +72,7 @@ jobs:
       # GF_VERIFIER_IMAGE réutilise l'image construite à l'étape précédente.
       - name: Vérifier le dépôt
         env:
-          GF_VERIFIER_IMAGE: gunfight-verifier:ci
+          GF_VERIFIER_IMAGE: sol-verifier:ci
         run: bash scripts/verifier-docker.sh
 
   securite:

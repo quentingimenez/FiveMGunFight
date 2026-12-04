@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  Contrôle de santé de la pile de production FiveMGunFight.
+#  Contrôle de santé de la pile de production SOL.
 #
 #  Usage :
 #    bash scripts/verifier-sante.sh [--quiet] [--dry-run]
@@ -166,7 +166,7 @@ envoyer_alerte() {
   fi
 
   mkdir -p "$(dirname "$FICHIER_ETAT")" 2>/dev/null || true
-  corps="$(printf '{"text":"%s","source":"gunfight","host":"%s"}' \
+  corps="$(printf '{"text":"%s","source":"sol","host":"%s"}' \
     "$(echapper_json "$message")" "$(echapper_json "$(hostname 2>/dev/null || echo inconnu)")")"
 
   # L'URL du webhook n'est jamais affichée : elle peut contenir un jeton.
@@ -197,7 +197,7 @@ EOF
   exit 0
 fi
 
-info "Contrôle de santé de la pile FiveMGunFight"
+info "Contrôle de santé de la pile SOL"
 info "URL : $URL_SANTE"
 info ""
 
@@ -305,7 +305,7 @@ if [ "$echecs" -eq 0 ]; then
   exit 0
 fi
 
-message="$(printf 'Santé FiveMGunFight en échec sur %s : %s' \
+message="$(printf 'Santé SOL en échec sur %s : %s' \
   "$(hostname 2>/dev/null || echo inconnu)" "$(printf '%s' "${details_echecs[*]}")")"
 envoyer_alerte "$message"
 

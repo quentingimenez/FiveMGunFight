@@ -13,7 +13,7 @@ local T = require('assert')
 local B = require('lobby_base')
 local F = require('fivem')
 
-local BASE = 'server-data/resources/[gunfight]/'
+local BASE = 'server-data/resources/[sol]/'
 
 -- ================================================================= 1. Règle pure
 local pur = F.sandbox({})

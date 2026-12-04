@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const MUSIQUE_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const MUSIQUE_JS = path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'musique.js');
 const { volumeLu, volumeCurseur, DEFAUT } = require(MUSIQUE_JS);
 

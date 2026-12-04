@@ -18,7 +18,7 @@ from pathlib import Path
 from outils import exiger
 
 ROOT = Path(__file__).resolve().parents[1]
-LOBBY_JS = ROOT / "server-data" / "resources" / "[gunfight]" / "gf_lobby" / "html" / "js"
+LOBBY_JS = ROOT / "server-data" / "resources" / "[sol]" / "gf_lobby" / "html" / "js"
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -104,7 +104,7 @@ class NarrowLobby(unittest.TestCase):
 
 
 BASE_RESSOURCES = ROOT / "server-data" / "resources"
-RESSOURCES = BASE_RESSOURCES / "[gunfight]"
+RESSOURCES = BASE_RESSOURCES / "[sol]"
 
 FOCUS_NUI = re.compile(r"SetNuiFocus\s*\(\s*true\b")
 PUSH_LAYER = re.compile(r"exports\.gf_ui:PushLayer\s*\(")

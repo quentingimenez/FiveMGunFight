@@ -10,7 +10,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local F = require('fivem')
 local T = require('assert')
 
-local BASE = 'server-data/resources/[gunfight]/'
+local BASE = 'server-data/resources/[sol]/'
 local commandes = {}
 
 local function rien() return 0 end

@@ -20,7 +20,7 @@ from unittest import mock
 
 RACINE = Path(__file__).resolve().parents[1]
 SCRIPTS = RACINE / "scripts"
-GUNFIGHT = "server-data/resources/[gunfight]"
+SOL = "server-data/resources/[sol]"
 
 
 def charger(nom: str):
@@ -175,8 +175,8 @@ class Depot(unittest.TestCase):
         self.addCleanup(temporaire.cleanup)
         self.racine = Path(temporaire.name)
         self.reference = self.racine / "reference.json"
-        self.armes = self.racine / GUNFIGHT / "gf_weapons" / "stream"
-        self.vehicules = self.racine / GUNFIGHT / "gf_vehicles" / "stream"
+        self.armes = self.racine / SOL / "gf_weapons" / "stream"
+        self.vehicules = self.racine / SOL / "gf_vehicles" / "stream"
         for dossier in (self.armes, self.vehicules):
             dossier.mkdir(parents=True)
         (self.vehicules / "v.yft").write_bytes(b"voiture")
@@ -206,7 +206,7 @@ class Depot(unittest.TestCase):
         self.git("init", "-q")
         self.git("add", ".")
         self.git("commit", "-q", "-m", "init")
-        self.git("sparse-checkout", "set", "--no-cone", "/*", "!/server-data/resources/*gunfight*/gf_weapons/stream/*")
+        self.git("sparse-checkout", "set", "--no-cone", "/*", "!/server-data/resources/*sol*/gf_weapons/stream/*")
         self.assertFalse(self.armes.exists() and any(self.armes.iterdir()))
 
     def test_mesure(self) -> None:
@@ -334,7 +334,7 @@ class Depot(unittest.TestCase):
 
     def test_git_inutilisable(self) -> None:
         with mock.patch.object(doublons.subprocess, "run", side_effect=FileNotFoundError("git")):
-            self.assertIsNone(doublons.empreintes_absentes(self.racine, GUNFIGHT))
+            self.assertIsNone(doublons.empreintes_absentes(self.racine, SOL))
 
 
 class AjouterArme(unittest.TestCase):

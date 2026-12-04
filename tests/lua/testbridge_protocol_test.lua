@@ -4,7 +4,7 @@ package.path = (os.getenv('GF_ROOT') or '.') .. '/tests/lua/lib/?.lua;' .. packa
 local T = require('assert')
 local F = require('fivem')
 
-local base = 'server-data/resources/[gunfight]/gf_testbridge/'
+local base = 'server-data/resources/[sol]/gf_testbridge/'
 
 -- ---------------------------------------------------------------------- garde
 do

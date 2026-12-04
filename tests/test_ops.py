@@ -42,6 +42,7 @@ RUNBOOKS = (
     "mise-a-jour",
     "rotation-secrets",
     "deploiement-unraid",
+    "renommage-sol",
 )
 
 ADR = (
@@ -212,7 +213,7 @@ class SanteEtDeploiement(unittest.TestCase):
 
     def test_deployer_dry_run_accepte_un_digest(self) -> None:
         digest = "a" * 64
-        reference = f"ghcr.io/exemple/gunfight@sha256:{digest}"
+        reference = f"ghcr.io/exemple/sol@sha256:{digest}"
         resultat = lancer(
             "scripts/deployer.sh", "--dry-run", "--image-ref", reference
         )
@@ -226,7 +227,7 @@ class SanteEtDeploiement(unittest.TestCase):
             "scripts/deployer.sh",
             "--dry-run",
             "--image-ref",
-            "ghcr.io/exemple/gunfight:v1.2.3",
+            "ghcr.io/exemple/sol:v1.2.3",
         )
         self.assertNotEqual(resultat.returncode, 0)
         self.assertIn("sha256", resultat.stderr.lower())
@@ -326,9 +327,9 @@ class Restauration(unittest.TestCase):
 
     def test_script_ne_touche_pas_la_production(self) -> None:
         texte = lire(DOSSIER_SCRIPTS / "restaurer.sh")
-        self.assertNotIn("gunfight-prod-", texte)
+        self.assertNotIn("sol-prod-", texte)
         self.assertNotIn("docker compose", texte)
-        self.assertIn("gunfight-restore", texte)
+        self.assertIn("sol-restore", texte)
 
 
 class Preproduction(unittest.TestCase):
@@ -340,7 +341,7 @@ class Preproduction(unittest.TestCase):
         self.assertTrue(self.FICHIER.is_file(), "docker-compose.staging.yml manquant")
         texte = lire(self.FICHIER)
         self.assertGreater(len(texte), 500)
-        self.assertIn("name: gunfight-staging", texte)
+        self.assertIn("name: sol-staging", texte)
         self.assertIn("${STAGING_IMAGE_REF", texte)
 
     def test_ports_et_volumes_isoles(self) -> None:
@@ -349,15 +350,15 @@ class Preproduction(unittest.TestCase):
             "30121:30120/tcp",
             "30121:30120/udp",
             "127.0.0.1:40121:40120/tcp",
-            "gunfight-staging-txdata",
-            "gunfight-staging-dbdata",
-            "gunfight-staging-maps",
+            "sol-staging-txdata",
+            "sol-staging-dbdata",
+            "sol-staging-maps",
         ):
             with self.subTest(attendu=attendu):
                 self.assertIn(attendu, texte)
-        self.assertNotIn("gunfight-prod-", texte)
-        self.assertNotIn("container_name: gunfight-fxserver", texte)
-        self.assertNotIn("container_name: gunfight-mariadb", texte)
+        self.assertNotIn("sol-prod-", texte)
+        self.assertNotIn("container_name: sol-fxserver", texte)
+        self.assertNotIn("container_name: sol-mariadb", texte)
 
     def test_pas_de_build_et_amorcage_des_maps(self) -> None:
         texte = lire(self.FICHIER)
@@ -379,7 +380,7 @@ class Preproduction(unittest.TestCase):
 class GabaritUnraid(unittest.TestCase):
     """Le gabarit Unraid ne doit pas réintroduire le montage complet."""
 
-    FICHIER = RACINE / "deploy" / "unraid" / "Gunfight-FXServer.xml"
+    FICHIER = RACINE / "deploy" / "unraid" / "SOL-FXServer.xml"
 
     def racine(self) -> ET.Element:
         return ET.parse(self.FICHIER).getroot()
@@ -394,10 +395,10 @@ class GabaritUnraid(unittest.TestCase):
         self.assertTrue(self.FICHIER.is_file(), "gabarit Unraid manquant")
         racine = self.racine()
         self.assertEqual(racine.tag, "Container")
-        self.assertEqual(racine.findtext("Name"), "Gunfight-FXServer")
+        self.assertEqual(racine.findtext("Name"), "SOL-FXServer")
         self.assertEqual(
             racine.findtext("Repository"),
-            "ghcr.io/quentingimenez/fivemgunfight:main",
+            "ghcr.io/quentingimenez/sol:main",
         )
 
     def test_aucun_montage_de_server_data_complet(self) -> None:
@@ -410,10 +411,10 @@ class GabaritUnraid(unittest.TestCase):
         self.assertEqual(
             cibles,
             {
-                "/opt/fivem/server-data/resources/[gunfight]/gf_maps/data",
-                "/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data",
-                "/opt/fivem/server-data/resources/[gunfight]/gf_thumbs/thumbs",
-                "/opt/fivem/server-data/resources/[gunfight]/gf_vehicles/custom",
+                "/opt/fivem/server-data/resources/[sol]/gf_maps/data",
+                "/opt/fivem/server-data/resources/[sol]/gf_lobby/data",
+                "/opt/fivem/server-data/resources/[sol]/gf_thumbs/thumbs",
+                "/opt/fivem/server-data/resources/[sol]/gf_vehicles/custom",
                 "/opt/fivem/txData",
             },
         )
@@ -423,12 +424,12 @@ class GabaritUnraid(unittest.TestCase):
             config
             for config in self.racine().findall("Config")
             if config.get("Target")
-            == "/opt/fivem/server-data/resources/[gunfight]/gf_lobby/data"
+            == "/opt/fivem/server-data/resources/[sol]/gf_lobby/data"
         ]
         self.assertEqual(len(personnages), 1)
         self.assertEqual(
             personnages[0].text,
-            "/mnt/user/appdata/fivemgunfight/characters",
+            "/mnt/user/appdata/sol/characters",
         )
         self.assertEqual(personnages[0].get("Mode"), "rw")
         self.assertEqual(personnages[0].get("Required"), "true")
@@ -477,7 +478,7 @@ class GabaritUnraid(unittest.TestCase):
 class GabaritBotDiscord(unittest.TestCase):
     """Le gérant ajoute le bot sur Unraid depuis ce gabarit, sans le dépôt."""
 
-    FICHIER = RACINE / "deploy" / "unraid" / "Gunfight-DiscordBot.xml"
+    FICHIER = RACINE / "deploy" / "unraid" / "SOL-DiscordBot.xml"
     OBLIGATOIRES = (
         "DISCORD_BOT_TOKEN",
         "DISCORD_GUILD_ID",
@@ -506,10 +507,10 @@ class GabaritBotDiscord(unittest.TestCase):
         self.assertTrue(self.FICHIER.is_file(), "gabarit Unraid du bot manquant")
         racine = self.racine()
         self.assertEqual(racine.tag, "Container")
-        self.assertEqual(racine.findtext("Name"), "Gunfight-DiscordBot")
+        self.assertEqual(racine.findtext("Name"), "SOL-DiscordBot")
         self.assertEqual(
             racine.findtext("Repository"),
-            "ghcr.io/quentingimenez/fivemgunfight-discord-bot:main",
+            "ghcr.io/quentingimenez/sol-discord-bot:main",
         )
         self.assertIsNone(racine.find("DateInstalled"))
 
@@ -539,7 +540,7 @@ class GabaritBotDiscord(unittest.TestCase):
             for config in self.racine().findall("Config")
             if config.get("Type") == "Path"
         }
-        self.assertEqual(chemins, {"/app/data": "/mnt/user/appdata/fivemgunfight/discordbot"})
+        self.assertEqual(chemins, {"/app/data": "/mnt/user/appdata/sol/discordbot"})
         options = self.racine().findtext("ExtraParams") or ""
         for option in ("--restart=unless-stopped", "--read-only", "--cap-drop=ALL",
                        "--security-opt=no-new-privileges:true", "--tmpfs=/tmp"):
@@ -602,7 +603,7 @@ class DocumentationExploitation(unittest.TestCase):
         self.assertIn("/run/secrets/db_password", restauration)
         self.assertIn("MARIADB_PASSWORD_FILE", restauration)
         migration = lire(RACINE / "docs" / "runbooks" / "mise-a-jour.md")
-        self.assertIn("gunfight-prod-txdata", migration)
+        self.assertIn("sol-prod-txdata", migration)
         self.assertIn("chown -R 10001:10001", migration)
 
     def test_editorconfig_present(self) -> None:

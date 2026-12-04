@@ -1,8 +1,8 @@
 {
-  "name": "gunfight-discord-bot",
+  "name": "sol-discord-bot",
   "version": "1.0.0",
   "private": true,
-  "description": "Bot Discord du serveur Gunfight : bienvenue, tickets, giveaways",
+  "description": "Bot Discord du serveur SOL PVP : bienvenue, tickets, giveaways",
   "main": "src/index.js",
   "license": "UNLICENSED",
   "engines": {

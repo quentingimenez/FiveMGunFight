@@ -1,5 +1,5 @@
 # =============================================================================
-#  Image de vérification du dépôt FiveMGunFight
+#  Image de vérification du dépôt SOL
 #  - Ubuntu 24.04, le même système que le runner CI ubuntu-24.04 ;
 #  - tous les outils de scripts/verifier.sh installés et épinglés ;
 #  - construite par scripts/verifier-docker.sh, puis exécutée avec le dépôt

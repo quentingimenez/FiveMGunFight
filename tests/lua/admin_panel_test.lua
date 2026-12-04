@@ -114,7 +114,7 @@ local env = setmetatable({
     CreateThread = function() end,
 }, { __index = _G })
 
-local base = root .. '/server-data/resources/[gunfight]/gf_admin/'
+local base = root .. '/server-data/resources/[sol]/gf_admin/'
 assert(loadfile(base .. 'commands.lua', 't', env))()
 assert(loadfile(base .. 'droits.lua', 't', env))()
 assert(loadfile(base .. 'server.lua', 't', env))()

@@ -39,8 +39,8 @@ local sb = F.sandbox({
     },
 })
 
-sb:load('server-data/resources/[gunfight]/gf_lobby/config.lua')
-sb:load('server-data/resources/[gunfight]/gf_lobby/client.lua')
+sb:load('server-data/resources/[sol]/gf_lobby/config.lua')
+sb:load('server-data/resources/[sol]/gf_lobby/client.lua')
 
 -- Calls a registered NUI callback the way FiveM does and returns every
 -- payload sent back to the page.

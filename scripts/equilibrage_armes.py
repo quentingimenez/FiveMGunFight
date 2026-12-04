@@ -60,7 +60,7 @@ CONFIG_DEFAUT = (
     Path(__file__).resolve().parents[1]
     / "server-data"
     / "resources"
-    / "[gunfight]"
+    / "[sol]"
     / "gf_core"
     / "config.lua"
 )

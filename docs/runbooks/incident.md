@@ -16,7 +16,7 @@ et `scripts/deployer.sh` copiés dans le dossier de déploiement.
 |---|---|---|
 | Personne ne voit le serveur | conteneur arrêté, port fermé, licence | `docker compose ... ps`, `scripts/verifier-sante.sh` |
 | Déconnexions en masse | crash FXServer, mémoire, réseau | `docker compose ... logs --tail=200 fxserver` |
-| `fxserver` redémarre en boucle | ressource Lua, licence, disque | `docker inspect --format '{{.RestartCount}}' gunfight-fxserver` |
+| `fxserver` redémarre en boucle | ressource Lua, licence, disque | `docker inspect --format '{{.RestartCount}}' sol-fxserver` |
 | `mariadb` `unhealthy` | disque plein, volume corrompu | `df -h`, logs MariaDB |
 | txAdmin inaccessible | conteneur arrêté, port 40120 fermé | `curl -I http://127.0.0.1:40120` |
 | Maps ou comptes perdus | mauvais volume, `down -v` | `docker volume ls`, section 12 du README |
@@ -74,7 +74,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T mariadb 
   sh -c 'MYSQL_PWD="$(cat /run/secrets/db_root_password)" mariadb -uroot -e "SHOW PROCESSLIST;"'
 ```
 
-Si MariaDB ne démarre plus, conserve le volume `gunfight-prod-dbdata` et restaure
+Si MariaDB ne démarre plus, conserve le volume `sol-prod-dbdata` et restaure
 la dernière sauvegarde dans une pile jetable avant de toucher à la production
 (voir [`restauration.md`](restauration.md)).
 
@@ -103,7 +103,7 @@ Préviens `@WardenPro` (ou `@Zhics`) avec :
 
 - l'heure de début et les symptômes observés ;
 - le digest déployé (`docker inspect --format '{{.Config.Image}}'
-  gunfight-fxserver`) et le digest précédent (`cat backups/.image-precedente`) ;
+  sol-fxserver`) et le digest précédent (`cat backups/.image-precedente`) ;
 - les 100 dernières lignes des logs `fxserver` et `mariadb` ;
 - les actions déjà tentées et leur résultat.
 
@@ -118,7 +118,7 @@ L'incident est clos quand :
 - `docker compose ... ps` montre `fxserver` et `mariadb` `healthy` ;
 - `curl -fsS http://127.0.0.1:30120/dynamic.json` répond ;
 - un joueur se connecte et une manche démarre ;
-- les volumes `gunfight-prod-*` sont toujours présents ;
+- les volumes `sol-prod-*` sont toujours présents ;
 - aucune erreur rouge nouvelle n'apparaît dans les logs.
 
 Consigne ensuite dans la PR ou le ticket : cause racine, correctif, prévention.

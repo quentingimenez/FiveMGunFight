@@ -9,7 +9,7 @@ d'une source primaire) de [regles-de-code.md](regles-de-code.md) : toute valeur
 d'équilibrage publiée doit pouvoir être rattachée à son origine.
 
 Le tableau donne, pour les 11 armes de `Config.Weapons`
-(`server-data/resources/[gunfight]/gf_core/config.lua`), le nombre de tirs et
+(`server-data/resources/[sol]/gf_core/config.lua`), le nombre de tirs et
 les millisecondes nécessaires pour tuer, au corps et à la tête, à 10, 25 et 50
 mètres, contre une cible de 100 PV et 100 de kevlar. Il sert de base à une
 éventuelle décision de réglage (`SetWeaponDamageModifier`) : aucune valeur de
@@ -57,7 +57,7 @@ python scripts/equilibrage_armes.py <DOSSIER_META>
 ```
 
 Le chemin par défaut de `--config` est
-`server-data/resources/[gunfight]/gf_core/config.lua`. Les options acceptées
+`server-data/resources/[sol]/gf_core/config.lua`. Les options acceptées
 sont `--config CHEMIN`, `--format markdown|json` et `--distances 10,25,50`
 (valeur par défaut). Aucune autre option n'est prévue.
 

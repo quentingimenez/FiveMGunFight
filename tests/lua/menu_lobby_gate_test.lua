@@ -30,8 +30,8 @@ local sb = F.sandbox({
     overrides = { IsDisabledControlJustPressed = function() return pausePressed end },
 })
 
-sb:load('server-data/resources/[gunfight]/gf_menu/config.lua')
-sb:load('server-data/resources/[gunfight]/gf_menu/client.lua')
+sb:load('server-data/resources/[sol]/gf_menu/config.lua')
+sb:load('server-data/resources/[sol]/gf_menu/client.lua')
 
 local CONFIG = sb.env.Config
 

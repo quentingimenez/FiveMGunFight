@@ -133,7 +133,7 @@ l'utilisateur avant de coder : ces filtres n'ont pas d'équivalent serveur.
 
 | Zone | Position | Contenu |
 |---|---|---|
-| barre haute | 64, pleine largeur | monogramme + `GUNFIGHT` / `LOBBY` ; onglets `PERSONNAGE` (actif), `CASIER`, `ARMES` ; à droite `◆ CONNECTÉ`, `1 / 48 EN LIGNE`, `BUILD b059cc2` |
+| barre haute | 64, pleine largeur | monogramme + `SOL PVP` / `LOBBY` ; onglets `PERSONNAGE` (actif), `CASIER`, `ARMES` ; à droite `◆ CONNECTÉ`, `1 / 48 EN LIGNE`, `BUILD b059cc2` |
 | panneau profil | gauche, 320 | avatar 60, `PROFIL`, pseudo, `JOUEUR #1 · NIV. [-]`, `ROLE`, `STATUT`, `K/D`, `VICTOIRES` |
 | scène | centre | personnage 3D + filigrane « PERSONNAGE (PED EN JEU) » et ellipse au sol |
 | panneau escouade | droite, 364 | titre `ESCOUADE` + `1 / 4`, sous-titre « Vous êtes chef d'escouade. », membre avec badges `CHIEF` et `VOUS`, trois emplacements libres, `+ INVITER UN JOUEUR` |
@@ -174,7 +174,7 @@ quitter le serveur. Structure décrite dans [`menu-pause.md`](../menu-pause.md).
 
 | Zone | Contenu |
 |---|---|
-| barre haute | `PAUSE` + `GUNFIGHT · MENU`, à droite `1 / 48 EN LIGNE` et `BUILD` |
+| barre haute | `PAUSE` + `SOL PVP · MENU`, à droite `1 / 48 EN LIGNE` et `BUILD` |
 | bandeau de partie | pastille danger `REDZONE TEST`, chrono `3:30`, `CHACUN POUR SOI · KILLS 0 · MORTS 0` |
 | filet de rail | 5 px d'accent, toute la hauteur, à l'extrémité gauche |
 | rail | groupes `PARTIE`, `ÉQUIPEMENT`, `ADMIN`, `SERVEUR` ; items de 450 × 44 |
@@ -193,7 +193,7 @@ quitter le serveur. Structure décrite dans [`menu-pause.md`](../menu-pause.md).
 
 **Écart.** Existe (`gf_menu/html/index.html`, `.rail-item`, `.stage-panel`).
 Réaligné dans la deuxième PR de migration (jetons `--gf-*`, filet de rail de
-4 px, barre haute `PAUSE` + `GUNFIGHT · MENU`, item courant en drapeau, badges
+4 px, barre haute `PAUSE` + `SOL PVP · MENU`, item courant en drapeau, badges
 `BIENTÔT` ambre). L'annotation de maquette de la scène vide n'est pas affichée
 en jeu. Reste hors périmètre : le bandeau de
 partie (`REDZONE TEST`, chrono, `KILLS`/`MORTS`) que l'état NUI ne fournit pas
@@ -282,7 +282,7 @@ vifs, libellé `+ AJOUTER`, polices embarquées. Reste hors périmètre : la gri
 
 | Zone | Contenu |
 |---|---|
-| en-tête | monogramme, `ADMINISTRATION`, `GUNFIGHT · ACCÈS STAFF` ; à droite `JOUEURS : 1`, `ACTUALISER`, `FERMER` |
+| en-tête | monogramme, `ADMINISTRATION`, `SOL PVP · ACCÈS STAFF` ; à droite `JOUEURS : 1`, `ACTUALISER`, `FERMER` |
 | onglets | `JOUEURS` (actif), `PARTIES`, `OUTILS` |
 | liste (gauche, 220) | champ `Nom ou identifiant`, lignes de 56 : avatar 34, nom, ping, point d'état |
 | détail (droite, 960) | avatar 39, nom, `DISCORD [-]`, puis `STATUT`, `PING`, `K/D`, `SESSION` |
@@ -304,7 +304,7 @@ première PR de migration (`feat/gf_admin-charte`) : liseré ambre, jetons
 `--gf-*`, polices embarquées, grille d'actions en `auto-fill` de 180 px,
 libellés alignés sur la maquette (`REGARDER` → `SPECTATE`, `EXPULSER` →
 `KICK`, `ALLER VERS` → `TP SUR LUI`, `AMENER` → `RAMENER`, `Geler / dégeler`
-→ `FREEZE`, `DONNER` → `DONNER ARME`), sous-titre `GUNFIGHT · ACCÈS STAFF`.
+→ `FREEZE`, `DONNER` → `DONNER ARME`), sous-titre `SOL PVP · ACCÈS STAFF`.
 Restent hors périmètre : le bouton `BAN` de la maquette (le panneau actuel ne
 câble que l'expulsion — c'est une fonctionnalité à décider, pas un habillage),
 et la fenêtre centrée de 1100 × 680, remplacée par la page entière.

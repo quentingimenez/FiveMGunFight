@@ -10,7 +10,7 @@ package.path = RACINE .. '/tests/lua/lib/?.lua;' .. package.path
 local T = require('assert')
 local M = require('monde')
 
-dofile(RACINE .. '/server-data/resources/[gunfight]/gf_core/shot_validation.lua')
+dofile(RACINE .. '/server-data/resources/[sol]/gf_core/shot_validation.lua')
 local joaat = ShotValidation.joaat
 local CARABINE, PISTOLET = joaat('WEAPON_SPECIALCARBINE'), joaat('WEAPON_APPISTOL')
 

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const places = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[gunfight]',
+const places = require(path.join(__dirname, '..', '..', 'server-data', 'resources', '[sol]',
   'gf_lobby', 'html', 'js', 'places.js'));
 
 test('libellé : sans plafond, le nombre de joueurs seul', () => {
