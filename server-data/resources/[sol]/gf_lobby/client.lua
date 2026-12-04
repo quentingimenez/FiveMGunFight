@@ -444,6 +444,7 @@ end
 -- génération empêche deux boucles de coexister après un arrêt suivi d'une
 -- reprise dans la même frame.
 local function startBackdrop()
+    GFLobbyWeather.hideRain() -- with the scene, even without the image
     if backdropActive or not ensureBackdropTexture() then return end
     backdropActive = true
     backdropGeneration = backdropGeneration + 1
@@ -458,6 +459,7 @@ end
 
 local function stopBackdrop()
     backdropActive = false
+    GFLobbyWeather.restoreRain()
 end
 
 local function groupCameraTargets(count)
@@ -1155,6 +1157,7 @@ end)
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= RESOURCE then return end
     destroyCamera()
+    GFLobbyWeather.restoreRain()
     SetNuiFocus(false, false)
     local ped = PlayerPedId()
     -- Le ped reste gelé : dans la scène du lobby, il tomberait du vide.

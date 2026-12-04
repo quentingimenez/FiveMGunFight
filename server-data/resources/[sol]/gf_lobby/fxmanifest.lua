@@ -14,6 +14,7 @@ client_scripts {
   'appearance.lua',
   'backdrop.lua',
   'scene.lua',
+  'weather.lua',
   'client.lua',
   'maintien.lua',
   'file_client.lua',
