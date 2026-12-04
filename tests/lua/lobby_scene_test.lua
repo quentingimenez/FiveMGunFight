@@ -130,7 +130,15 @@ local function newGame(initial)
         peds = {}, count = {}, me = 100, players = {}, loaded = { [MALE] = true, [FEMALE] = true },
         cams = {}, nextCam = 1, nextPed = 500, applied = {}, printed = {}, commands = {}, applyOk = true,
         mode = 'lobby',
+        -- Rain as the game holds it: the level of the current weather, and the
+        -- script override of SET_RAIN (-1.0 means "follow the weather").
+        weatherRain = 0.7, rainOverride = -1.0,
     }
+    -- Rain the player sees and hears.
+    function world:rain()
+        if self.rainOverride == -1.0 then return self.weatherRain end
+        return self.rainOverride
+    end
     local function ped(handle, model)
         world.peds[handle] = {
             model = model or MALE, x = -75.0, y = -818.0, z = 326.0, heading = 90.0,
@@ -228,6 +236,7 @@ local function newGame(initial)
         SetCamCoord = calls('SetCamCoord', function(_, x, y, z) world.camPos = { x = x, y = y, z = z } end),
         PointCamAtCoord = calls('PointCamAtCoord'),
         SetCamFov = calls('SetCamFov'),
+        SetRainLevel = function(level) world.rainOverride = level end,
         CreateRuntimeTxd = function() return 1 end,
         CreateRuntimeTextureFromImage = function() return 1 end,
         GetFrameTime = function() return 10.0 end, -- long enough for the camera to arrive
@@ -840,6 +849,73 @@ do
     for i = nuiBefore + 1, #world.sb.nuiMessages do
         T.check(world.sb.nuiMessages[i].type ~= 'creator', message .. ': the editor page is not reset')
     end
+end
+
+-- ------------------------------------------------------------------- Rain
+-- The stage hangs in the open sky: the rain of the weather must not be seen
+-- or heard while the scene is presented, and must come back with the game.
+do
+    local message = 'rain in the lobby'
+    local world = newGame()
+    T.equal(world:rain(), 0.7, message .. ': it rains before the lobby is presented')
+    world:receive(newState())
+    T.equal(world:rain(), 0.0, message .. ': hidden once presented')
+    world.mode = 'redzone'
+    world.sb:emit('gf_core:modeChanged', 'redzone')
+    T.equal(world:rain(), 0.7, message .. ': back when a match starts')
+    world.mode = 'lobby'
+    world.sb:emit('gf_core:modeChanged', 'lobby')
+    world:receive(newState())
+    T.equal(world:rain(), 0.0, message .. ': hidden again back from the match')
+    world.sb:emit('gf_lobby:close', {})
+    T.equal(world:rain(), 0.7, message .. ': back when the server closes the lobby')
+end
+
+do
+    local message = 'rain in the character creator'
+    local world = newGame()
+    world:receive(newState({ creator = true }))
+    T.equal(world:rain(), 0.0, message .. ': hidden')
+    local state = newState()
+    state.me.inLobby = false
+    world:receive(state)
+    T.equal(world:rain(), 0.7, message .. ': back when the state leaves the lobby')
+end
+
+do
+    local message = 'rain without the backdrop image'
+    local world = newGame()
+    world.sb.env.CreateRuntimeTextureFromImage = function() return 0 end
+    world:receive(newState())
+    T.equal(world:rain(), 0.0, message .. ': still hidden')
+end
+
+do
+    local message = 'rain when the interface is suspended then reopened'
+    local world = inLobby()
+    world.sb:advance(16000)
+    local waits = 0
+    world.waits = function()
+        waits = waits + 1
+        if waits > 1 then error(F.STOP, 0) end
+    end
+    for i = 1, #world.sb.threads do
+        waits = 0
+        pcall(function() world.sb:runThread(i) end)
+    end
+    world.waits = nil
+    T.equal(world:rain(), 0.7, message .. ': back with the game view')
+    world.commands.lobbyui()
+    T.equal(world:rain(), 0.0, message .. ': hidden again')
+end
+
+do
+    local message = 'rain when a resource stops'
+    local world = inLobby()
+    world.sb:emit('onResourceStop', 'gf_menu')
+    T.equal(world:rain(), 0.0, message .. ': another resource changes nothing')
+    world.sb:emit('onResourceStop', 'gf_lobby')
+    T.equal(world:rain(), 0.7, message .. ': back when gf_lobby stops')
 end
 
 -- ------------------------------------------------------------ Other members

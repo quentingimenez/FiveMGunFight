@@ -217,6 +217,13 @@ essai**.
   `gf_lobby` replace tout ped dégelé (`gf_lobby/maintien.lua`,
   `tests/lua/lobby_scene_test.lua`). Changer de genre dans l'éditeur de
   personnage (`SetPlayerModel`) ne fait pas tomber le ped : vérifié en jeu.
+- **Une scène dans le vide reçoit la pluie, et seules les gouttes devant le ped
+  se voient.** Le fond dessiné (`DRAW_TEXTURED_POLY`) cache celles qui tombent
+  derrière lui : deux captures du fond à 10 s d'écart sont identiques en plein
+  orage, alors que le joueur voit des gouttes passer devant le personnage.
+  `SetRainLevel(0.0)` les coupe (`GetRainLevel` passe de 0,76 à 0,00, mesuré
+  le 4 décembre 2026) et `SetRainLevel(-1.0)` rend la pluie de la météo (0,75
+  de retour en partie) : `gf_lobby/weather.lua`.
 - **Calculer la géométrie dans un module pur** (sans natif), testé hors du jeu
   par `tests/lua/*.lua`, comme `gf_lobby/backdrop.lua` et
   `tests/lua/lobby_backdrop.lua`. Le jeu ne sert plus qu'à confirmer, et

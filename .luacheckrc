@@ -56,6 +56,7 @@ globals = {
   "GFLobbyAppearanceSchema",
   "GFLobbyBackdrop",
   "GFLobbyScene",
+  "GFLobbyWeather",
   -- Accès de client.lua et petit message de file (gf_lobby/file_client.lua).
   "GFLobbyClient",
   "GFLobbyFile",
