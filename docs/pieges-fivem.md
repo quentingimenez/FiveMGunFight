@@ -207,6 +207,16 @@ essai**.
   `FreezeEntityPosition(ped, true)` **avant** de couper la collision ; le
   spawn de `gf_core` dégèle ensuite (`gf_redzone/client.lua`,
   `tests/lua/redzone_mort_test.lua`).
+- **Au lobby, dégeler le ped le fait tomber** : la scène est dans le vide, à
+  1000 m d'altitude, et seul `FreezeEntityPosition(ped, true)` le porte
+  (symptôme, vu en jeu : le personnage disparaissait de la scène en fermant
+  l'éditeur de maps, et la boussole du radar s'affichait par-dessus le lobby).
+  Une page qui gèle le ped à l'ouverture ne doit ni le dégeler ni rallumer le
+  radar à la fermeture quand `gf_mode` vaut `lobby` (`gf_maps/client.lua`,
+  `releasePlayer`, `tests/lua/maps_editeur_ped_test.lua`). En filet,
+  `gf_lobby` replace tout ped dégelé (`gf_lobby/maintien.lua`,
+  `tests/lua/lobby_scene_test.lua`). Changer de genre dans l'éditeur de
+  personnage (`SetPlayerModel`) ne fait pas tomber le ped : vérifié en jeu.
 - **Calculer la géométrie dans un module pur** (sans natif), testé hors du jeu
   par `tests/lua/*.lua`, comme `gf_lobby/backdrop.lua` et
   `tests/lua/lobby_backdrop.lua`. Le jeu ne sert plus qu'à confirmer, et

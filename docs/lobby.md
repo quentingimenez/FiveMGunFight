@@ -288,6 +288,7 @@ server-data/resources/[sol]/gf_lobby/
 ├── appearance.lua             # client : génération/applica. apparence déterministe
 ├── scene.lua                  # module pur : refaire ou non la scène (GFLobbyScene)
 ├── client.lua                 # caméra, focus, placement, protocole NUI
+├── maintien.lua               # personnage tenu sur la scène (page fermée, ped dégelé)
 ├── file_client.lua            # petit message de file, sans refaire la scène
 ├── queue.lua                  # module pur de la file par escouade (LobbyQueue)
 ├── diffusion.lua              # module pur : quand diffuser (LobbyDiffusion)
@@ -664,6 +665,20 @@ joueur n'est pas au lobby.
   réapplique l'état complet 200 ms plus tard. Sans ce regel immédiat, le ped
   tombait pendant ces 200 ms, la scène n'ayant pas de sol (0,2 m mesuré, avec
   l'animation de chute).
+- **Seul le gel porte le personnage** : tout ce qui le dégèle au lobby le fait
+  tomber. Deux protections, dans `maintien.lua` (`tenir`) :
+  1. quand la dernière page ouverte par-dessus le lobby se ferme
+     (`gf_ui:layersChanged` à 0 : éditeur de maps, panneau admin, custom de
+     voiture, casier), la scène est vérifiée dans la même frame, sans attendre le
+     prochain état ;
+  2. un filet par frame replace un personnage dégelé par autre chose (action
+     d'administration, autre ressource), en gardant la rotation choisie dans
+     l'éditeur de personnage. Il ne touche jamais un ped gelé : une page ouverte
+     peut l'avoir emprunté (custom de voiture sur le toit de la Maze Bank, vue
+     d'un admin).
+
+  Une ressource qui gèle le ped pour sa page ne le dégèle donc pas en se fermant
+  si le joueur est au lobby (`gf_maps/client.lua`, `releasePlayer`).
 
 ### 6.4 Qui reçoit quoi, et quand
 
@@ -1076,11 +1091,14 @@ sont ajoutés par `addEventListener`, pas par attribut HTML.
 Statique (CI) :
 
 - `luac -p` sur `config.lua`, `appearance_schema.lua`, `appearance.lua`,
-  `scene.lua`, `client.lua`, `file_client.lua`, `queue.lua`, `diffusion.lua`, `server.lua` ;
+  `scene.lua`, `client.lua`, `maintien.lua`, `file_client.lua`, `queue.lua`, `diffusion.lua`, `server.lua` ;
 - `tests/lua/lobby_scene_test.lua` : décisions de `scene.lua`, puis vrais scripts
   client dans un faux FiveM (état sans changement, place, escouade, nouveau ped,
   spawn de `gf_core`, retour de match, redémarrage, créateur, ped invisible,
-  apparence des autres membres) ;
+  apparence des autres membres, personnage dégelé par une page qui se ferme ou
+  par une autre ressource) ;
+- `tests/lua/maps_editeur_ped_test.lua` : fermer l'éditeur de maps laisse le
+  personnage du lobby gelé et visible ;
 - `tests/lua/lobby_queue_test.lua` : module pur `queue.lua` testé hors jeu
   (new/join/leave/has/ready/count/pick, ordre FIFO, escouades jamais coupées) ;
   `LobbyQueue.tally` est testé pour le décompte des votes (un vote par joueur,

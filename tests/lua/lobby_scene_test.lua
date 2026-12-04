@@ -156,7 +156,7 @@ local function newGame(initial)
         vector3 = vector3,
         joaat = function(name) return name == 'mp_f_freemode_01' and FEMALE or MALE end,
         print = function(text) world.printed[#world.printed + 1] = tostring(text) end,
-        Wait = function() if world.waits then world.waits() end end,
+        Wait = function(ms) if world.waits then world.waits(ms) end end,
         RegisterCommand = function(name, fn) world.commands[name] = fn end,
         LocalPlayer = { state = setmetatable({}, { __index = function(_, key)
             return key == 'gf_mode' and world.mode or nil
@@ -259,7 +259,11 @@ local function newGame(initial)
         end
     end })
     assert(loadfile(F.root() .. '/' .. DIR .. 'fxmanifest.lua', 't', manifest))()
-    for _, script in ipairs(scripts) do sb:load(DIR .. script) end
+    for _, script in ipairs(scripts) do
+        sb:load(DIR .. script)
+        -- The guard loop is the only thread of maintien.lua.
+        if script == 'maintien.lua' then world.guard = #sb.threads end
+    end
 
     sb.env.GFLobbyAppearance.apply = function(handle, character)
         world.applied[#world.applied + 1] = { ped = handle, seed = character.seed }
@@ -617,6 +621,225 @@ do
     T.equal(cameraDistance(world), 4.2, message .. ': creator camera')
     checkRedone(world, nil, 0.0, message)
     T.equal(cameraDistance(world), 4.4, message .. ': lobby camera')
+end
+
+-- ---------------------------------------------- Ped let go by something else
+-- The stage is in the void: only the freeze holds the ped. Whatever unfreezes
+-- it (another page closing, an admin action, another resource) must not let it
+-- fall until the next state.
+
+-- One turn of every thread of the resource, as the game does on each frame.
+local function oneFrame(world)
+    local waits = 0
+    world.waits = function()
+        waits = waits + 1
+        if waits > 1 then error(F.STOP, 0) end
+    end
+    local errors = {}
+    for i = 1, #world.sb.threads do
+        waits = 0
+        local ok, err = pcall(function() world.sb:runThread(i) end)
+        if not ok then errors[#errors + 1] = tostring(err) end
+    end
+    world.waits = nil
+    return table.concat(errors, ' | ')
+end
+
+do
+    local message = 'ped unfrozen by another resource'
+    local world = inLobby()
+    local p = world.peds[world.me]
+    p.frozen, p.z = false, 999.9
+    oneFrame(world)
+    checkPlaced(world, 0.0, message .. ' (next frame)')
+end
+
+do
+    local message = 'ped unfrozen in a squad of 2'
+    local world = inLobby({ slot = 2, count = 2 })
+    world.peds[world.me].frozen = false
+    oneFrame(world)
+    checkPlaced(world, 1.45 / 2, message .. ' (own slot)')
+end
+
+do
+    local message = 'ped unfrozen in the editor after a rotation'
+    local world = inLobby()
+    world.sb:nuiCall('editCharacter', {})
+    world.sb:nuiCall('previewAngle', { angle = 90 })
+    world.peds[world.me].frozen = false
+    oneFrame(world)
+    local p = world.peds[world.me]
+    T.check(p.frozen, message .. ': frozen')
+    T.equal(p.z, 1000.0, message .. ': z')
+    T.equal(p.heading, 90.0, message .. ': the rotation is kept')
+end
+
+do
+    local message = 'frozen ped is left alone by the guard'
+    local world = inLobby()
+    world:take()
+    oneFrame(world)
+    T.equal(world:take().scene, 0, message)
+end
+
+do
+    local message = 'own ped missing during a frame'
+    local world = inLobby()
+    world.peds[world.me] = nil
+    -- Other threads miss natives in this fake game; only the ped matters here.
+    T.check(not oneFrame(world):find('ped that does not exist', 1, true), message .. ': the ped is not read')
+end
+
+-- First placement while the model still loads, and the gf_core spawn ends in
+-- the meantime (it unfreezes the ped): the slot is not known yet, the guard
+-- must not put the ped on a guessed one.
+do
+    local message = 'guard while the first model loads'
+    local world = newGame({ model = 7 })
+    world.loaded[MALE] = nil
+    local placedWhileLoading = 0
+    local function loading()
+        world.sb.now = world.sb.now + 1000
+        world.peds[world.me].frozen = false
+        oneFrame(world)
+        placedWhileLoading = placedWhileLoading + (world.count.ClearPedTasksImmediately or 0)
+        world.waits = loading
+    end
+    world.waits = loading
+    world.sb:emit('gf_lobby:state', newState({ slot = 2, count = 2 }))
+    world.waits = nil
+    T.equal(placedWhileLoading, 0, message .. ': not placed before the scene')
+    checkPlaced(world, 1.45 / 2, message .. ' (once the scene is set)')
+end
+
+-- A page (car custom) may borrow the ped: hidden, frozen, on the Maze Bank
+-- roof, then it pushes its layer.
+do
+    local message = 'ped borrowed by an open page'
+    local world = inLobby()
+    local p = world.peds[world.me]
+    p.x, p.y, p.z, p.visible = -67.0, -818.6, 327.2, false
+    world:take()
+    local focusBefore = #world.sb.focusCalls
+    world.sb:emit('gf_ui:layersChanged', 1, 'gf_vehicles')
+    T.equal(world:take().scene, 0, message .. ': left alone when the page opens')
+    T.equal(#world.sb.focusCalls, focusBefore, message .. ': the focus stays with the page')
+    oneFrame(world)
+    T.equal(world:take().scene, 0, message .. ': left alone by the guard')
+    T.equal(p.x, -67.0, message .. ': not moved')
+end
+
+-- The guard looks at the ped on every frame in the lobby, and idles outside.
+do
+    local message = 'guard pace'
+    local world = inLobby()
+    local function firstWait()
+        local asked
+        world.waits = function(ms)
+            asked = ms
+            error(F.STOP, 0)
+        end
+        world.sb:runThread(world.guard)
+        world.waits = nil
+        return asked
+    end
+    T.equal(firstWait(), 0, message .. ': every frame in the lobby')
+    world.mode = 'redzone'
+    world.sb:emit('gf_core:modeChanged', 'redzone')
+    T.equal(firstWait(), 250, message .. ': idle outside the lobby')
+end
+
+-- A page closing in a match is none of the lobby's business.
+do
+    local message = 'page closed outside the lobby'
+    local world = inLobby()
+    world.mode = 'redzone'
+    world.sb:emit('gf_core:modeChanged', 'redzone')
+    local focusBefore, nuiBefore = #world.sb.focusCalls, #world.sb.nuiMessages
+    world.sb:emit('gf_ui:layersChanged', 0)
+    T.equal(#world.sb.focusCalls, focusBefore, message .. ': focus not taken')
+    T.equal(#world.sb.nuiMessages, nuiBefore, message .. ': page not told')
+end
+
+-- First character not created yet: closing a page keeps the creator scene.
+do
+    local message = 'page closed over the creator'
+    local world = newGame()
+    world:receive(newState({ creator = true }))
+    world.sb:emit('gf_ui:layersChanged', 1, 'gf_admin')
+    world.peds[world.me].frozen = false
+    world.sb:emit('gf_ui:layersChanged', 0)
+    T.check(world.peds[world.me].frozen, message .. ': ped frozen')
+    T.equal(cameraDistance(world), 4.2, message .. ': still the creator camera')
+end
+
+do
+    local message = 'guard outside the lobby'
+    local world = inLobby()
+    world.mode = 'redzone'
+    world.sb:emit('gf_core:modeChanged', 'redzone')
+    local p = world.peds[world.me]
+    p.frozen, p.z = false, 30.0
+    oneFrame(world)
+    T.check(not p.frozen, message .. ': the ped of the match is not frozen')
+    T.equal(p.z, 30.0, message .. ': nor moved')
+end
+
+-- The last page closes: the scene is checked in the same frame, not at the
+-- next state.
+for _, case in ipairs({
+    { 'unfrozen', { frozen = false } },
+    { 'hidden', { visible = false } },
+    { 'left on the Maze Bank roof', { x = -67.0, y = -818.6, z = 327.2 } },
+}) do
+    local message = 'page closed with the ped ' .. case[1]
+    local world = inLobby()
+    world.sb:emit('gf_ui:layersChanged', 1, 'gf_maps')
+    for key, value in pairs(case[2]) do world.peds[world.me][key] = value end
+    world.sb:emit('gf_ui:layersChanged', 0)
+    checkPlaced(world, 0.0, message)
+    T.equal(world:receive(newState()).scene, 0, message .. ': then left alone')
+end
+
+do
+    local message = 'page closed with the scene intact'
+    local world = inLobby()
+    world.sb:emit('gf_ui:layersChanged', 1, 'gf_admin')
+    world:take()
+    world.sb:emit('gf_ui:layersChanged', 0)
+    T.equal(world:take().scene, 0, message .. ': ped left alone')
+end
+
+-- The watchdog released the interface: closing a page does not bring the
+-- scene back by itself, but the ped is still held.
+do
+    local message = 'page closed while the interface is suspended'
+    local world = inLobby()
+    world.sb:advance(16000)
+    oneFrame(world)
+    T.equal(next(world.cams), nil, message .. ': camera destroyed by the watchdog')
+    world.peds[world.me].frozen = false
+    world.sb:emit('gf_ui:layersChanged', 0)
+    T.equal(next(world.cams), nil, message .. ': no camera created')
+    T.check(world.peds[world.me].frozen, message .. ': ped frozen')
+end
+
+do
+    local message = 'page closed over the character editor'
+    local world = inLobby()
+    world.sb:nuiCall('editCharacter', {})
+    world.sb:nuiCall('previewAngle', { angle = 90 })
+    world.sb:emit('gf_ui:layersChanged', 1, 'gf_admin')
+    world.peds[world.me].frozen = false
+    local nuiBefore = #world.sb.nuiMessages
+    world.sb:emit('gf_ui:layersChanged', 0)
+    local p = world.peds[world.me]
+    T.check(p.frozen, message .. ': frozen')
+    T.equal(p.heading, 90.0, message .. ': the rotation is kept')
+    for i = nuiBefore + 1, #world.sb.nuiMessages do
+        T.check(world.sb.nuiMessages[i].type ~= 'creator', message .. ': the editor page is not reset')
+    end
 end
 
 -- ------------------------------------------------------------ Other members

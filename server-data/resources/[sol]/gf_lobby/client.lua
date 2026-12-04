@@ -818,6 +818,22 @@ end)
 
 -- Pour file_client.lua : état affiché, relance s'il manque, envoi à la page.
 GFLobbyClient = { etat = function() return inLobby and state or nil end, redemander = startStateRetry, envoyer = sendUi }
+-- Pour maintien.lua : place donnée au personnage, et reprise de la scène quand
+-- la dernière page ouverte par-dessus le lobby se ferme.
+GFLobbyClient.place = function() return placedSlot, placedCount, previewAngleOffset end
+GFLobbyClient.placer = placeSelfOnSlot
+GFLobbyClient.reprendre = function()
+    -- La page fermée (ex. custom de voiture) a pu couper les caméras scriptées.
+    if cam and DoesCamExist(cam) then
+        SetCamActive(cam, true)
+        RenderScriptCams(true, false, 0, true, true)
+    end
+    -- Pas de scène de lobby à refaire dans le créateur, l'éditeur de personnage
+    -- ou une interface suspendue.
+    if not state or state.me.character == nil or editing or uiSuspended then return end
+    local ok, err = pcall(presentLobby, state)
+    if not ok then print(('[gf_lobby] reprendre: %s'):format(tostring(err))) end
+end
 
 -- ---------------------------------------------------------------- NUI → Lua
 -- Chaque callback répond via sa fonction cb, y compris en erreur.
@@ -1145,20 +1161,4 @@ AddEventHandler('onResourceStop', function(resource)
     if ped and ped ~= 0 then SetEntityInvincible(ped, false) end
     DisplayHud(true)
     DisplayRadar(true)
-end)
-
--- Masque la NUI du lobby tant que gf_ui signale une page ouverte.
-AddEventHandler('gf_ui:layersChanged', function(count)
-    if not inLobby or type(count) ~= 'number' then return end
-    SendNUIMessage({ type = 'menuOverlay', data = { open = count > 0 } })
-    if count <= 0 then
-        SetNuiFocus(true, true)
-        SetNuiFocusKeepInput(false)
-        -- Une page fermée (ex. custom de voiture) a pu couper les caméras
-        -- scriptées : la scène du lobby reprend la sienne.
-        if cam and DoesCamExist(cam) then
-            SetCamActive(cam, true)
-            RenderScriptCams(true, false, 0, true, true)
-        end
-    end
 end)

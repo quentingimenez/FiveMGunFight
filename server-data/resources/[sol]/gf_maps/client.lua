@@ -190,11 +190,27 @@ local function toast(msg, isError)
 end
 
 -- ---------------------------------------------------------------- Ouverture / fermeture
-local function setPlayerFrozen(on)
+-- Pendant l'éditeur : personnage gelé, protégé et masqué.
+local function holdPlayer()
     local ped = PlayerPedId()
-    FreezeEntityPosition(ped, on)
-    SetEntityInvincible(ped, on)
-    SetEntityVisible(ped, not on, false)
+    FreezeEntityPosition(ped, true)
+    SetEntityInvincible(ped, true)
+    SetEntityVisible(ped, false, false)
+end
+
+-- À la fermeture. /editor met toujours le joueur en mode lobby (server.lua),
+-- dont la scène est dans le vide : seul le gel porte le personnage, le dégeler
+-- le fait tomber. Au lobby il reste donc gelé et protégé, comme gf_lobby l'a
+-- mis, et le radar reste masqué ; le personnage et le radar ne sont rendus au
+-- joueur que dans un autre mode.
+local function releasePlayer()
+    local ped = PlayerPedId()
+    SetEntityVisible(ped, true, false)
+    local mode = LocalPlayer.state and LocalPlayer.state.gf_mode
+    if mode == nil or mode == 'lobby' then return end
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+    DisplayRadar(true)
 end
 
 local function openEditor(maps)
@@ -207,7 +223,7 @@ local function openEditor(maps)
     end
     SetNuiFocus(true, true)
     SetNuiFocusKeepInput(false)
-    setPlayerFrozen(true)
+    holdPlayer()
     sendState()
 end
 
@@ -225,8 +241,7 @@ local function closeEditor()
     E.open = false
     SetNuiFocus(false, false)
     SetNuiFocusKeepInput(false)
-    setPlayerFrozen(false)
-    DisplayRadar(true)
+    releasePlayer()
     sendState()
     -- En dernier : le lobby reprend le focus après nous.
     exports.gf_ui:PopLayer(GetCurrentResourceName())
